@@ -27,7 +27,14 @@ export async function GET(req: NextRequest) {
       triggeredBy: force ? "client-24h-or-manual-sync" : "auto-24h-check",
     })
 
-    const telemetry = computeHarvesterTelemetry(archive.items)
+    const includeAll = searchParams.get("all") === "1"
+    const requestedLimit = Number(searchParams.get("limit") || (includeAll ? "1000" : "140"))
+    const effectiveLimit = Number.isFinite(requestedLimit)
+      ? Math.min(1000, Math.max(20, requestedLimit))
+      : 140
+    const trimmedItems = includeAll ? archive.items : archive.items.slice(0, effectiveLimit)
+
+    const telemetry = computeHarvesterTelemetry(trimmedItems)
     return NextResponse.json(
       {
         ...telemetry,
@@ -36,13 +43,16 @@ export async function GET(req: NextRequest) {
         schedule: "*/15 * * * * (Every 15 Minutes)",
         mode: "continuous_additive_preserve_all",
         totalArchivedCount: archive.items.length,
+        returnedCount: trimmedItems.length,
         lastAddedCount: archive.meta.lastAddedCount,
         lastDailySyncIso: archive.meta.lastDailySyncIso,
         nextScheduledSyncIso: archive.meta.nextScheduledSyncIso,
       },
       {
         headers: {
-          "Cache-Control": "no-store, max-age=0",
+          "Cache-Control": force
+            ? "no-store, max-age=0"
+            : "public, s-maxage=30, stale-while-revalidate=120",
         },
       }
     )

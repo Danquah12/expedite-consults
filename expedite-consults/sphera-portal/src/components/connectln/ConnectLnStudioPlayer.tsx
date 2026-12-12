@@ -469,6 +469,7 @@ export function ConnectLnStudioPlayer({
   const html5VideoRef = useRef<HTMLVideoElement>(null)
   const mobileHtml5HostRef = useRef<HTMLDivElement>(null)
   const resumeHtml5TimeRef = useRef<number>(0)
+  const lastHtml5TimeUiSyncRef = useRef<number>(0)
   const [useSharedMobileHtml5, setUseSharedMobileHtml5] = useState<boolean>(false)
   useEffect(() => {
     setUseSharedMobileHtml5(isMobileAutoplayRestricted())
@@ -1000,7 +1001,11 @@ export function ConnectLnStudioPlayer({
           onTimeUpdate: (v) => {
             const t = v.currentTime || 0
             resumeHtml5TimeRef.current = t
-            setCurrentTime(t)
+            const now = Date.now()
+            if (now - lastHtml5TimeUiSyncRef.current >= 350) {
+              lastHtml5TimeUiSyncRef.current = now
+              setCurrentTime(t)
+            }
           },
           onError: () => {
             if (activeEmbedUrl) {
@@ -1565,11 +1570,15 @@ export function ConnectLnStudioPlayer({
 
     window.addEventListener("message", handleMessage)
     const poll = setInterval(() => {
+      if (effectiveStoppedRef.current) return
+      if (Date.now() - lastYtTelemetryAtRef.current < 3000 && ytActualStateRef.current === 1) {
+        return
+      }
       const win = ytIframeRef.current?.contentWindow
       if (win) {
         win.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")
       }
-    }, 800)
+    }, 1200)
 
     return () => {
       window.removeEventListener("message", handleMessage)
@@ -2435,7 +2444,13 @@ export function ConnectLnStudioPlayer({
                 if (Number.isFinite(d) && d > 0) setDuration(d)
               }}
               onTimeUpdate={(e) => {
-                setCurrentTime(e.currentTarget.currentTime || 0)
+                const t = e.currentTarget.currentTime || 0
+                resumeHtml5TimeRef.current = t
+                const now = Date.now()
+                if (now - lastHtml5TimeUiSyncRef.current >= 350) {
+                  lastHtml5TimeUiSyncRef.current = now
+                  setCurrentTime(t)
+                }
               }}
               onError={() => {
                 if (activeEmbedUrl) {

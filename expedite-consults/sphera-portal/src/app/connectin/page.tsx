@@ -1180,7 +1180,7 @@ export default function ConnectLnPage() {
         const url = forceRefresh
           ? "/api/connectin/media-harvester?force=1"
           : "/api/connectin/media-harvester"
-        const res = await fetch(url, { cache: "no-store" })
+        const res = await fetch(url, forceRefresh ? { cache: "no-store" } : undefined)
         if (!res.ok) return
         const data = await res.json()
         const incoming: HarvestedMediaItem[] = Array.isArray(data?.items) ? data.items : []
@@ -1199,7 +1199,7 @@ export default function ConnectLnPage() {
         setLastFeedVideoSyncNote(`Live synced (${timeLabel}) · ${merged.length} professional videos · 15m auto-sync`)
 
         // Quietly refresh global multi-source videos alongside the 15-minute cadence (non-blocking, pinned head stays locked)
-        fetch("/api/connectin/global-videos", { cache: "no-store" })
+        fetch("/api/connectin/global-videos")
           .then((r) => (r.ok ? r.json() : null))
           .then((gData) => {
             if (Array.isArray(gData?.videos) && gData.videos.length > 0) {

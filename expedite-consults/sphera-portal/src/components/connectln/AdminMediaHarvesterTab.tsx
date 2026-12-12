@@ -179,7 +179,7 @@ export function AdminMediaHarvesterTab({
 
   // Initial load + listen for global 60-second harvester events
   useEffect(() => {
-    fetch("/api/connectin/media-harvester", { cache: "no-store" })
+    fetch("/api/connectin/media-harvester?all=1", { cache: "no-store" })
       .then((r) => r.json())
       .then((data) => {
         if (Array.isArray(data?.items)) {

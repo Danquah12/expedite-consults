@@ -85,7 +85,7 @@ const reactionIcons: Record<ReactionType, { label: string; icon: string; color: 
   funny: { label: 'Funny', icon: '😂', color: 'text-orange-500' }
 }
 
-export function FeedPostCard({
+function FeedPostCardInner({
   post,
   currentUser,
   onToggleReaction,
@@ -506,7 +506,11 @@ export function FeedPostCard({
   return (
     <article
       id={`connectln-post-${post.id}`}
-      style={{ overflowAnchor: "none" }}
+      style={{
+        overflowAnchor: "none",
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 560px",
+      }}
       className="overflow-visible rounded-none sm:rounded-xl border-y sm:border border-zinc-200/85 bg-white shadow-none sm:shadow-xs dark:border-zinc-800 dark:bg-zinc-900 transition-shadow"
     >
       {/* Celebration Banner Header if milestone */}
@@ -552,6 +556,8 @@ export function FeedPostCard({
             <img
               src={resolvedPostAuthorPic}
               alt={resolvedAuthorName}
+              loading="lazy"
+              decoding="async"
               onError={(e) => {
                 e.currentTarget.src = generatePersonalSignatureAvatar({ name: resolvedAuthorName })
               }}
@@ -2584,3 +2590,5 @@ export function FeedPostCard({
     </article>
   )
 }
+
+export const FeedPostCard = React.memo(FeedPostCardInner)

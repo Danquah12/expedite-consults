@@ -72,6 +72,9 @@ export async function getConnectLnMongoDb(): Promise<Db | null> {
         .collection("connectln_post_interactions")
         .createIndex({ updatedAtMs: -1 }, { background: true }),
       db
+        .collection("connectln_global_videos")
+        .createIndex({ syncedAtMs: -1 }, { background: true }),
+      db
         .collection("connectln_learning_videos")
         .createIndex({ category: 1, syncedAtMs: -1 }, { background: true }),
       db

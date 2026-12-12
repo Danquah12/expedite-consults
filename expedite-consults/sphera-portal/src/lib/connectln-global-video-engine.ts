@@ -570,7 +570,7 @@ const ENCLAVE_META: Record<
 const MONGO_COLLECTION = "connectln_global_videos"
 const META_DOC_ID = "__global_video_sync_meta__"
 const SYNC_CADENCE_MS = 15 * 60 * 1000
-const MEMORY_TTL_MS = 2 * 60 * 1000
+const MEMORY_TTL_MS = 5 * 60 * 1000
 
 const gGlobal = globalThis as unknown as {
   __connectlnGlobalVideos?: GlobalProfessionVideo[]

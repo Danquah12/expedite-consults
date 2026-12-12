@@ -131,14 +131,27 @@ export async function GET(req: NextRequest) {
       getItemId: (v) => String(v.id || v.directVideoUrl || v.embedUrl || v.title),
     })
 
+    const requestedLimit = Number(searchParams.get("limit") || "120")
+    const effectiveLimit = Number.isFinite(requestedLimit)
+      ? Math.min(500, Math.max(12, requestedLimit))
+      : 120
+    const compactVideos = personalizedFiltered.slice(0, effectiveLimit).map((v) => ({
+      ...v,
+      description:
+        v.description && v.description.length > 200
+          ? `${v.description.slice(0, 197)}...`
+          : v.description,
+    }))
+
     return NextResponse.json(
       {
         ok: true,
         sessionId: effectiveSessionId,
         feedSeed: effectiveFeedSeed,
-        videos: personalizedFiltered,
+        videos: compactVideos,
         totalCatalogCount: result.videos.length,
         filteredCount: personalizedFiltered.length,
+        returnedCount: compactVideos.length,
         addedCount: result.addedVideos.length,
         meta: result.meta,
         mongoConnected: result.mongoConnected,
