@@ -592,34 +592,7 @@ export function ConnectLnStudioPlayer({
     }
   }, [effectiveProvider])
 
-  // 1) PRE-ROLL AD: Start EVERY active video with a full uninterrupted VibeLoop/Bazaar commercial!
-  useEffect(() => {
-    if (effectiveStopped || !isPlaying || preRollDoneRef.current || adPhaseRef.current !== "none") {
-      return
-    }
-    if (
-      typeof window !== "undefined" &&
-      (window as any).__connectlnModalVideoActive &&
-      !isStagedPlayer &&
-      effectivePlayerId !== "noctis-frontiers-modal-player" &&
-      !effectivePlayerId.startsWith("cln-staged-modal-")
-    ) {
-      return
-    }
-    const canPauseCleanly =
-      isHtml5Direct ||
-      effectiveProvider === "youtube" ||
-      effectiveProvider === "vimeo"
-    if (!canPauseCleanly) return
-
-    preRollDoneRef.current = true
-    adPhaseRef.current = "preroll"
-    pauseUnderlyingPlayerForAd()
-    setShowMoreVideosOverlay(false)
-    setAdPhase("preroll")
-  }, [effectiveStopped, isPlaying, isHtml5Direct, effectiveProvider, isStagedPlayer, effectivePlayerId, pauseUnderlyingPlayerForAd])
-
-  // 2) MID-ROLL & 3) PRE-END ("about to complete") ADS:
+  // Professional Video Ad Cadence: Mid-Roll (middle) & Pre-End (about to complete) ONLY — zero Pre-Roll delay at video start!
   // - Mid-roll triggers cleanly once at 50% (for clips 10s–69s) or at 30s (for longer videos >= 70s).
   // - Pre-end triggers cleanly once right before completion (~last 2.5s), with `onEnded` / `pState===0` as fallback.
   useEffect(() => {

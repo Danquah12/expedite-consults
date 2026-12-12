@@ -505,25 +505,6 @@ export function AutoPlayInViewVideo({
 
       if (adPhaseRef.current !== "none") return
 
-      // 1) PRE-ROLL AD: Start every active video with a full VibeLoop / Bazaar advert before playing the video!
-      if (!preRollDoneRef.current) {
-        preRollDoneRef.current = true
-        adPhaseRef.current = "preroll"
-        setIsNearViewport(true)
-        const existingVid = videoRef.current
-        if (existingVid && !existingVid.paused) {
-          programmaticPauseRef.current = true
-          try {
-            existingVid.pause()
-          } catch {}
-          window.setTimeout(() => {
-            programmaticPauseRef.current = false
-          }, 80)
-        }
-        setAdPhase("preroll")
-        return
-      }
-
       const translating = isTargetNonEnglish()
       const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
       const wantMuted = translating || callSilent
@@ -623,26 +604,7 @@ export function AutoPlayInViewVideo({
       startAutoplay,
       stopAutoplay,
       isActive: () => {
-        if (adPhaseRef.current !== "none") return
-
-      // 1) PRE-ROLL AD: Start every active video with a full VibeLoop / Bazaar advert before playing the video!
-      if (!preRollDoneRef.current) {
-        preRollDoneRef.current = true
-        adPhaseRef.current = "preroll"
-        setIsNearViewport(true)
-        const existingVid = videoRef.current
-        if (existingVid && !existingVid.paused) {
-          programmaticPauseRef.current = true
-          try {
-            existingVid.pause()
-          } catch {}
-          window.setTimeout(() => {
-            programmaticPauseRef.current = false
-          }, 80)
-        }
-        setAdPhase("preroll")
-        return
-      } true
+        if (adPhaseRef.current !== "none") return true
         if (isInFocusRef.current && !userPausedInViewRef.current) return true
         const v = videoRef.current
         return Boolean(v && !v.paused && !v.ended)
@@ -1111,13 +1073,6 @@ export function AutoPlayInViewVideo({
               }
               notifyManualVideoOverride(resolvedSlotId, containerRef.current)
               notifyExclusiveVideoPlay(resolvedSlotId)
-              if (!preRollDoneRef.current && adPhaseRef.current === "none") {
-                preRollDoneRef.current = true
-                adPhaseRef.current = "preroll"
-                setIsNearViewport(true)
-                setAdPhase("preroll")
-                return
-              }
               if (useSharedMobile) {
                 acquireMobileSharedMain(isTargetNonEnglish(), resumeTimeRef.current)
                 return

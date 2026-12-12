@@ -863,12 +863,22 @@ export async function getOrRunAdditive24HourVideoArchive(options?: {
     LAST_MEMORY_HYDRATE_MS = now
   }
 
-  // Always refresh human relative labels ("3h", "1d", "5d") and enforce disjoint tab video partitioning
-  const refreshedItems = MEMORY_ARCHIVED_ITEMS.map((item) => ({
-    ...item,
-    destinations: normalizeExclusiveDestinations(item),
-    pulledAtLabel: formatRelativePublishedLabel(item.pulledAtIso),
-  }))
+const OFF_TOPIC_NEWS_OR_POLITICS_RE =
+  /\b(france 24|dw español|dw news|al jazeera|bbc news|euronews|député|diffamation|injures publiques|pandillas|soldados|haïti|haití|sénégal|senegal|supreme court|alito|article iii|trump|biden|gaza|ukraine|putin|election|protest|assassination|murder|mosca|tempestade|antarctique|explorateurs|iberêresponde|celebrity gossip|soccer|football|nba|nfl)\b/i
+
+const isProfessionRelevantArchiveItem = (item: HarvestedMediaItem): boolean => {
+  const hay = `${item.title || ""} ${item.summary || ""} ${item.organization || ""} ${item.authorName || ""} ${item.category || ""}`
+  return !OFF_TOPIC_NEWS_OR_POLITICS_RE.test(hay)
+}
+
+  // Always refresh human relative labels ("3h", "1d", "5d") and enforce profession-relevant & disjoint tab video partitioning
+  const refreshedItems = MEMORY_ARCHIVED_ITEMS
+    .filter(isProfessionRelevantArchiveItem)
+    .map((item) => ({
+      ...item,
+      destinations: normalizeExclusiveDestinations(item),
+      pulledAtLabel: formatRelativePublishedLabel(item.pulledAtIso),
+    }))
   MEMORY_ARCHIVED_ITEMS = refreshedItems
 
   const fallbackMeta: DailyVideoScheduleMeta = MEMORY_SCHEDULE_META || {
