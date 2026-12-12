@@ -7,16 +7,12 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 export const maxDuration = 60
 
-/**
- * High-Frequency Continuous Video Sync Cron (`*/15 * * * *` in vercel.json — every 15 minutes, 96x/day).
- *
- * Rotates through all 22 profession enclaves & 10 real-human video sources on every 15-minute slot:
- *   - Global Multi-Source Engine (NASA HD, PeerTube, CERN, CCC, TED, Wikimedia, Vimeo, VibeLoop, YouTube RSS)
- *   - Live Practitioner RSS & Cloud Video Archive (Home, Jobs, Market, Media, Pulse)
- *   - Learn-by-Doing Video Courses (refreshes every 30 minutes)
- *
- * STRICTLY ADDITIVE & DEDUPLICATED: Existing videos are NEVER deleted.
- */
+// High-Frequency Continuous Video Sync Cron (every 15 minutes in vercel.json — 96x/day).
+// Rotates through all 22 profession enclaves & 10 real-human video sources on every 15-minute slot:
+//   - Global Multi-Source Engine (NASA HD, PeerTube, CERN, CCC, TED, Wikimedia, Vimeo, VibeLoop, YouTube RSS)
+//   - Live Practitioner RSS & Cloud Video Archive (Home, Jobs, Market, Media, Pulse)
+//   - Learn-by-Doing Video Courses (refreshes every 30 minutes)
+// STRICTLY ADDITIVE & DEDUPLICATED: Existing videos are NEVER deleted.
 export async function GET(req: NextRequest) {
   const startedAtMs = Date.now()
   try {
