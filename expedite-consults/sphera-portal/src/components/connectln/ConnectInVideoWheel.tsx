@@ -52,6 +52,7 @@ import {
   PROFESSION_KLING_VIDEO_FEED_SHOWCASE,
   PROFESSION_3D_FEED_SHOWCASE,
 } from "@/lib/connectln-profession-photos"
+import { REAL_HUMAN_PROFESSION_VIDEOS } from "@/lib/connectln-real-human-originals"
 import { stageConnectLnVideo } from "@/lib/connectln-video-stage"
 
 type MixedWheelTalk = WheelVideoTalk & {
@@ -347,6 +348,29 @@ export function ConnectInVideoWheel({
       return [...inEnc, ...rest]
     }
 
+    const realHumanDirectPool: MixedWheelTalk[] = REAL_HUMAN_PROFESSION_VIDEOS
+      .filter((v) => Boolean(v.directVideoUrl))
+      .map((item) => ({
+        id: `wheel_rh_${item.id}`,
+        serialPlate: item.serialPlate,
+        title: item.title,
+        speaker: item.creatorName,
+        speakerTitle: item.creatorHeadline,
+        category: item.enclaveId,
+        categoryLabel: `${item.categoryLabel} · Real Practitioner`,
+        enclaveId: item.enclaveId,
+        professionId: item.professionId,
+        duration: item.duration,
+        youtubeId: "",
+        thumbnailUrl: item.thumbnailUrl,
+        summary: item.caption,
+        takeaways: item.takeaways,
+        tags: item.hashtags,
+        mediaKind: "ai_film",
+        mp4Url: item.directVideoUrl,
+      }))
+
+    const realHumanDirectItems = prioritizeEnclave(realHumanDirectPool)
     const klingItems = prioritizeEnclave(klingAiPool)
     const gemItems = prioritizeEnclave(geminiAiItems)
     const aiItems: MixedWheelTalk[] = []
@@ -358,20 +382,22 @@ export function ConnectInVideoWheel({
     }
     const d3Items = prioritizeEnclave(model3DPool)
 
-    if (wheelMediaMix === "real") return realItems
+    if (wheelMediaMix === "real") return [...realHumanDirectItems, ...realItems]
     if (wheelMediaMix === "ai_film") return aiItems
     if (wheelMediaMix === "model3d") return d3Items
 
-    // ConnectLn-first round-robin mix: ConnectLn Original -> ConnectLn Original -> Interactive 3D -> Real Video (keeps YouTube ~25% max)
+    // Real-Human-First round-robin mix: Real-Human Direct MP4 -> Real-Human Video -> Interactive 3D -> Studio Original
     const out: MixedWheelTalk[] = []
+    let rh = 0
     let r = 0
     let a = 0
     let d = 0
-    while (r < realItems.length || a < aiItems.length || d < d3Items.length) {
-      if (a < aiItems.length) out.push(aiItems[a++])
+    while (rh < realHumanDirectItems.length || r < realItems.length || a < aiItems.length || d < d3Items.length) {
+      if (rh < realHumanDirectItems.length) out.push(realHumanDirectItems[rh++])
+      if (r < realItems.length) out.push(realItems[r++])
+      if (rh < realHumanDirectItems.length) out.push(realHumanDirectItems[rh++])
       if (d < d3Items.length) out.push(d3Items[d++])
       if (a < aiItems.length) out.push(aiItems[a++])
-      if (r < realItems.length) out.push(realItems[r++])
     }
     return out
   }, [filteredTalks, professionSearchQuery, effectiveEnclaveId, wheelMediaMix])

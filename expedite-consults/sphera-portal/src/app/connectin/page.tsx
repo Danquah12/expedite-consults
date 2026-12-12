@@ -3725,9 +3725,12 @@ export default function ConnectLnPage() {
         return false
       }
       if (post.media?.type === "video") {
+        const isCuratedRealHuman = Boolean(post.id?.startsWith("real_human_vid_"))
         const resolvedProv =
-          post.media.sourceProvider ||
-          (post.media.youtubeId ? "youtube" : "connectln_native")
+          isCuratedRealHuman
+            ? "connectln_native"
+            : post.media.sourceProvider ||
+              (post.media.youtubeId ? "youtube" : "connectln_native")
         if (
           resolvedProv !== "connectln_native" &&
           !homeDisplayConfig.allowedVideoSources.includes(resolvedProv as GlobalVideoSourceProvider)
@@ -4292,11 +4295,11 @@ export default function ConnectLnPage() {
       return stabilizeFeedOrder(orderedVideos.length > 0 ? orderedVideos : rawCommunity)
     }
 
-    // 3. Enforce LinkedIn-Style ~60% Non-Video / ~40% Video Feed Rhythm
-    //    Cap total videos relative to available non-video posts so the tail never turns into a wall of videos
+    // 3. Enforce Vibrant 50% Real-Human Video / 50% Original Editorial Rhythm
+    //    So users immediately see real-human practitioner videos right at the top and continuously as they scroll!
     const maxBalancedVideos =
       orderedNonVideo.length > 0
-        ? Math.min(orderedVideos.length, Math.max(4, Math.round(orderedNonVideo.length * 0.67)))
+        ? Math.min(orderedVideos.length, Math.max(12, orderedNonVideo.length))
         : orderedVideos.length
     // If the user turned OFF videos in their feed, show a 100% calm reading feed (articles, photos, polls, playbooks, celebrations)
     if (!showFeedVideos) {
@@ -4309,16 +4312,13 @@ export default function ConnectLnPage() {
     let nvIdx = 0
     let vIdx = 0
 
-    // Top 3 spotlight slots: [1 ConnectLn Native/Non-YT Video, 1 Editorial Photo/Insight, 1 Interactive Poll/Playbook/3D]
+    // Top 3 spotlight slots: [Real-Human Video #1, Tailored Original Editorial/Poll/Playbook, Real-Human Video #2]
     if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
     if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
-    if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
+    if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
 
-    // Repeating 5-post LinkedIn cycle: 3 Non-Video : 2 Video (60% Non-Video / 40% Video)
+    // Repeating balanced 1:1 cycle: [Real-Human Video, Original Editorial/Poll/Playbook/Photo]
     while (nvIdx < orderedNonVideo.length || vIdx < balancedVideos.length) {
-      if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
-      if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
-      if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
       if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
       if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
     }

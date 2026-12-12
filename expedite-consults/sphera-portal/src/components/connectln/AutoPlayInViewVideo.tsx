@@ -774,7 +774,7 @@ export function AutoPlayInViewVideo({
           playsInline
           muted={isMuted}
           loop={false}
-          preload={isPlaying ? "auto" : "none"}
+          preload={isPlaying ? "auto" : "metadata"}
           onCanPlay={(e) => {
             const v = e.currentTarget
             if (isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none" && v.paused) {

@@ -67,6 +67,52 @@ import {
   HARVESTER_EVENT_NAME,
   HarvestedMediaItem,
 } from "@/lib/connectin-media-harvester"
+import {
+  REAL_HUMAN_PROFESSION_VIDEOS,
+  type RealHumanProfessionVideoItem,
+} from "@/lib/connectln-real-human-originals"
+
+function parseDurationToSeconds(dur: string): number {
+  const parts = String(dur || "4:00").split(":").map((n) => parseInt(n, 10) || 0)
+  if (parts.length === 2) return parts[0] * 60 + parts[1]
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2]
+  return 240
+}
+
+function convertRealHumanToMediaVideo(item: RealHumanProfessionVideoItem): MediaVideoItem {
+  const secs = parseDurationToSeconds(item.duration)
+  return {
+    id: `rh_media_${item.id}`,
+    title: item.title,
+    channelName: item.creatorName,
+    channelAvatar: item.creatorAvatar,
+    channelRole: item.creatorHeadline,
+    channelFollowers: item.followersText,
+    isVerifiedChannel: true,
+    thumbnail: item.thumbnailUrl,
+    videoUrl: item.directVideoUrl || "",
+    duration: item.duration,
+    durationSeconds: secs,
+    views: `${Math.max(4, Math.round(item.likesBase / 32))}K views`,
+    uploadTimeAgo: "Real Practitioner Video",
+    category: "Technical Walkthrough",
+    visibility: "Public",
+    likesCount: item.likesBase,
+    commentsCount: item.commentsBase,
+    description: item.caption,
+    chapters: (item.takeaways || []).slice(0, 3).map((t, idx) => ({
+      timestamp: `0${idx}:00`,
+      seconds: idx * 45,
+      title: t.slice(0, 72),
+    })),
+    transcript: (item.takeaways || []).map((t, idx) => ({
+      timestamp: `0${idx}:15`,
+      seconds: idx * 45 + 15,
+      speaker: item.creatorName,
+      text: t,
+    })),
+  }
+}
 
 function convertHarvestedToMediaVideo(item: HarvestedMediaItem): MediaVideoItem {
   return {
@@ -150,7 +196,7 @@ export function MediaView({
   }
 
   useEffect(() => {
-    if (!selectedVideo?.youtubeId) return
+    if (!selectedVideo?.youtubeId && !selectedVideo?.videoUrl) return
     return registerViewportVideoSlot({
       id: mediaPlayerIdRef.current,
       getElement: () => mediaStageRef.current,
@@ -161,7 +207,7 @@ export function MediaView({
         setIsPlaying(false)
       },
     })
-  }, [selectedVideo?.id, selectedVideo?.youtubeId, activeMediaTab])
+  }, [selectedVideo?.id, selectedVideo?.youtubeId, selectedVideo?.videoUrl, activeMediaTab])
 
   useEffect(() => {
     if (isPlaying) {
@@ -172,16 +218,27 @@ export function MediaView({
   useEffect(() => {
     const syncMediaVideosFromHarvester = (switchToNewest: boolean = false) => {
       const encVideos = getEnclaveMediaVideos(enclaveId)
+      const directRealHumanVideos = [...REAL_HUMAN_PROFESSION_VIDEOS]
+        .filter((v) => Boolean(v.directVideoUrl))
+        .sort((a, b) => {
+          const aMatch = enclaveId && a.enclaveId === enclaveId ? 1 : 0
+          const bMatch = enclaveId && b.enclaveId === enclaveId ? 1 : 0
+          return bMatch - aMatch
+        })
+        .map(convertRealHumanToMediaVideo)
       const harvestedVideos = getStoredHarvestedItemsForDestination("media")
         .filter((i) => i.kind === "video")
         .slice(0, 8)
         .map(convertHarvestedToMediaVideo)
       const seenYt = new Set<string>()
+      const seenUrl = new Set<string>()
       const mergedVideos: MediaVideoItem[] = []
-      for (const v of [...harvestedVideos, ...encVideos]) {
+      for (const v of [...directRealHumanVideos, ...harvestedVideos, ...encVideos]) {
         if (!v) continue
         if (v.youtubeId && seenYt.has(v.youtubeId)) continue
+        if (v.videoUrl && seenUrl.has(v.videoUrl)) continue
         if (v.youtubeId) seenYt.add(v.youtubeId)
+        if (v.videoUrl) seenUrl.add(v.videoUrl)
         mergedVideos.push(v)
       }
       setVideos(mergedVideos)
