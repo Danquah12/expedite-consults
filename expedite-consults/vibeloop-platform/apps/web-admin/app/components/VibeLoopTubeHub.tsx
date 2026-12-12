@@ -366,31 +366,36 @@ export function VibeLoopTubeHub({
       })
       .catch(() => {});
 
-    // Auto-check daily 2026 Global Video Sync & hydrate synced global videos
-    fetch('/api/v1/video-sync?auto=1', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!d?.ok) return;
-        const syncedList = Array.isArray(d.videos) ? d.videos : [];
-        if (typeof d?.status?.totalSyncedVideos === 'number') {
-          setGlobalSyncCount(d.status.totalSyncedVideos);
-        } else {
-          setGlobalSyncCount(syncedList.length);
-        }
-        if (syncedList.length > 0) {
-          setImportedVideos((prev) => {
-            const baseIds = new Set((Array.isArray(videos) ? videos : []).map((v: any) => v?.id));
-            const seen = new Set(prev.map((item) => item.id));
-            const additions = syncedList.filter(
-              (item: any) => item?.id && !seen.has(item.id) && !baseIds.has(item.id)
-            );
-            return additions.length > 0 ? [...prev, ...additions] : prev;
-          });
-        }
-      })
-      .catch(() => {});
+    // Auto-check short 15-minute Global Video Sync on load & every 15 minutes in background to keep fresh YouTube movies streaming in
+    const runAutoSyncPoll = () => {
+      fetch('/api/v1/video-sync?auto=1', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!d?.ok) return;
+          const syncedList = Array.isArray(d.videos) ? d.videos : [];
+          if (typeof d?.status?.totalSyncedVideos === 'number') {
+            setGlobalSyncCount(d.status.totalSyncedVideos);
+          } else {
+            setGlobalSyncCount(syncedList.length);
+          }
+          if (syncedList.length > 0) {
+            setImportedVideos((prev) => {
+              const baseIds = new Set((Array.isArray(videos) ? videos : []).map((v: any) => v?.id));
+              const seen = new Set(prev.map((item) => item.id));
+              const additions = syncedList.filter(
+                (item: any) => item?.id && !seen.has(item.id) && !baseIds.has(item.id)
+              );
+              return additions.length > 0 ? [...additions, ...prev] : prev;
+            });
+          }
+        })
+        .catch(() => {});
+    };
+    runAutoSyncPoll();
+    const syncCadenceTimer = window.setInterval(runAutoSyncPoll, 15 * 60 * 1000);
 
     return () => {
+      window.clearInterval(syncCadenceTimer);
       try {
         sendYouTubePlayerCommand(tubeYtIframeRef.current, 'pauseVideo', [], false);
         tubeMainVideoRef.current?.pause();
@@ -520,24 +525,27 @@ export function VibeLoopTubeHub({
     });
     // Keep per-session unique permutation order while prioritizing modern full-color 2025-2026 global movies
     // & HD streams ahead of vintage 1930s-1960s public-domain archive.org classics!
-    const isVintageArchive = (v: any) => {
+    const isVintageOrPodiumArchive = (v: any) => {
       const u = String(v?.videoUrl || '').toLowerCase();
       const id = String(v?.id || '');
+      const cap = String(v?.caption || '').toLowerCase();
       return (
-        u.includes('archive.org/download/') &&
-        !id.startsWith('vid-movie-') &&
-        !id.startsWith('vid-cinema-13') &&
-        !id.startsWith('vid-cinema-14')
+        (u.includes('archive.org/download/') &&
+          !id.startsWith('vid-movie-') &&
+          !id.startsWith('vid-cinema-13') &&
+          !id.startsWith('vid-cinema-14')) ||
+        u.includes('images-assets.nasa.gov') ||
+        cap.includes('nasa minute')
       );
     };
-    const isCurrentGlobalCinema = (v: any) => {
-      const id = String(v?.id || '');
-      return id.startsWith('vid-gmov-') || id.startsWith('vid-gsync-');
+    const isVerifiedYouTubeFeature = (v: any) => {
+      const u = String(v?.videoUrl || '');
+      return /(?:youtube\.com|youtu\.be)/i.test(u);
     };
-    const tierCurrentGlobal = matched.filter((v) => isCurrentGlobalCinema(v) && !isVintageArchive(v));
-    const tierModernHd = matched.filter((v) => !isCurrentGlobalCinema(v) && !isVintageArchive(v));
-    const tierVintage = matched.filter((v) => isVintageArchive(v));
-    return [...tierCurrentGlobal, ...tierModernHd, ...tierVintage];
+    const tierYouTubeFeatures = matched.filter((v) => isVerifiedYouTubeFeature(v) && !isVintageOrPodiumArchive(v));
+    const tierModernHd = matched.filter((v) => !isVerifiedYouTubeFeature(v) && !isVintageOrPodiumArchive(v));
+    const tierVintage = matched.filter((v) => isVintageOrPodiumArchive(v));
+    return [...tierYouTubeFeatures, ...tierModernHd, ...tierVintage];
   }, [playableVideos, category, hubMode, searchQuery, watchLaterSet]);
 
   const activeVideo = useMemo(() => {
@@ -883,7 +891,10 @@ export function VibeLoopTubeHub({
     if (pendingNext) {
       tubePendingNextVideoIdRef.current = null;
       setTubePendingNextVideoId(null);
-      tubePreRollPlayedIdRef.current = pendingNext;
+      const nextItem = playableVideos.find((v: any) => v?.id === pendingNext);
+      if (!extractYouTubeId(nextItem?.videoUrl)) {
+        tubePreRollPlayedIdRef.current = pendingNext;
+      }
       tubeAdStateRef.current = 'IDLE';
       finalizeActiveDiagnostic('RESUME', 0);
       setSelectedVideoId(pendingNext);
@@ -1018,7 +1029,9 @@ export function VibeLoopTubeHub({
       const targetSpots =
         typeof spotCountOverride === 'number' && spotCountOverride >= 1
           ? spotCountOverride
-          : resolveProgressiveAdCount(kind, cueSec, knownDur);
+          : resolveProgressiveAdCount(kind, cueSec, knownDur, {
+              isYouTube: Boolean(activeYtId),
+            });
       const existing = tubePreloadedPodRef.current;
       if (
         existing &&
@@ -1152,7 +1165,9 @@ export function VibeLoopTubeHub({
       const targetSpots =
         typeof spotCountOverride === 'number' && spotCountOverride >= 1
           ? spotCountOverride
-          : resolveProgressiveAdCount(kind, cueSec, knownDur);
+          : resolveProgressiveAdCount(kind, cueSec, knownDur, {
+              isYouTube: Boolean(activeYtId),
+            });
 
       let prepared =
         tubePreloadedPodRef.current &&
@@ -1284,6 +1299,10 @@ export function VibeLoopTubeHub({
   // otherwise immediately advance to the next video in upNextQueue!
   const handleVideoEnded = useCallback(() => {
     const nextId = upNextQueue[0]?.id || null;
+      if (Boolean(activeYtId) && autoplayNext && nextId) {
+        setSelectedVideoId(nextId);
+        return;
+      }
       const knownDur =
         tubeEmbedRealDurRef.current > 1
           ? tubeEmbedRealDurRef.current
@@ -1438,39 +1457,41 @@ export function VibeLoopTubeHub({
     );
   }, [activeVideo?.id, activeYtId, hubMode]);
 
-  // Keep YouTube iframe strictly paused while a VL Tube advert break is active (prevents background audio during Pre-Roll/Mid-Roll!)
-  useEffect(() => {
-    if (!tubeAdBreakActive || !activeYtId) return;
-    sendTubeYtCommand('pauseVideo');
-    const hold = window.setInterval(() => {
-      sendTubeYtCommand('pauseVideo');
-    }, 350);
-    return () => window.clearInterval(hold);
-  }, [tubeAdBreakActive, activeYtId, sendTubeYtCommand]);
-
+  // Keep YouTube iframe strictly paused while a VL Tube spotlight break (or opening Pre-Roll) is active!
   const willRunTubePreRoll = Boolean(
     activeVideo?.id &&
       hubMode === 'watch' &&
       !activePodcast &&
       isActiveMovieOrShow &&
       smartAdCfg.subscriptionPlan !== 'premium' &&
-      smartAdCfg.preRollEnabled &&
+      (Boolean(activeYtId) || smartAdCfg.preRollEnabled) &&
       tubePreRollPlayedIdRef.current !== activeVideo.id &&
       tubeCommercialPool.length > 0
   );
 
-  // Pre-Roll Advertising on VL Tube: Play sponsor ad BEFORE any movie/show starts (Both Native MP4 & YouTube!)
+  useEffect(() => {
+    if ((!tubeAdBreakActive && !willRunTubePreRoll) || !activeYtId) return;
+    sendTubeYtCommand('pauseVideo');
+    const hold = window.setInterval(() => {
+      sendTubeYtCommand('pauseVideo');
+    }, 350);
+    return () => window.clearInterval(hold);
+  }, [tubeAdBreakActive, willRunTubePreRoll, activeYtId, sendTubeYtCommand]);
+
+  // Pre-Roll Store Spotlight on VL Tube: ALWAYS start YouTube streams (and enabled movies) with a Bazaar/VibeLoop product advert!
   useEffect(() => {
     if (!activeVideo?.id || hubMode !== 'watch' || Boolean(activePodcast)) return;
     if (!isActiveMovieOrShow) return;
-    if (smartAdCfg.subscriptionPlan === 'premium' || !smartAdCfg.preRollEnabled) return;
+    if (smartAdCfg.subscriptionPlan === 'premium') return;
+    if (!activeYtId && !smartAdCfg.preRollEnabled) return;
     if (tubePreRollPlayedIdRef.current === activeVideo.id) return;
     if (tubeCommercialPool.length === 0) return;
 
     tubePreRollPlayedIdRef.current = activeVideo.id;
-    void executeTubeAdBreak('preroll', 0, null, 0);
+    void executeTubeAdBreak('preroll', 0, null, 0, 1);
   }, [
     activeVideo?.id,
+    activeYtId,
     hubMode,
     activePodcast,
     isActiveMovieOrShow,
@@ -1490,7 +1511,7 @@ export function VibeLoopTubeHub({
         Number.isFinite(realDurSec) && realDurSec > 15 ? realDurSec : Number(activeVideo.duration || 600)
       );
 
-      const scheduleSec = computeSmartMidRollScheduleSec(totalDur, smartAdCfg);
+      const scheduleSec = computeSmartMidRollScheduleSec(totalDur, smartAdCfg, { isYouTube: isEmbed });
       const evalRes = evaluateMidRollCue({
         currentTimeSec: curPosSec,
         durationSec: totalDur,
@@ -1597,8 +1618,9 @@ export function VibeLoopTubeHub({
             return;
           }
           const nextId = autoplayNextRef.current ? (upNextQueueRef.current[0]?.id || null) : null;
-          // About-to-end VibeLoop Closing Advert on YouTube (~3.5s–8s before verified YouTube end -> plays 3 product adverts -> starts next video!)
+          // About-to-end VibeLoop Closing Advert on YouTube (only when autoplayNext is off; when autoplayNext is on, the next YouTube video immediately starts with its Opening Store Spotlight!)
           if (
+            !nextId &&
             tubeEmbedRealDurRef.current > 10 &&
             tubeClosingAdPlayedIdRef.current !== activeVideo.id &&
             isEnteringClosingAdWindow(tubeEmbedWatchSecRef.current, tubeEmbedRealDurRef.current)
@@ -1862,7 +1884,7 @@ export function VibeLoopTubeHub({
             type="button"
             onClick={handleRunGlobal2026Sync}
             disabled={syncingGlobal}
-            title="Daily 06:00 UTC auto-sync + instant pull of verified 2026 global YouTube & HD MP4 videos"
+            title="Automatic every-15-minute global sync + click for instant pull of verified YouTube & HD MP4 videos"
             style={{
               padding: '6px 12px',
               borderRadius: 999,
@@ -1877,7 +1899,7 @@ export function VibeLoopTubeHub({
               gap: 5,
             }}
           >
-            <span>{syncingGlobal ? '⟳ Syncing 2026…' : '🌍 2026 Sync'}</span>
+            <span>{syncingGlobal ? '⟳ Syncing…' : '🌍 Sync · 15m'}</span>
             {globalSyncCount > 0 && !syncingGlobal && (
               <span
                 style={{
@@ -2374,7 +2396,7 @@ export function VibeLoopTubeHub({
                                 0
                               );
                             }}
-                            title="5m: 1 advert · Middle: 2 adverts · End: 3 adverts — click to preview ad break now"
+                            title="Starts with 1 Bazaar/VibeLoop product spotlight + 1 every 5 minutes — click to preview spotlight now"
                             style={{
                               padding: '2px 8px',
                               borderRadius: 999,
@@ -2386,7 +2408,7 @@ export function VibeLoopTubeHub({
                               cursor: 'pointer',
                             }}
                           >
-                            ⚡ Ads · 1·2·3
+                            🛍️ Start + Every 5m
                           </button>
                         )}
                         <div
@@ -2445,7 +2467,7 @@ export function VibeLoopTubeHub({
                         height: '100%',
                         border: 'none',
                         display: 'block',
-                        visibility: tubeAdBreakActive ? 'hidden' : 'visible',
+                        visibility: tubeAdBreakActive || willRunTubePreRoll ? 'hidden' : 'visible',
                       }}
                     />
                   ) : activeVimeoId ? (
@@ -2460,7 +2482,7 @@ export function VibeLoopTubeHub({
                         height: '100%',
                         border: 'none',
                         display: 'block',
-                        visibility: tubeAdBreakActive ? 'hidden' : 'visible',
+                        visibility: tubeAdBreakActive || willRunTubePreRoll ? 'hidden' : 'visible',
                       }}
                     />
                   ) : (
@@ -3148,12 +3170,34 @@ export function VibeLoopTubeHub({
 
                 {/* Video Title & Theater Toggle */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-                  <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.3 }}>
-                    {(/^(vid-omni-|vid-kling-)/.test(String(activeVideo?.id || ''))
-                      ? activeLinkedProd?.title || activeVideo.caption?.split(' #')[0]
-                      : activeVideo.caption?.split(' #')[0] || activeLinkedProd?.title) ||
-                      'VibeLoop Featured Broadcast'}
-                  </h2>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.3 }}>
+                      {(/^(vid-omni-|vid-kling-)/.test(String(activeVideo?.id || ''))
+                        ? activeLinkedProd?.title || activeVideo.caption?.split(' #')[0]
+                        : activeVideo.caption?.split(' #')[0] || activeLinkedProd?.title) ||
+                        'VibeLoop Featured Broadcast'}
+                    </h2>
+                    {activeYtId && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 700 }}>
+                          Official Embed-Authorized YouTube Stream · Store Spotlights: Start + Every 5m
+                        </span>
+                        <a
+                          href={`https://www.youtube.com/watch?v=${encodeURIComponent(activeYtId)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            fontSize: 11,
+                            color: '#6EE7B7',
+                            fontWeight: 800,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          Source on YouTube ↗
+                        </a>
+                      </div>
+                    )}
+                  </div>
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                     {upNextQueue.length > 0 && !tubeAdBreakActive && (
                       <button

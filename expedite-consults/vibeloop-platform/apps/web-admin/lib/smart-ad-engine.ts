@@ -99,15 +99,15 @@ export interface SubscriptionPlanSpec {
 export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
   {
     id: 'recommended_default',
-    name: 'Recommended Default (5m: 1 Ad · Middle: 2 Ads · End: 3 Ads)',
+    name: 'Recommended Default (Start Advert + Every 5m on YouTube · 1-2-3 Cinema)',
     badge: 'DEFAULT',
     priceLabel: '$0 / Free Stream',
     intervalMinutes: 5,
     breakSeconds: 60,
-    preRollSeconds: 0,
+    preRollSeconds: 30,
     maxAdsPerBreak: 3,
     adFree: false,
-    description: 'Plays immediately · At 5 min: 1 advert · In the middle: 2 adverts · Near end: 3 adverts',
+    description: 'Always starts with 1 VibeLoop & Bazaar product spotlight · Every 5 minutes during YouTube streams',
   },
   {
     id: 'free',
@@ -116,10 +116,10 @@ export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
     priceLabel: '$0 / mo',
     intervalMinutes: 5,
     breakSeconds: 60,
-    preRollSeconds: 0,
+    preRollSeconds: 30,
     maxAdsPerBreak: 3,
     adFree: false,
-    description: '5 min: 1 advert · Middle: 2 adverts · Near end: 3 adverts',
+    description: 'Starts with 1 product spotlight · Every 5 minutes during YouTube streams',
   },
   {
     id: 'basic',
@@ -233,17 +233,17 @@ export const RECOMMENDED_INTERVAL_TABLE: RecommendedIntervalRow[] = [
 
 export const DEFAULT_SMART_AD_CONFIG: SmartAdConfig = {
   subscriptionPlan: 'recommended_default',
-  preRollEnabled: false,
+  preRollEnabled: true,
   preRollMaxSeconds: 30,
   intervalMinutes: 5,
   maxBreakSeconds: 60,
   maxAdsPerBreak: 3,
   sceneDetectionEnabled: true,
-  maxAdLoadMinPerHour: 10,
+  maxAdLoadMinPerHour: 12,
   pauseAdsEnabled: true,
   preBreakCountdownEnabled: false,
   allowSkipSelectedAds: false,
-  frequencyCapCooldown: 6,
+  frequencyCapCooldown: 8,
   cpmUsd: 24.0,
   cpcUsd: 0.85,
   preloadLeadSeconds: 30,
@@ -267,7 +267,7 @@ export interface SmartAdAnalytics {
   updatedAt: string;
 }
 
-const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v5';
+const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v6';
 const ANALYTICS_STORAGE_KEY = 'vl_smart_ad_analytics_v1';
 const FREQ_HISTORY_KEY = 'vl_smart_ad_freq_history_v1';
 const DIAGNOSTICS_STORAGE_KEY = 'vl_smart_ad_diagnostics_v1';
@@ -388,10 +388,22 @@ export function calculateAdScheduleSummary(
  */
 export function computeSmartMidRollScheduleSec(
   movieDurationSec: number,
-  cfg: SmartAdConfig
+  cfg: SmartAdConfig,
+  options?: { isYouTube?: boolean }
 ): number[] {
   if (cfg.subscriptionPlan === 'premium' || cfg.maxBreakSeconds <= 0) return [];
   const durSec = Math.max(0, Number(movieDurationSec || 0));
+
+  // YouTube streams: consistently showcase VibeLoop & Sphera Bazaar products EVERY 5 MINUTES (300s, 600s, 900s, 1200s...)
+  if (options?.isYouTube) {
+    const ytStepSec = Math.max(300, Number(cfg.intervalMinutes || 5) * 60);
+    if (durSec < ytStepSec + 20) return [];
+    const ytCues: number[] = [];
+    for (let s = ytStepSec; s <= durSec - 25; s += ytStepSec) {
+      ytCues.push(Math.round(s));
+    }
+    return ytCues;
+  }
 
   const isProgressive123 =
     cfg.subscriptionPlan === 'recommended_default' ||
@@ -454,16 +466,20 @@ export function computeSmartMidRollScheduleSec(
 export function resolveProgressiveAdCount(
   stage: 'preroll' | 'midroll' | 'closing',
   cueSec?: number | null,
-  videoDurationSec?: number | null
+  videoDurationSec?: number | null,
+  options?: { isYouTube?: boolean }
 ): number {
   const dur = typeof videoDurationSec === 'number' && Number.isFinite(videoDurationSec) ? videoDurationSec : 0;
+  if (stage === 'preroll') return 1;
+  if (options?.isYouTube && stage === 'midroll') {
+    return 1;
+  }
   if (stage === 'closing') {
     if (dur > 0 && dur < 45) return 0;
     if (dur > 0 && dur < 300) return 1;
     if (dur > 0 && dur < 720) return 2;
     return 3;
   }
-  if (stage === 'preroll') return 1;
   if (typeof cueSec === 'number' && cueSec > 0) {
     if (cueSec <= 305) return 1;
     if (dur >= 1800 && cueSec <= 1560) return 1;
@@ -674,8 +690,12 @@ export function attachYouTubeTelemetryListener(
               const t = Number(target?.getCurrentTime?.() || 0);
               const st = target?.getPlayerState?.();
               const vd = target?.getVideoData?.();
-              // Ensure auto-advanced YouTube videos start playing immediately when visible
-              if (iframe.style?.visibility !== 'hidden' && st !== 1 && st !== 3) {
+              // Ensure auto-advanced YouTube videos start playing immediately when visible, and stay paused if hidden during an Opening/5m Store Spotlight
+              if (iframe.style?.visibility === 'hidden') {
+                try {
+                  target?.pauseVideo?.();
+                } catch {}
+              } else if (st !== 1 && st !== 3) {
                 try {
                   target?.playVideo?.();
                 } catch {}
@@ -707,6 +727,11 @@ export function attachYouTubeTelemetryListener(
           onStateChange: (ev: any) => {
             handshakeAcked = true;
             if (typeof ev?.data === 'number') {
+              if (ev.data === 1 && iframe.style?.visibility === 'hidden') {
+                try {
+                  ev?.target?.pauseVideo?.();
+                } catch {}
+              }
               const out: YouTubeLiveTelemetry = { playerState: ev.data };
               try {
                 const target = ev?.target;

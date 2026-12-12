@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   getGlobalVideoSyncStatus,
   runGlobalDailyVideoSync,
+  SHORT_SYNC_CADENCE_MS,
 } from '@/lib/global-daily-video-sync';
 import { buildFeedForViewer, readDbAsync } from '@/lib/server-db';
 
@@ -26,11 +27,12 @@ export async function GET(req: NextRequest) {
   try {
     const auto = req.nextUrl.searchParams.get('auto') === '1';
     let status = await getGlobalVideoSyncStatus();
-    const todayUtc = new Date().toISOString().slice(0, 10);
+    const lastTs = status.lastSyncAt ? Date.parse(status.lastSyncAt) : 0;
+    const cadenceDue = !lastTs || !Number.isFinite(lastTs) || Date.now() - lastTs >= SHORT_SYNC_CADENCE_MS;
 
-    // Auto-catch-up if today's 2026 global sync hasn't run yet
-    if (auto && (status.lastSyncDateUtc !== todayUtc || status.totalSyncedVideos === 0)) {
-      status = await runGlobalDailyVideoSync({ maxNewVideos: 14 });
+    // Auto-catch-up on short 15-minute cadence whenever due or empty
+    if (auto && (cadenceDue || status.totalSyncedVideos === 0)) {
+      status = await runGlobalDailyVideoSync({ maxNewVideos: 16 });
     }
 
     const syncedFeedVideos = await buildSyncedFeedItems();

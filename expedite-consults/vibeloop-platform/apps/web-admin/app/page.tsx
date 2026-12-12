@@ -1144,7 +1144,7 @@ export default function VibeLoopWebFeedPage() {
       const nextIdx = tvPendingNextIndexRef.current;
       tvPendingNextIndexRef.current = null;
       const nextClip = videos[nextIdx];
-      if (nextClip?.id) {
+      if (nextClip?.id && !extractYouTubeId(nextClip.videoUrl)) {
         tvPreRollPlayedIdRef.current = nextClip.id;
       }
       setActiveIndex(nextIdx);
@@ -1225,7 +1225,12 @@ export default function VibeLoopWebFeedPage() {
         kind,
         cfg: smartAdCfg,
         seedOffset: activeIndex * 3 + step,
-        spotCountOverride,
+        spotCountOverride:
+          typeof spotCountOverride === 'number'
+            ? spotCountOverride
+            : resolveProgressiveAdCount(kind, null, Number(current?.duration || 0), {
+                isYouTube: Boolean(extractYouTubeId(current?.videoUrl)),
+              }),
       });
       if (pod.length === 0) return;
 
@@ -1279,6 +1284,13 @@ export default function VibeLoopWebFeedPage() {
 
   const handleHomeVideoEnded = useCallback(() => {
     const nextIdx = videos.length > 1 ? (activeIndex + 1) % videos.length : activeIndex;
+    const isYtCurrent = Boolean(extractYouTubeId(current?.videoUrl));
+    // YouTube videos ALWAYS start with an Opening Store Spotlight (0:00), so when auto-advancing to the next video we go straight into the next video's Opening Spotlight without stacking a closing break back-to-back!
+    if (isYtCurrent && videos.length > 1) {
+      setActiveIndex(nextIdx);
+      setIsPlaying(true);
+      return;
+    }
     const knownDur =
       ytLiveRealDurRef.current > 1
         ? ytLiveRealDurRef.current
@@ -1425,33 +1437,36 @@ export default function VibeLoopWebFeedPage() {
     );
   }, [current?.id, current?.videoUrl, vlView, autoAdvanceNext, videos.length, activeIndex]);
 
+  const isCurrentYouTube = Boolean(extractYouTubeId(current?.videoUrl));
   const willRunPreRollForCurrent = Boolean(
     current?.id &&
       current?.videoUrl &&
       vlView === 'for_you' &&
       isCurrentMovieOrShow &&
       smartAdCfg.subscriptionPlan !== 'premium' &&
-      smartAdCfg.preRollEnabled &&
+      (isCurrentYouTube || smartAdCfg.preRollEnabled) &&
       tvPreRollPlayedIdRef.current !== current.id &&
       pipCommercialPool.length > 0
   );
 
-  // Pre-Roll Advertising: Play a full product advert BEFORE any movie/show starts (Both Native MP4 & YouTube!)
+  // Pre-Roll Store Spotlight: ALWAYS start YouTube videos (and enabled movies) with a VibeLoop & Sphera Bazaar product advert!
   useEffect(() => {
     if (!current?.id || !current?.videoUrl || vlView !== 'for_you' || !isPlaying) return;
     if (!isCurrentMovieOrShow) return;
-    if (smartAdCfg.subscriptionPlan === 'premium' || !smartAdCfg.preRollEnabled) return;
+    if (smartAdCfg.subscriptionPlan === 'premium') return;
+    if (!isCurrentYouTube && !smartAdCfg.preRollEnabled) return;
     if (tvPreRollPlayedIdRef.current === current.id) return;
     if (pipCommercialPool.length === 0) return;
 
     tvPreRollPlayedIdRef.current = current.id;
-    triggerSmartAdBreak('preroll');
+    triggerSmartAdBreak('preroll', 'Store Spotlight', 1);
   }, [
     current?.id,
     current?.videoUrl,
     vlView,
     isPlaying,
     isCurrentMovieOrShow,
+    isCurrentYouTube,
     smartAdCfg.subscriptionPlan,
     smartAdCfg.preRollEnabled,
     pipCommercialPool.length,
@@ -1474,19 +1489,20 @@ export default function VibeLoopWebFeedPage() {
 
   useEffect(() => {
     if (!current?.videoUrl || !extractYouTubeId(current.videoUrl)) return;
-    if (isPlaying && !tvAdBreakActive && vlView === 'for_you') {
+    const holdForAd = tvAdBreakActive || willRunPreRollForCurrent;
+    if (isPlaying && !holdForAd && vlView === 'for_you') {
       sendYtCommand(isMuted ? 'mute' : 'unMute');
       sendYtCommand('playVideo');
       return;
     }
     sendYtCommand('pauseVideo');
-    if (!tvAdBreakActive) return;
-    // Keep YouTube iframe strictly paused while our VibeLoop advert is playing (even if YouTube iframe finishes booting during Pre-Roll!)
+    if (!holdForAd) return;
+    // Keep YouTube iframe strictly paused while our VibeLoop & Bazaar spotlight is playing (even if YouTube iframe finishes booting during Pre-Roll!)
     const holdPause = window.setInterval(() => {
       sendYtCommand('pauseVideo');
     }, 350);
     return () => window.clearInterval(holdPause);
-  }, [current?.id, current?.videoUrl, isPlaying, isMuted, tvAdBreakActive, vlView, sendYtCommand]);
+  }, [current?.id, current?.videoUrl, isPlaying, isMuted, tvAdBreakActive, willRunPreRollForCurrent, vlView, sendYtCommand]);
 
   // Smart 10-Minute & Adaptive Mid-Roll Engine (15m -> 7m · 20m/1h/2h/3h/20h -> every 10m · Pause -> VibeLoop Advert -> Continue on BOTH Native MP4 & YouTube!)
   useEffect(() => {
@@ -1512,6 +1528,7 @@ export default function VibeLoopWebFeedPage() {
         }
         if (!ytLiveIsLiveRef.current) {
           if (
+            !autoAdvanceNext &&
             isCurrentMovieOrShow &&
             smartAdCfg.subscriptionPlan !== 'premium' &&
             ytLiveRealDurRef.current > 10 &&
@@ -1583,7 +1600,7 @@ export default function VibeLoopWebFeedPage() {
 
       if (totalDur < 90 || !isCurrentMovieOrShow || smartAdCfg.subscriptionPlan === 'premium') return;
 
-      const scheduleSec = computeSmartMidRollScheduleSec(totalDur, smartAdCfg);
+      const scheduleSec = computeSmartMidRollScheduleSec(totalDur, smartAdCfg, { isYouTube: isYt });
       const prevSec = tvLastPlaybackSecRef.current;
       tvLastPlaybackSecRef.current = currentPosSec;
 
@@ -1623,10 +1640,10 @@ export default function VibeLoopWebFeedPage() {
             : false;
         if (isYt || naturalCut || currentPosSec >= decision.cueSec + (smartAdCfg.sceneDetectionEnabled ? 4 : 0)) {
           tvAdFiredSlotsRef.current.add(decision.cueSec);
-          const count = resolveProgressiveAdCount('midroll', decision.cueSec, totalDur);
+          const count = resolveProgressiveAdCount('midroll', decision.cueSec, totalDur, { isYouTube: isYt });
           triggerSmartAdBreak(
             'midroll',
-            decision.cueSec <= 305 ? '5-Min Sponsor' : 'Mid-Video Sponsor',
+            isYt ? `${Math.round(decision.cueSec / 60)}-Min Store Spotlight` : decision.cueSec <= 305 ? '5-Min Sponsor' : 'Mid-Video Sponsor',
             count
           );
         }
@@ -7925,7 +7942,7 @@ export default function VibeLoopWebFeedPage() {
                               border: '1px solid #2C3144',
                               borderRadius: '0 0 14px 14px',
                               background: '#000000',
-                              visibility: tvAdBreakActive ? 'hidden' : 'visible',
+                              visibility: tvAdBreakActive || willRunPreRollForCurrent ? 'hidden' : 'visible',
                               zIndex: 12,
                             }
                           : {
@@ -7935,7 +7952,7 @@ export default function VibeLoopWebFeedPage() {
                               height: '100%',
                               border: 'none',
                               background: '#000000',
-                              visibility: tvAdBreakActive ? 'hidden' : 'visible',
+                              visibility: tvAdBreakActive || willRunPreRollForCurrent ? 'hidden' : 'visible',
                               zIndex: 12,
                             }
                       }
@@ -8124,6 +8141,7 @@ export default function VibeLoopWebFeedPage() {
                     preload="auto"
                   />
                 )}
+                {!extractYouTubeId(current.videoUrl) && (
                 <div
                   style={
                     useTvStage
@@ -8156,6 +8174,7 @@ export default function VibeLoopWebFeedPage() {
                     videoElRef={feedVideoRef}
                   />
                 </div>
+                )}
 
                 {/* Smooth Shimmer Buffering Frame (eliminates black flash while loading) */}
                 {videoBuffering && (

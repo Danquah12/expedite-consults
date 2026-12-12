@@ -631,7 +631,10 @@ export function WatchPartyHub({
     if (partyPendingNextVideoIdRef.current) {
       const nextId = partyPendingNextVideoIdRef.current;
       partyPendingNextVideoIdRef.current = null;
-      partyPreRollPlayedIdRef.current = nextId;
+      const nextItem = playableVideos.find((v) => v?.id === nextId);
+      if (!extractYtId(nextItem?.videoUrl)) {
+        partyPreRollPlayedIdRef.current = nextId;
+      }
       broadcastVideoChange(roomCode, nextId);
       return;
     }
@@ -744,6 +747,10 @@ export function WatchPartyHub({
   const handleEndedAutoAdvance = useCallback(() => {
     const nextId = resolveNextPartyVideoId();
     if (!activeVideo || !nextId) return;
+    if (Boolean(ytId)) {
+      broadcastVideoChange(roomCode, nextId);
+      return;
+    }
     const knownDur =
       partyEmbedRealDurRef.current > 1
         ? partyEmbedRealDurRef.current
@@ -780,7 +787,16 @@ export function WatchPartyHub({
     handleEndedAutoAdvanceRef.current = handleEndedAutoAdvance;
   }, [handleEndedAutoAdvance]);
 
-  // Reset ad schedule and run Pre-Roll (0:00) whenever active Watch Party video changes
+  const willRunPartyPreRoll = Boolean(
+    activeVideo?.id &&
+      isActiveMovieOrShow &&
+      (Boolean(ytId) || smartAdCfg.preRollEnabled) &&
+      smartAdCfg.subscriptionPlan !== 'premium' &&
+      partyCommercialPool.length > 0 &&
+      partyPreRollPlayedIdRef.current !== activeVideo.id
+  );
+
+  // Reset ad schedule and ALWAYS run Opening Store Spotlight (0:00) whenever active Watch Party YouTube/movie video changes
   useEffect(() => {
     setPartyAdBreakActive(false);
     setPartyAdPhase('video');
@@ -802,16 +818,17 @@ export function WatchPartyHub({
     if (!activeVideo?.id) return;
     if (
       isActiveMovieOrShow &&
-      smartAdCfg.preRollEnabled &&
+      (Boolean(ytId) || smartAdCfg.preRollEnabled) &&
       smartAdCfg.subscriptionPlan !== 'premium' &&
       partyCommercialPool.length > 0 &&
       partyPreRollPlayedIdRef.current !== activeVideo.id
     ) {
       partyPreRollPlayedIdRef.current = activeVideo.id;
-      triggerPartyAdBreak('preroll');
+      triggerPartyAdBreak('preroll', 1);
     }
   }, [
     activeVideo?.id,
+    ytId,
     isActiveMovieOrShow,
     smartAdCfg.preRollEnabled,
     smartAdCfg.subscriptionPlan,
@@ -839,15 +856,15 @@ export function WatchPartyHub({
     return () => window.clearTimeout(t);
   }, [activeVideo?.id, ytId, partyAdBreakActive]);
 
-  // Keep YouTube iframe paused continuously while a Watch Party ad break is active
+  // Keep YouTube iframe paused continuously while a Watch Party ad break (or opening Pre-Roll) is active
   useEffect(() => {
-    if (!partyAdBreakActive || !ytId) return;
+    if ((!partyAdBreakActive && !willRunPartyPreRoll) || !ytId) return;
     sendPartyYtCommand('pauseVideo');
     const holdTimer = window.setInterval(() => {
       sendPartyYtCommand('pauseVideo');
     }, 350);
     return () => window.clearInterval(holdTimer);
-  }, [partyAdBreakActive, ytId, sendPartyYtCommand]);
+  }, [partyAdBreakActive, willRunPartyPreRoll, ytId, sendPartyYtCommand]);
 
   // Subscribe to real YouTube IFrame telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) in Watch Party
   useEffect(() => {
@@ -912,20 +929,6 @@ export function WatchPartyHub({
       if (!partyEmbedIsLiveRef.current) {
         if (
           partyEmbedRealDurRef.current > 10 &&
-          partyClosingAdPlayedIdRef.current !== activeVideo.id &&
-          isEnteringClosingAdWindow(curSec, partyEmbedRealDurRef.current)
-        ) {
-          partyClosingAdPlayedIdRef.current = activeVideo.id;
-          const closingSpots = resolveProgressiveAdCount('closing', null, partyEmbedRealDurRef.current);
-          if (closingSpots > 0) {
-            const nextId = resolveNextPartyVideoIdRef.current();
-            if (nextId) partyPendingNextVideoIdRef.current = nextId;
-            triggerPartyAdBreak('midroll', closingSpots);
-            return;
-          }
-        }
-        if (
-          partyEmbedRealDurRef.current > 10 &&
           curSec >= partyEmbedRealDurRef.current - 0.25
         ) {
           partyEmbedPausedRef.current = true;
@@ -941,7 +944,7 @@ export function WatchPartyHub({
             Number(activeVideo?.duration || 0),
             curSec
           );
-      const schedule = computeSmartMidRollScheduleSec(durSec, smartAdCfg);
+      const schedule = computeSmartMidRollScheduleSec(durSec, smartAdCfg, { isYouTube: true });
       const decision = evaluateMidRollCue({
         currentTimeSec: effectiveCurSec,
         durationSec: durSec,
@@ -960,7 +963,7 @@ export function WatchPartyHub({
       }
       if (decision.action === 'trigger' && decision.cueSec !== null) {
         partyCompletedCuesRef.current.add(decision.cueSec);
-        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec, durSec));
+        triggerPartyAdBreak('midroll', resolveProgressiveAdCount('midroll', decision.cueSec, durSec, { isYouTube: true }));
       }
     }, 500);
     return () => window.clearInterval(embedTick);
@@ -1050,15 +1053,6 @@ export function WatchPartyHub({
     }, 100);
     return () => window.clearInterval(timer);
   }, [partyAdBreakActive, partyAdPhase, partyAdMuted, partyAdCurrentCommercial?.id, beginPartyAdOutroTag, finishPartyAdBreak]);
-
-  const willRunPartyPreRoll = Boolean(
-    activeVideo?.id &&
-      isActiveMovieOrShow &&
-      smartAdCfg.preRollEnabled &&
-      smartAdCfg.subscriptionPlan !== 'premium' &&
-      partyCommercialPool.length > 0 &&
-      partyPreRollPlayedIdRef.current !== activeVideo.id
-  );
 
   return (
     <div
@@ -1365,7 +1359,7 @@ export function WatchPartyHub({
                     height: '100%',
                     border: 'none',
                     display: 'block',
-                    visibility: partyAdBreakActive ? 'hidden' : 'visible',
+                    visibility: partyAdBreakActive || willRunPartyPreRoll ? 'hidden' : 'visible',
                   }}
                 />
               ) : (

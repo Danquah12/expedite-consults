@@ -31,6 +31,8 @@ export interface GlobalVideoSyncStatus {
   totalSyncedVideos: number;
   channelsScanned: number;
   minPublishedYear: number;
+  syncCadenceMinutes: number;
+  nextSyncDueAt: string | null;
   regionsCovered: GlobalSyncRegion[];
   recentVideos: Array<{
     id: string;
@@ -48,6 +50,8 @@ export interface GlobalVideoSyncStatus {
 }
 
 const MIN_SYNC_YEAR = 2026;
+export const SHORT_SYNC_CADENCE_MINUTES = 15;
+export const SHORT_SYNC_CADENCE_MS = SHORT_SYNC_CADENCE_MINUTES * 60 * 1000;
 
 export const GLOBAL_YOUTUBE_CHANNEL_SOURCES: GlobalChannelFeedSource[] = [
   // 🌍 Africa & Diaspora — Music, Culture, Innovation & Broadcast
@@ -785,6 +789,12 @@ export async function getGlobalVideoSyncStatus(): Promise<GlobalVideoSyncStatus>
     syncedAt: String(v.createdAt || saved.lastSyncAt || new Date().toISOString()),
   }));
 
+  const lastSyncMs = saved.lastSyncAt ? Date.parse(saved.lastSyncAt) : 0;
+  const nextSyncDueAt =
+    lastSyncMs && Number.isFinite(lastSyncMs)
+      ? new Date(lastSyncMs + SHORT_SYNC_CADENCE_MS).toISOString()
+      : new Date().toISOString();
+
   return {
     lastSyncAt: saved.lastSyncAt || null,
     lastSyncDateUtc: saved.lastSyncDateUtc || null,
@@ -793,6 +803,8 @@ export async function getGlobalVideoSyncStatus(): Promise<GlobalVideoSyncStatus>
     totalSyncedVideos: syncedVideos.length,
     channelsScanned: GLOBAL_YOUTUBE_CHANNEL_SOURCES.length,
     minPublishedYear: MIN_SYNC_YEAR,
+    syncCadenceMinutes: SHORT_SYNC_CADENCE_MINUTES,
+    nextSyncDueAt,
     regionsCovered: [
       'Africa & Diaspora',
       'Middle East',
@@ -817,11 +829,14 @@ export async function runGlobalDailyVideoSync(options?: {
 
   const prevMeta: Partial<GlobalVideoSyncStatus> = db.globalVideoSyncMeta || {};
 
-  // Idempotency guard for repeated Vercel Schedule deliveries of the same executionId or same UTC day (unless forced)
+  // Idempotency guard: deduplicate identical Vercel Schedule executionId or runs within the 15-minute short cadence window (unless forced)
+  const prevSyncMs = prevMeta.lastSyncAt ? Date.parse(prevMeta.lastSyncAt) : 0;
+  const withinShortCadenceWindow =
+    prevSyncMs > 0 && Number.isFinite(prevSyncMs) && now.getTime() - prevSyncMs < SHORT_SYNC_CADENCE_MS - 30_000;
   if (
     !options?.force &&
     ((options?.executionId && prevMeta.lastExecutionId === options.executionId) ||
-      prevMeta.lastSyncDateUtc === todayUtc)
+      withinShortCadenceWindow)
   ) {
     const status = await getGlobalVideoSyncStatus();
     return { ...status, skippedAsDuplicateRun: true };
@@ -838,17 +853,19 @@ export async function runGlobalDailyVideoSync(options?: {
     if (yid) existingYtIds.add(yid);
   }
 
-  // Rotate channel starting offset by day-of-year (and random offset on forced manual sync) so every region gets fresh 2026 coverage
-  const daySeed = Math.floor(now.getTime() / 86_400_000) + (options?.force ? Math.floor(now.getMinutes() / 3) : 0);
+  // Rotate channel starting offset every 15-minute cadence slot (and per-minute on forced manual sync) so all 56+ global studios & channels get scanned continuously!
+  const daySeed =
+    Math.floor(now.getTime() / SHORT_SYNC_CADENCE_MS) +
+    (options?.force ? now.getMinutes() + now.getSeconds() : 0);
   const orderedSources: GlobalChannelFeedSource[] = [];
   for (let i = 0; i < GLOBAL_YOUTUBE_CHANNEL_SOURCES.length; i++) {
     orderedSources.push(
-      GLOBAL_YOUTUBE_CHANNEL_SOURCES[(daySeed * 7 + i) % GLOBAL_YOUTUBE_CHANNEL_SOURCES.length]
+      GLOBAL_YOUTUBE_CHANNEL_SOURCES[(daySeed * 11 + i) % GLOBAL_YOUTUBE_CHANNEL_SOURCES.length]
     );
   }
 
-  // Scan 18 diverse global channels in parallel + official 2026 Native HD MP4 releases
-  const selectedSources = orderedSources.slice(0, 18);
+  // Scan 22 diverse global channels in parallel per 15-minute cadence + official 2026 Native HD MP4 releases
+  const selectedSources = orderedSources.slice(0, 22);
   const [channelBatches, mp4Candidates] = await Promise.all([
     Promise.all(selectedSources.map((src) => fetchChannelRecent2026Candidates(src))),
     fetchOfficial2026NativeMp4Candidates(daySeed),

@@ -279,26 +279,39 @@ export async function GET(req: NextRequest) {
     const isEmbedUrl = (u?: string | null) =>
       Boolean(u && /(?:youtube\.com|youtu\.be|vimeo\.com)/i.test(String(u)));
 
-    // 1. Entertainment queue: Native HTML5 Cinema Movies & Shows FIRST (frame-accurate TV Mid-Roll pause/resume),
-    //    followed by remaining community/curated entertainment streams
-    const entertainmentQueue: typeof allItems = [];
-    for (const eid of headlinerEntertainmentIds) {
-      const found = byId.get(eid);
-      if (found) entertainmentQueue.push(found);
-    }
-    const nativeCommunityEntertainment: typeof allItems = [];
-    const embedEntertainment: typeof allItems = [];
+    // 1. Entertainment queue: Split into Prime Tier (all verified official YouTube blockbusters, concerts, global movies & modern 1080p full-color cinema)
+    //    and Classic Archive Vault (vintage 1930s-1960s public-domain archive.org & NASA podium clips) so every viewer's opening 300+ videos are unmissable!
+    const isVintageOrPodiumClip = (it: any) => {
+      const u = String(it?.videoUrl || '').toLowerCase();
+      const id = String(it?.id || '');
+      const cap = String(it?.caption || '').toLowerCase();
+      return (
+        (u.includes('archive.org/download/') &&
+          !id.startsWith('vid-movie-') &&
+          !id.startsWith('vid-cinema-13') &&
+          !id.startsWith('vid-cinema-14')) ||
+        u.includes('images-assets.nasa.gov') ||
+        cap.includes('nasa minute')
+      );
+    };
+
+    const primeYouTubeEntertainment: typeof allItems = [];
+    const primeModernNativeEntertainment: typeof allItems = [];
+    const classicVaultEntertainment: typeof allItems = [];
     const bazaarRaw: typeof allItems = [];
+
     for (const it of allItems) {
       if (flagshipSet.has(it.id)) continue;
       if (String(it.id || '').startsWith('vid-bzr-')) {
         bazaarRaw.push(it);
-      } else if (!headlinerSet.has(it.id)) {
-        if (isEmbedUrl(it.videoUrl)) embedEntertainment.push(it);
-        else nativeCommunityEntertainment.push(it);
+      } else if (isVintageOrPodiumClip(it)) {
+        classicVaultEntertainment.push(it);
+      } else if (isEmbedUrl(it.videoUrl)) {
+        primeYouTubeEntertainment.push(it);
+      } else {
+        primeModernNativeEntertainment.push(it);
       }
     }
-    entertainmentQueue.push(...nativeCommunityEntertainment, ...embedEntertainment);
 
     // 2. Product commercial queue: 3 flagship commercials + 190 Bazaar commercials round-robin interleaved across all 11 categories
     const byCat = new Map<string, typeof allItems>();
@@ -330,14 +343,40 @@ export async function GET(req: NextRequest) {
     }
 
     // 3. Cryptographic 256-Bit Per-Session Video Permutation:
-    //    - Every logged-in user (and every unique session across 2,000,000+ concurrent logins) receives a
-    //      uniquely permuted sequence of entertainment/cinema/2026-sync videos & shoppable product commercials!
-    allItems = composePersonalizedSessionFeed(
-      entertainmentQueue,
+    //    - Lead with verified official YouTube movies, concerts, sports, luxury, tech & modern full-color cinema (uniquely permuted per session!)
+    //      interleaved with shoppable Bazaar/VibeLoop commercials, keeping vintage archive clips in the lower vault!
+    const primeYouTubeFirst = permuteItemsForSession(
+      primeYouTubeEntertainment,
+      viewerSession.viewerKey,
+      'vl-prime-yt-v2'
+    );
+    const primeNativeSecond = permuteItemsForSession(
+      primeModernNativeEntertainment,
+      viewerSession.viewerKey,
+      'vl-prime-native-v2'
+    );
+    // Weave 3 exhilarating YouTube blockbusters for every 1 modern HD native film in the prime pool
+    const primeBlendedPool: typeof allItems = [];
+    let ytPtr = 0;
+    let natPtr = 0;
+    while (ytPtr < primeYouTubeFirst.length || natPtr < primeNativeSecond.length) {
+      for (let k = 0; k < 3 && ytPtr < primeYouTubeFirst.length; k++) {
+        primeBlendedPool.push(primeYouTubeFirst[ytPtr++]);
+      }
+      if (natPtr < primeNativeSecond.length) {
+        primeBlendedPool.push(primeNativeSecond[natPtr++]);
+      }
+    }
+    const permutedPrime = composePersonalizedSessionFeed(
+      primeBlendedPool,
       flagshipMotionCommercials,
       bazaarInterleaved,
       viewerSession.viewerKey
     );
+    const permutedVault = declusterAdjacentCreators(
+      permuteItemsForSession(classicVaultEntertainment, viewerSession.viewerKey, 'vl-classic-vault-v2')
+    );
+    allItems = declusterAdjacentCreators([...permutedPrime, ...permutedVault]);
   } else if (mode === 'following' && !q.trim() && allItems.length > 2) {
     allItems = declusterAdjacentCreators(
       permuteItemsForSession(allItems, viewerSession.viewerKey, 'vl-following-v1')
