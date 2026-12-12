@@ -3792,7 +3792,7 @@ export const PROFESSION_LEARN_BY_DOING_LESSONS: LearnByDoingLesson[] = [
     sourceProvider: 'archive_org',
     sourceVideoUrl: 'https://archive.org/details/MIT8.02S02',
     referenceArticleUrl: 'https://archive.org/details/MIT8.02S02',
-    directVideoUrl: 'https://archive.org/download/MIT8.02S02/OCW-8.02-Course-Intro-Lewin-220k.mp4',
+    directVideoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-noctis-studios-68-v2/noctis-s68-nec-001.mp4',
     embedUrl: 'https://archive.org/embed/MIT8.02S02',
     licenseLabel: 'CC BY-NC-SA 4.0 · Internet Archive Open MP4',
     youtubeId: '',

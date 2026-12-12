@@ -3420,7 +3420,7 @@ export function ConnectLnCareerMasteryAcademyView({
                               poster={selectedVideo.thumbnailUrl}
                               controls
                               playsInline
-                              preload="auto"
+                              preload="metadata"
                               ref={(el) => {
                                 if (!el) return
                                 prepareVideoForMobileAutoplay(el, false)
@@ -3921,7 +3921,7 @@ export function ConnectLnCareerMasteryAcademyView({
                         poster={vid.thumbnailUrl}
                         controls
                         playsInline
-                        preload="auto"
+                        preload="metadata"
                         ref={(el) => {
                           if (!el) return
                           prepareVideoForMobileAutoplay(el, false)

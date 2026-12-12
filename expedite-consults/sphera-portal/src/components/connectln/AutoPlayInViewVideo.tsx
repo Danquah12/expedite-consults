@@ -147,6 +147,7 @@ export function AutoPlayInViewVideo({
   const activeTakeaways = inlineOverride?.takeaways || takeaways
 
   const [isPlaying, setIsPlaying] = useState(false)
+  const [isNearViewport, setIsNearViewport] = useState(true)
   const [isMuted, setIsMuted] = useState(false)
   const [isTranslatingDuck, setIsTranslatingDuck] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
@@ -155,7 +156,33 @@ export function AutoPlayInViewVideo({
   const adPhaseRef = useRef<"none" | "midroll" | "endroll">("none")
   const midRollDoneRef = useRef(false)
   const endRollDoneRef = useRef(false)
+  const pendingPlayOnMountRef = useRef(false)
   adPhaseRef.current = adPhase
+
+  useEffect(() => {
+    setFailedSrc(false)
+  }, [src])
+
+  // Release hardware H.264 decoders for far-offscreen cards (> 320px away) so Chrome never hits
+  // its 6–8 simultaneous decoder limit (which caused lagging and unplayable AI videos!).
+  useEffect(() => {
+    if (useSharedMobile || typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true)
+      return
+    }
+    const el = containerRef.current
+    if (!el) return
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        if (!entry) return
+        setIsNearViewport(entry.isIntersecting)
+      },
+      { rootMargin: "320px 0px", threshold: 0 }
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [useSharedMobile])
 
   useEffect(() => {
     midRollDoneRef.current = false
@@ -469,7 +496,11 @@ export function AutoPlayInViewVideo({
       }
 
       const v = videoRef.current
-      if (!v) return
+      if (!v) {
+        pendingPlayOnMountRef.current = true
+        setIsNearViewport(true)
+        return
+      }
 
       // If already playing in focus, ensure speaker is enabled automatically when not translating/in-call
       if (!v.paused && !v.ended) {
@@ -565,15 +596,43 @@ export function AutoPlayInViewVideo({
         return
       }
       const v = videoRef.current
-      if (v) {
+      if (v && !v.paused) {
         try {
-          if (!v.paused) v.pause()
-          v.removeAttribute("src")
-          v.load()
+          v.pause()
         } catch {}
       }
     }
   }, [resolvedSlotId, activeSrc, useSharedMobile])
+
+  // If play was requested right as an offscreen card mounted its <video>, trigger playback immediately
+  useEffect(() => {
+    if (!isNearViewport || useSharedMobile || !pendingPlayOnMountRef.current) return
+    const v = videoRef.current
+    if (!v) return
+    pendingPlayOnMountRef.current = false
+    const translating = isTargetNonEnglish()
+    const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
+    silenceOtherMedia(v, translating)
+    programmaticPlayRef.current = true
+    safeAutoPlayVideo(v, {
+      wantMuted: translating || callSilent || userManuallyMutedRef.current,
+      shouldStillPlay: () => isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none",
+      onMuteChange: (muted) => {
+        programmaticMuteRef.current = true
+        setIsMuted(muted)
+        window.setTimeout(() => {
+          programmaticMuteRef.current = false
+        }, 60)
+      },
+      onPlaying: (muted) => {
+        setIsMuted(muted)
+        setIsPlaying(true)
+      },
+    })
+    window.setTimeout(() => {
+      programmaticPlayRef.current = false
+    }, 150)
+  }, [isNearViewport, useSharedMobile, activeSrc])
 
   // Immediately enable speaker for whichever AI video is currently in focus on the first user gesture
   // (or when audio is unlocked elsewhere on the page) so AI videos never stay stuck muted!
@@ -604,7 +663,11 @@ export function AutoPlayInViewVideo({
         if (w.__connectlnActiveVideoPlayerId && w.__connectlnActiveVideoPlayerId !== resolvedSlotId) return
       }
       const v = videoRef.current
-      if (!v) return
+      if (!v) {
+        pendingPlayOnMountRef.current = true
+        setIsNearViewport(true)
+        return
+      }
       if (!v.muted && v.volume > 0) return
       const focusedNow = isInFocusRef.current && !v.paused && !v.ended
       if (!focusedNow || userManuallyMutedRef.current || isTargetNonEnglish()) return
@@ -785,17 +848,24 @@ export function AutoPlayInViewVideo({
               className={`relative z-[1] h-full w-full ${isPlaying ? "bg-black" : "bg-transparent"}`}
             />
           </>
+        ) : !(isNearViewport || isPlaying || adPhase !== "none") ? (
+          <div className="relative h-full w-full bg-black">
+            {activePoster && (
+              <img
+                src={activePoster}
+                alt={activeTitle}
+                loading="lazy"
+                className="h-full w-full object-cover bg-black"
+              />
+            )}
+          </div>
         ) : (
         <video
           ref={setRefs}
           key={activeSrc}
           data-testid={testId}
           data-connectln-player-id={resolvedSlotId}
-          src={
-            activeSrc && /\.mp4(\?|$)/i.test(activeSrc) && !activeSrc.includes("#")
-              ? `${activeSrc}#t=0.8`
-              : activeSrc
-          }
+          src={activeSrc}
           poster={
             activePoster && !activePoster.includes("images.unsplash.com")
               ? activePoster
@@ -955,14 +1025,21 @@ export function AutoPlayInViewVideo({
                 return
               }
               const v = videoRef.current
-              if (v) {
-                const wantMuted = isTargetNonEnglish()
-                setVideoMuteProgrammatically(v, wantMuted)
-                v.play().catch(() => {
-                  setVideoMuteProgrammatically(v, true)
-                  v.play().catch(() => {})
-                })
+              if (!v) {
+                pendingPlayOnMountRef.current = true
+                setIsNearViewport(true)
+                return
               }
+              if (!v.getAttribute("src")) {
+                v.src = activeSrc
+                v.load()
+              }
+              const wantMuted = isTargetNonEnglish()
+              setVideoMuteProgrammatically(v, wantMuted)
+              v.play().catch(() => {
+                setVideoMuteProgrammatically(v, true)
+                v.play().catch(() => {})
+              })
             }}
             className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/25 hover:bg-black/35 transition-colors cursor-pointer group/play"
           >

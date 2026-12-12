@@ -55,7 +55,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "NIST / SEMI / University Microfabrication Reference",
     instructorOrSource: "NIST CHIPS Metrology & SEMI Microfabrication Lab",
     thumbnailUrl: "/images/connectln-studies/semiconductor-cleanroom-bento.png",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+    videoUrl: "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-masterclasses-w1/biotech-cgmp-cleanroom-w1.mp4",
     youtubeEmbedUrl: "https://www.youtube.com/embed/bor0qLifjz4",
     officialResourceUrl: "https://www.nist.gov/chips/research-development-programs/metrology-program",
     summary:
@@ -93,7 +93,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "TIA-568 / FOA Reference Standard",
     instructorOrSource: "TIA-568 / FOA Optical Telecommunications Lab",
     thumbnailUrl: "/images/connectln-studies/robotics-plc-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+    videoUrl: "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-masterclasses-w1/ase-automotive-canbus-w1.mp4",
     youtubeEmbedUrl: "https://www.youtube.com/embed/0MwMkBET_5I",
     officialResourceUrl: "https://www.nist.gov/communications-technology-laboratory",
     summary:
@@ -127,7 +127,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "FAA Aviation Maintenance Technician Handbook (FAA-H-8083-30B)",
     instructorOrSource: "FAA AMT Airframe & Avionics Systems Division",
     thumbnailUrl: "/images/connectln-studies/trades-superintendent-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+    videoUrl: "/videos/connectln-gemini/carpenter-joinery-gemini.mp4?v=3h",
     youtubeEmbedUrl: "https://www.youtube.com/embed/s84MJ7b1GNo",
     officialResourceUrl: "https://www.faa.gov/regulations_policies/handbooks_manuals/aviation",
     summary:
@@ -161,7 +161,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "IEEE 1547 / NREL Grid Integration",
     instructorOrSource: "IEEE 1547 / NREL Grid Modernization Lab",
     thumbnailUrl: "/images/connectln-studies/solar-microgrid-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4",
+    videoUrl: "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-noctis-studios-68-v2/noctis-s68-nec-007.mp4",
     youtubeEmbedUrl: "https://www.youtube.com/embed/4oRT7PoXSS0",
     officialResourceUrl: "https://www.nrel.gov/grid/",
     summary:
@@ -195,7 +195,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "NIST SP 800-86 & SP 800-61 Rev. 2",
     instructorOrSource: "NIST SP 800-86 Cyber Defense & Forensic Triage Unit",
     thumbnailUrl: "/images/connectln-studies/packet-soc-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
+    videoUrl: "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-masterclasses-w3/ai-llm-security-adversarial-ml-engineer-w3.mp4",
     youtubeEmbedUrl: "https://www.youtube.com/embed/tRCvagjqx3c",
     officialResourceUrl: "https://csrc.nist.gov/pubs/sp/800/86/final",
     summary:
@@ -229,7 +229,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "NREL Energy Storage / SAE J1772 & CCS Standards",
     instructorOrSource: "NREL Energy Storage / SAE J1772 & CCS Lab",
     thumbnailUrl: "/images/connectln-studies/cyber-specialist-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4",
+    videoUrl: "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-noctis-studios-68-v2/noctis-s68-nec-001.mp4",
     youtubeEmbedUrl: "https://www.youtube.com/embed/PXNKkcB0pI4",
     officialResourceUrl: "https://www.nrel.gov/transportation/energy-storage.html",
     summary:
@@ -263,7 +263,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "NIST SP 800-82 Rev. 3 / ISA/IEC 62443",
     instructorOrSource: "NIST SP 800-82 / ISA-IEC 62443 Control Lab",
     thumbnailUrl: "/images/connectln-studies/cyber-specialist-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackSeeTheWorld.mp4",
+    videoUrl: "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-noctis-studios-68-v2/noctis-s68-nec-002.mp4",
     youtubeEmbedUrl: "https://www.youtube.com/embed/RkmWCI-JtL8",
     officialResourceUrl: "https://csrc.nist.gov/pubs/sp/800/82/r3/final",
     summary:
@@ -297,7 +297,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "FDA cGMP / ISPE Biomanufacturing Standard",
     instructorOrSource: "FDA cGMP & Bioprocess Training Center",
     thumbnailUrl: "/images/connectln-studies/mlops-data-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+    videoUrl: "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-masterclasses-w1/biotech-cgmp-cleanroom-w1.mp4",
     youtubeEmbedUrl: "https://www.youtube.com/embed/bor0qLifjz4",
     officialResourceUrl: "https://www.fda.gov/drugs/pharmaceutical-quality-resources/current-good-manufacturing-practice-cgmp-regulations",
     summary:
@@ -331,7 +331,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "WBDG / ASHRAE 90.1 / ASTM E1105",
     instructorOrSource: "NIBS WBDG & Master Construction Trades Lab",
     thumbnailUrl: "/images/connectln-studies/trades-superintendent-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+    videoUrl: "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-masterclasses-w1/ase-automotive-canbus-w1.mp4",
     youtubeEmbedUrl: "https://www.youtube.com/embed/s84MJ7b1GNo",
     officialResourceUrl: "https://www.wbdg.org/guides-specifications/building-envelope-design-guide",
     summary:
@@ -365,7 +365,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "ASME Y14.5 / ISO 2768 / ASNT SNT-TC-1A",
     instructorOrSource: "ASME Y14.5 Precision Metrology & ASNT Lab",
     thumbnailUrl: "/images/connectln-studies/robotics-plc-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+    videoUrl: "/videos/connectln-gemini/carpenter-joinery-gemini.mp4?v=3h",
     youtubeEmbedUrl: "https://www.youtube.com/embed/0MwMkBET_5I",
     officialResourceUrl: "https://www.nist.gov/pml/dimensional-metrology",
     summary:
@@ -399,7 +399,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "FEMA NIMS / ICS-300 / ISO 22301",
     instructorOrSource: "FEMA NIMS / ISO 22301 Resilience Lab",
     thumbnailUrl: "/images/connectln-studies/grc-governance-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4",
+    videoUrl: "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-noctis-studios-68-v2/noctis-s68-nec-007.mp4",
     youtubeEmbedUrl: "https://www.youtube.com/embed/FZNCce1spHQ",
     officialResourceUrl: "https://training.fema.gov/nims/",
     summary:
@@ -433,7 +433,7 @@ export const ACADEMY_TRAINING_VIDEOS: AcademyTrainingVideoItem[] = [
     sourceOrg: "NIST AI RMF / ISO/IEC 42001 / OWASP LLM Top 10",
     instructorOrSource: "NIST AI RMF & OWASP GenAI Lab",
     thumbnailUrl: "/images/connectln-studies/agentic-mcp-cover.jpg",
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
+    videoUrl: "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-masterclasses-w3/ai-llm-security-adversarial-ml-engineer-w3.mp4",
     youtubeEmbedUrl: "https://www.youtube.com/embed/RVITn9lWfOY",
     officialResourceUrl: "https://www.nist.gov/itl/ai-risk-management-framework",
     summary:
