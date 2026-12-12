@@ -599,7 +599,7 @@ export function ConnectInVideoWheel({
     setSubmitError(null)
 
     if (!extractedVideoId) {
-      setSubmitError("Please enter a valid YouTube video link or 11-character video ID.")
+      setSubmitError("Please enter a valid video link or 11-character stream ID.")
       return
     }
 
@@ -1838,7 +1838,7 @@ export function ConnectInVideoWheel({
                   </span>
                 </DialogTitle>
                 <DialogDescription className="text-xs font-medium mt-0.5" style={{ color: '#475569' }}>
-                  Paste any YouTube tutorial, trade seminar, code briefing, or guild lecture to make it part of The Wheel rotation.
+                  Paste any tutorial, trade seminar, code briefing, or guild lecture video link to make it part of The Wheel rotation.
                 </DialogDescription>
               </div>
             </div>
@@ -1892,12 +1892,12 @@ export function ConnectInVideoWheel({
             {/* YouTube Link / Video ID */}
             <div className="space-y-1.5">
               <label className="text-xs font-extrabold flex items-center justify-between" style={{ color: '#0F172A' }}>
-                <span>2. YouTube URL or 11-Digit Video ID *</span>
-                <span className="text-[10px]" style={{ color: '#475569' }}>e.g. https://youtu.be/... or ID</span>
+                <span>2. Video Stream URL or 11-Digit Video ID *</span>
+                <span className="text-[10px]" style={{ color: '#475569' }}>Paste stream URL or video ID</span>
               </label>
               <input
                 type="text"
-                placeholder="https://www.youtube.com/watch?v=VM8DODp68Oc"
+                placeholder="Paste video stream URL or 11-character ID"
                 value={submitUrl}
                 onChange={(e) => setSubmitUrl(e.target.value)}
                 required

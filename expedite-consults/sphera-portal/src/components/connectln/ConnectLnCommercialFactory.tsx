@@ -992,7 +992,7 @@ export function ConnectLnCommercialFactory({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-black text-amber-300 uppercase tracking-wider">
                 <Tv className="h-4 w-4 text-red-400" />
-                <span>Step 1 · Mimic ConnectLn YouTube Blueprint</span>
+                <span>Step 1 · Mimic ConnectLn Studio Blueprint</span>
               </div>
               <span className="text-[10.5px] font-mono text-slate-400">
                 Clones Hook → Gap → Field Proof → Standards → CTA
@@ -1029,7 +1029,7 @@ export function ConnectLnCommercialFactory({
                 type="text"
                 value={youtubeInput}
                 onChange={(e) => setYoutubeInput(e.target.value)}
-                placeholder="Paste YouTube URL or ID (optional)"
+                placeholder="Paste video stream URL or ID (optional)"
                 className="rounded-lg border border-white/15 bg-[#070C17] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
               />
               <input

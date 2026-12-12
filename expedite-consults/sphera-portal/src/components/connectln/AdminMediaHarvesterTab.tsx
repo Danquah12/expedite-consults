@@ -460,7 +460,7 @@ export function AdminMediaHarvesterTab({
                 Push Custom ConnectLn Video or Picture to Platform Tabs
               </h3>
               <p className="text-xs text-zinc-500">
-                Select a video (MP4 or YouTube URL) or picture and push it immediately to Home, Jobs, Market, Media, and Pulse.
+                Select a video (MP4 or Stream URL) or picture and push it immediately to Home, Jobs, Market, Media, and Pulse.
               </p>
             </div>
             <span className="rounded-full bg-[#FAF6EE] border border-[#C8B99E] px-3 py-1 text-[11px] font-bold text-[#3A2818]">
@@ -515,14 +515,14 @@ export function AdminMediaHarvesterTab({
 
             <div className="space-y-1 md:col-span-2">
               <label className="font-bold text-zinc-700 dark:text-zinc-300">
-                Video URL (.mp4 / YouTube ID) or Picture URL
+                Video URL (.mp4 / Stream ID) or Picture URL
               </label>
               <input
                 type="text"
                 required
                 value={customMediaUrl}
                 onChange={(e) => setCustomMediaUrl(e.target.value)}
-                placeholder="/status-videos/k8s_ebpf.mp4 or YouTube URL"
+                placeholder="/status-videos/k8s_ebpf.mp4 or video stream URL"
                 className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-xs font-mono text-zinc-900 dark:text-white"
               />
               <div className="flex flex-wrap gap-1 pt-1">

@@ -830,7 +830,7 @@ export function LinkedInLearningShelfHub({
         handleOpenClassroomModal(finJson.lesson as LearnByDoingLesson)
       } else {
         if (!uploadSourceUrl.trim()) {
-          setUploadStatusMsg("Please enter a valid Vimeo, YouTube, Internet Archive, PeerTube, Dailymotion, or MP4 URL.")
+          setUploadStatusMsg("Please enter a valid video stream, Vimeo, Internet Archive, PeerTube, Dailymotion, or MP4 URL.")
           setIsPublishingLesson(false)
           return
         }
@@ -1914,7 +1914,7 @@ export function LinkedInLearningShelfHub({
               ) : (
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-zinc-700 dark:text-zinc-200 block">
-                    Video URL (Vimeo, Internet Archive, PeerTube, Dailymotion, TED, YouTube, or Direct MP4)
+                    Video URL (Vimeo, Internet Archive, PeerTube, Dailymotion, TED, Video Stream, or Direct MP4)
                   </label>
                   <input
                     type="url"

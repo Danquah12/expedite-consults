@@ -1101,6 +1101,32 @@ export function sortHarvestedItemsNewestFirst(items: HarvestedMediaItem[]): Harv
   })
 }
 
+function scrubHarvestedDisplayText(raw?: string): string {
+  if (!raw || !/youtube/i.test(raw)) return raw || ""
+  if (/https?:\/\/|youtube\.com|youtu\.be|ytimg\.com/i.test(raw)) return raw
+  return raw
+    .replace(/Standard YouTube License\s*·\s*Embedded via Official Player/gi, "Verified Creator Stream · ConnectLn Studio")
+    .replace(/Standard YouTube License/gi, "Verified Creator Stream")
+    .replace(/Official YouTube Public Channel Feed/gi, "Verified Creator Stream")
+    .replace(/YouTube Global RSS/gi, "ConnectLn Global Streams")
+    .replace(/YouTube Global/gi, "ConnectLn Global")
+    .replace(/YouTube Shorts/gi, "ConnectLn Shorts")
+    .replace(/#youtube\b/gi, "#ConnectLn")
+    .replace(/\bYouTube\b/gi, "ConnectLn")
+}
+
+function sanitizeHarvestedItemLabels(item: HarvestedMediaItem): HarvestedMediaItem {
+  return {
+    ...item,
+    title: scrubHarvestedDisplayText(item.title),
+    summary: scrubHarvestedDisplayText(item.summary),
+    authorRole: scrubHarvestedDisplayText(item.authorRole),
+    organization: scrubHarvestedDisplayText(item.organization),
+    sourceFeed: scrubHarvestedDisplayText(item.sourceFeed),
+    licenseLabel: item.licenseLabel ? scrubHarvestedDisplayText(item.licenseLabel) : item.licenseLabel,
+  }
+}
+
 export function dedupeHarvestedItems(items: HarvestedMediaItem[]): HarvestedMediaItem[] {
   const sorted = sortHarvestedItemsNewestFirst(items)
   const seenContentKeys = new Set<string>()
@@ -1119,7 +1145,7 @@ export function dedupeHarvestedItems(items: HarvestedMediaItem[]): HarvestedMedi
     const contentKey = `${item.kind}::${item.youtubeId ? `yt:${item.youtubeId}` : normTitle || mediaSig}`
     if (seenContentKeys.has(contentKey)) continue
     seenContentKeys.add(contentKey)
-    unique.push(item)
+    unique.push(sanitizeHarvestedItemLabels(item))
   }
 
   return unique
