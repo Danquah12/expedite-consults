@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DescribeAndSellPanel } from './DescribeAndSellPanel';
+import { VibeLoopOriginalsStudio } from './VibeLoopOriginalsStudio';
 import type { VlViewMode } from './VibeLoopWorkspace';
 
 interface ExtensionTurnSpec {
@@ -98,7 +99,7 @@ export function AiVideoSellOrdersStudio({
   onPlayInTube?: (videoId: string) => void;
   onOpenProductInMarket?: (prod: any) => void;
 }) {
-  const [subTab, setSubTab] = useState<'ai_video' | 'sell' | 'orders_saved'>('ai_video');
+  const [subTab, setSubTab] = useState<'originals_movie' | 'ai_video' | 'sell' | 'orders_saved'>('ai_video');
 
   // AI Video Lab state
   const [prompt, setPrompt] = useState('');
@@ -135,6 +136,19 @@ export function AiVideoSellOrdersStudio({
   const [trackResult, setTrackResult] = useState<string>('');
 
   useEffect(() => {
+    try {
+      const initTab = sessionStorage.getItem('vl_ai_studio_initial_tab');
+      if (
+        initTab === 'originals_movie' ||
+        initTab === 'ai_video' ||
+        initTab === 'sell' ||
+        initTab === 'orders_saved'
+      ) {
+        setSubTab(initTab);
+        sessionStorage.removeItem('vl_ai_studio_initial_tab');
+      }
+    } catch {}
+
     try {
       const rawHist = localStorage.getItem(GENERATED_HISTORY_KEY);
       if (rawHist) {
@@ -553,10 +567,10 @@ export function AiVideoSellOrdersStudio({
             VibeLoop Creator &amp; Commerce Workbench
           </div>
           <h1 style={{ margin: '4px 0 0', fontSize: 23, fontWeight: 900, color: '#FFFFFF' }}>
-            🎬 AI Video Lab, Describe &amp; Sell, &amp; Orders
+            🎬 VibeLoop Originals Movie Studio, AI Commercial Lab &amp; Market
           </h1>
           <div style={{ fontSize: 12.5, color: '#CBD5E1', marginTop: 4 }}>
-            Generate photorealistic commercials with audio, publish products to VL Market, or track orders &amp; saved items in one place.
+            Produce your own widescreen movies &amp; episodes with Cast Bible &amp; subtitles, render 30s product commercials, or sell on VL Market.
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -598,7 +612,12 @@ export function AiVideoSellOrdersStudio({
       {/* Mode Switcher Tabs */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {[
-          { id: 'ai_video' as const, label: '🎬 AI Video Lab (Gemini Omni)', accent: '#818CF8' },
+          {
+            id: 'originals_movie' as const,
+            label: '🎥 VibeLoop Originals Movie Studio (New)',
+            accent: '#FBBF24',
+          },
+          { id: 'ai_video' as const, label: '🎬 AI Commercial Lab (30s Ads)', accent: '#818CF8' },
           { id: 'sell' as const, label: '✨ Describe & Sell on VL Market', accent: '#34D399' },
           {
             id: 'orders_saved' as const,
@@ -628,6 +647,15 @@ export function AiVideoSellOrdersStudio({
           );
         })}
       </div>
+
+      {/* TAB 0: VIBELOOP ORIGINALS MOVIE & EPISODE STUDIO */}
+      {subTab === 'originals_movie' && (
+        <VibeLoopOriginalsStudio
+          onNotify={onNotify}
+          onSelectView={onSelectView}
+          onPlayInTube={onPlayInTube}
+        />
+      )}
 
       {/* TAB 1: AI VIDEO LAB */}
       {subTab === 'ai_video' && (

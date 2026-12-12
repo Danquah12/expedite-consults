@@ -151,6 +151,9 @@ export async function GET(req: NextRequest) {
       .filter((it) => String(it.id || '').startsWith('vid-gsync-'))
       .sort((a: any, b: any) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
       .map((it) => String(it.id));
+    const vibeLoopOriginalsIds = allItems
+      .filter((it) => String(it.id || '').startsWith('vid-orig-') || Boolean((it as any).isVibeLoopOriginal))
+      .map((it) => String(it.id));
 
     // Interleave Native MP4 Blockbusters + Daily 2026 Global Sync + Legal oEmbed-Verified YouTube Product-Synergy Videos & 2020-2026 Movies
     const interleavedHybridLineup: string[] = [];
@@ -173,7 +176,8 @@ export async function GET(req: NextRequest) {
 
     const headlinerEntertainmentIds = Array.from(
       new Set([
-        // Lead with an exciting mix of Pure Native MP4 Cinema + Today's 2026 Global Sync + Legal Embeddable 2026 YouTube Movies, Tech, Concerts & Culinary!
+        // Lead with 100% Owned VibeLoop Originals Season 1 Cinema + Pure Native MP4 Blockbusters + Daily 2026 Global Sync!
+        ...vibeLoopOriginalsIds,
         'vid-cinema-09',      // CHARGE (Native MP4 Cyberpunk Sci-Fi Action Blockbuster)
         ...globalSync2026Ids.slice(0, 4),
         'vid-ytshop-001',     // 51 Tiny Essentials We ACTUALLY Use | Everyday Tech 2026 (MKBHD Studio)

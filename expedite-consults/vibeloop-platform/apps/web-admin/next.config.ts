@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
       './node_modules/ffmpeg-static/**/*',
       '../../node_modules/ffmpeg-static/**/*',
     ],
+    '/api/v1/ai/originals-studio': [
+      './node_modules/ffmpeg-static/**/*',
+      '../../node_modules/ffmpeg-static/**/*',
+    ],
   },
   experimental: {
     externalDir: true,

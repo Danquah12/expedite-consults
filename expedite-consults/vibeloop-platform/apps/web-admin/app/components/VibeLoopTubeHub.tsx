@@ -40,6 +40,7 @@ const LIKES_KEY = 'vl_tube_likes_v1';
 
 const TUBE_CATEGORIES = [
   { id: 'all', label: 'All' },
+  { id: 'vl_originals', label: '🎥 VibeLoop Originals' },
   { id: 'movies', label: '🎬 Movies & Cinema' },
   { id: 'global_sync', label: '🌍 2026 Global Sync' },
   { id: 'new_2026', label: '🔥 2026 & New Cinema' },
@@ -90,6 +91,15 @@ function matchesTubeCategory(v: any, cat: string, watchLaterSet: Set<string>): b
   if (cat === 'all') return true;
   if (cat === 'watch_later') return watchLaterSet.has(v.id) || Boolean(v.bookmarkedByMe);
   const text = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${v.linkedProduct?.category || ''} ${v.linkedProduct?.brand || ''}`.toLowerCase();
+  if (cat === 'vl_originals') {
+    const id = String(v?.id || '');
+    return (
+      id.startsWith('vid-orig-') ||
+      id.startsWith('vid-ai-') ||
+      Boolean(v?.isVibeLoopOriginal) ||
+      text.includes('#vibelooporiginals')
+    );
+  }
   if (cat === 'space_docs') {
     const id = String(v?.id || '');
     return (
@@ -205,6 +215,8 @@ export function VibeLoopTubeHub({
   const [tubeAdRemainingMs, setTubeAdRemainingMs] = useState<number>(15000);
   const [tubeAdCurrentCommercial, setTubeAdCurrentCommercial] = useState<any | null>(null);
   const [tubeAdMuted, setTubeAdMuted] = useState<boolean>(false);
+  const [tubeCcEnabled, setTubeCcEnabled] = useState<boolean>(true);
+  const [tubeActiveSubtitleText, setTubeActiveSubtitleText] = useState<string>('');
   const [tubeCornerStep, setTubeCornerStep] = useState<number>(0);
   const [tubePendingNextVideoId, setTubePendingNextVideoId] = useState<string | null>(null);
   const tubePendingNextVideoIdRef = useRef<string | null>(null);
@@ -481,7 +493,13 @@ export function VibeLoopTubeHub({
     };
     const isCurrentGlobalCinema = (v: any) => {
       const id = String(v?.id || '');
-      return id.startsWith('vid-nmp4-') || id.startsWith('vid-gsync-') || id.startsWith('vid-allwalks-');
+      return (
+        id.startsWith('vid-orig-') ||
+        Boolean(v?.isVibeLoopOriginal) ||
+        id.startsWith('vid-nmp4-') ||
+        id.startsWith('vid-gsync-') ||
+        id.startsWith('vid-allwalks-')
+      );
     };
     const tierCurrentGlobal = matched.filter((v) => isCurrentGlobalCinema(v) && !isVintageArchive(v));
     const tierModernHd = matched.filter((v) => !isCurrentGlobalCinema(v) && !isVintageArchive(v));
@@ -501,6 +519,10 @@ export function VibeLoopTubeHub({
       null
     );
   }, [selectedVideoId, playableVideos, filteredVideos]);
+
+  useEffect(() => {
+    setTubeActiveSubtitleText('');
+  }, [activeVideo?.id]);
 
   const upNextQueue = useMemo(() => {
     const pool = filteredVideos.length > 1 ? filteredVideos : playableVideos;
@@ -1862,6 +1884,29 @@ export function VibeLoopTubeHub({
 
           <button
             type="button"
+            onClick={() => {
+              try {
+                sessionStorage.setItem('vl_ai_studio_initial_tab', 'originals_movie');
+              } catch {}
+              onSelectView('ai_studio');
+            }}
+            title="Create your own widescreen VibeLoop Originals movies & episodes with Cast Bible & subtitles"
+            style={{
+              padding: '6px 12px',
+              borderRadius: 999,
+              border: '1px solid rgba(251, 191, 36, 0.5)',
+              background: 'rgba(245, 158, 11, 0.14)',
+              color: '#FDE68A',
+              fontSize: 11.5,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            🎥 Make Movie
+          </button>
+
+          <button
+            type="button"
             onClick={() => onSelectView('ai_studio')}
             style={{
               padding: '6px 11px',
@@ -2311,6 +2356,30 @@ export function VibeLoopTubeHub({
                         <span />
                       )}
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        {Array.isArray(activeVideo?.captions) && activeVideo.captions.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setTubeCcEnabled((c) => !c);
+                            }}
+                            title="Toggle cinema subtitles"
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              border: tubeCcEnabled
+                                ? '1px solid rgba(251, 191, 36, 0.65)'
+                                : '1px solid #334155',
+                              background: tubeCcEnabled ? 'rgba(245, 158, 11, 0.16)' : '#0F172A',
+                              color: tubeCcEnabled ? '#FEF08A' : '#94A3B8',
+                              fontSize: 10.5,
+                              fontWeight: 900,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            CC {tubeCcEnabled ? 'ON' : 'OFF'}
+                          </button>
+                        )}
                         {isActiveMovieOrShow && smartAdCfg.subscriptionPlan !== 'premium' && (
                           <button
                             type="button"
@@ -2460,6 +2529,17 @@ export function VibeLoopTubeHub({
                             return;
                           }
                           const el = e.currentTarget;
+                          if (Array.isArray(activeVideo?.captions) && activeVideo.captions.length > 0) {
+                            const curT = el.currentTime;
+                            const cue = activeVideo.captions.find((c: any) => {
+                              const s = Number(c?.startSec ?? c?.start ?? 0);
+                              const end = Number(c?.endSec ?? c?.end ?? 0);
+                              return curT >= s && curT <= end;
+                            });
+                            setTubeActiveSubtitleText(cue?.text ? String(cue.text) : '');
+                          } else if (tubeActiveSubtitleText) {
+                            setTubeActiveSubtitleText('');
+                          }
                           if (
                             isActiveMovieOrShow &&
                             smartAdCfg.subscriptionPlan !== 'premium' &&
@@ -2522,6 +2602,43 @@ export function VibeLoopTubeHub({
                         </span>
                         <span style={{ fontSize: 11.5, fontWeight: 900, color: '#FFF' }}>VibeLoop</span>
                       </div>
+
+                      {/* Crisp Theatrical Bottom Subtitles on VL Tube Widescreen Stage */}
+                      {tubeCcEnabled &&
+                        !tubeAdBreakActive &&
+                        !tubeMainPaused &&
+                        tubeActiveSubtitleText && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              left: '7%',
+                              right: '7%',
+                              bottom: 50,
+                              display: 'flex',
+                              justifyContent: 'center',
+                              pointerEvents: 'none',
+                              zIndex: 14,
+                            }}
+                          >
+                            <div
+                              style={{
+                                padding: '7px 16px',
+                                borderRadius: 8,
+                                background: 'rgba(6, 8, 15, 0.84)',
+                                color: '#FFFFFF',
+                                fontSize: 'clamp(13px, 1.5vw, 19px)',
+                                fontWeight: 600,
+                                lineHeight: 1.38,
+                                textAlign: 'center',
+                                letterSpacing: 0.1,
+                                textShadow: '0 1px 3px rgba(0, 0, 0, 0.95)',
+                                maxWidth: '94%',
+                              }}
+                            >
+                              {tubeActiveSubtitleText}
+                            </div>
+                          </div>
+                        )}
                     </>
                   )}
 
