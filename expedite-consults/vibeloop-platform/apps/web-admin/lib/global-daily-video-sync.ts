@@ -870,12 +870,27 @@ export async function runGlobalDailyVideoSync(options?: {
   }
 
   const profileMap = new Map<string, string>();
+  const humanCreatorIds: string[] = [];
   for (const p of db.profiles || []) {
     if (p?.username && p?.userId) {
-      profileMap.set(String(p.username).toLowerCase(), String(p.userId));
+      const uname = String(p.username).toLowerCase();
+      profileMap.set(uname, String(p.userId));
+      if (uname !== 'staff_admin') {
+        humanCreatorIds.push(String(p.userId));
+      }
     }
   }
   const fallbackCreatorId = db.users?.[0]?.id || '00000000-0000-4000-8000-000000000002';
+  const pickSpreadCreatorId = (seedStr: string, fallbackUsername: string): string => {
+    if (humanCreatorIds.length > 0) {
+      let h = 0;
+      for (let c = 0; c < seedStr.length; c++) {
+        h = (h * 31 + seedStr.charCodeAt(c)) >>> 0;
+      }
+      return humanCreatorIds[h % humanCreatorIds.length];
+    }
+    return profileMap.get(fallbackUsername.toLowerCase()) || fallbackCreatorId;
+  };
 
   const newlyAdded: any[] = [];
 
@@ -898,8 +913,10 @@ export async function runGlobalDailyVideoSync(options?: {
       const normalizedUrl = `https://www.youtube.com/watch?v=${cand.ytId}`;
       existingUrls.add(normalizedUrl);
 
-      const creatorId =
-        profileMap.get(cand.source.creatorSlotUsername.toLowerCase()) || fallbackCreatorId;
+      const creatorId = pickSpreadCreatorId(
+        `vid-gsync-yt-${cand.ytId}`,
+        cand.source.creatorSlotUsername
+      );
       const regionSlug = cand.source.region.toLowerCase().replace(/[^a-z0-9]+/g, '');
       const pubDateShort = cand.publishedAt.slice(0, 10);
       const linkedProduct = pickContextualBazaarProduct(
@@ -957,10 +974,10 @@ export async function runGlobalDailyVideoSync(options?: {
     if (existingUrls.has(mp4.mp4Url)) continue;
     existingUrls.add(mp4.mp4Url);
 
-    const creatorId = profileMap.get('alex_builds') || fallbackCreatorId;
-    const linkedProduct = pickContextualBazaarProduct('science', daySeed + newlyAdded.length);
     const cleanId = `vid-gsync-mp4-${mp4.identifier.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 22) || randomUUID().slice(0, 8)}`;
+    const creatorId = pickSpreadCreatorId(cleanId, 'alex_builds');
     if ((db.videos || []).some((v: any) => v.id === cleanId)) continue;
+    const linkedProduct = pickContextualBazaarProduct('science', daySeed + newlyAdded.length);
     const pubDateShort = mp4.publishedAt.slice(0, 10);
 
     const newMp4Vid = {

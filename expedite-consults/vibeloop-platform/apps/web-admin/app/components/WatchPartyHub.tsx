@@ -256,6 +256,18 @@ export function WatchPartyHub({
     return () => {
       window.removeEventListener('pointerdown', unlockPartyAudio, { capture: true } as any);
       window.removeEventListener('keydown', unlockPartyAudio, { capture: true } as any);
+      try {
+        sendYouTubePlayerCommand(partyYtIframeRef.current, 'pauseVideo', [], false);
+        videoRef.current?.pause();
+        partyAdVideoRef.current?.pause();
+        if (partyAdTagAudioRef.current) {
+          partyAdTagAudioRef.current.pause();
+          partyAdTagAudioRef.current.currentTime = 0;
+        }
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      } catch {}
     };
   }, []);
 

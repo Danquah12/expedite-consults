@@ -174,6 +174,29 @@ export function permuteItemsForSession<T>(
  *   uniformly across the entire entertainment catalog so millions of users land on distinct lead sequences),
  *   then interleaves uniquely permuted shoppable product commercials every 2 entertainment videos.
  */
+/**
+ * Spreads out consecutive items from the same creator so no single avatar clusters back-to-back in feeds.
+ */
+export function declusterAdjacentCreators<T>(items: readonly T[]): T[] {
+  const out = [...items];
+  const getKey = (item: any): string =>
+    String(item?.creatorUsername || item?.creatorId || '').toLowerCase();
+  for (let i = 1; i < out.length; i++) {
+    const prevKey = getKey(out[i - 1]);
+    if (!prevKey || getKey(out[i]) !== prevKey) continue;
+    for (let j = i + 1; j < out.length; j++) {
+      const candKey = getKey(out[j]);
+      if (candKey && candKey !== prevKey) {
+        const picked = out[j];
+        out.splice(j, 1);
+        out.splice(i, 0, picked);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 export function composePersonalizedSessionFeed<T>(
   entertainmentPool: readonly T[],
   flagshipCommercialPool: readonly T[],
@@ -193,5 +216,5 @@ export function composePersonalizedSessionFeed<T>(
     }
   }
   const remainingComm = commPermuted.slice(commIdx);
-  return [...interleaved, ...remainingComm, ...bzrPermuted];
+  return declusterAdjacentCreators([...interleaved, ...remainingComm, ...bzrPermuted]);
 }

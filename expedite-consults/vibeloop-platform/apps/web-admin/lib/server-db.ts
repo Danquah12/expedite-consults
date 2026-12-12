@@ -1269,6 +1269,13 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
   const uMaya = parsed.users.find((u) => u.email === 'maya@vibeloop.app')?.id || '00000000-0000-4000-8000-000000000003';
   const uNora = parsed.users.find((u) => u.email === 'nora@vibeloop.app')?.id || '00000000-0000-4000-8000-000000000004';
   const uKenji = parsed.users.find((u) => u.email === 'kenji@vibeloop.app')?.id || '00000000-0000-4000-8000-000000000005';
+  const diverseCreatorPool: string[] = [
+    uAlex,
+    uMaya,
+    uNora,
+    uKenji,
+    ...REAL_HUMAN_COMMUNITY_ROSTER.map((r) => r.userId),
+  ];
 
   const STARTER_SHOWCASE_VIDEOS: Array< Partial<StoredVideo> & { id: string; creatorId: string; caption: string; videoUrl: string } > = [
     // 1. High-Energy Music, Dance & Street Culture
@@ -2339,16 +2346,9 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       sharesCount: 2620,
       soundTrackId: 'original',
     },
-    ...EXCITING_CINEMA_CATALOG.map((ec) => ({
+    ...EXCITING_CINEMA_CATALOG.map((ec, ecIdx) => ({
       id: ec.id,
-      creatorId:
-        ec.creatorSlot === 'nora'
-          ? uNora
-          : ec.creatorSlot === 'alex'
-            ? uAlex
-            : ec.creatorSlot === 'kenji'
-              ? uKenji
-              : uMaya,
+      creatorId: diverseCreatorPool[(ecIdx * 5 + 3) % diverseCreatorPool.length] || uMaya,
       caption: ec.caption,
       hashtags: ec.hashtags,
       videoUrl: ec.videoUrl,
@@ -2367,12 +2367,13 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
 
   for (let i = 0; i < STARTER_SHOWCASE_VIDEOS.length; i++) {
     const sv = STARTER_SHOWCASE_VIDEOS[i];
+    const spreadCreatorId = diverseCreatorPool[(i * 7 + 1) % diverseCreatorPool.length] || sv.creatorId;
     const existing = parsed.videos.find((v) => v.id === sv.id);
     const pubIso = new Date(Date.now() - (i + 1) * 18 * 60 * 1000).toISOString();
     if (!existing) {
       parsed.videos.unshift({
         id: sv.id,
-        creatorId: sv.creatorId,
+        creatorId: spreadCreatorId,
         caption: sv.caption,
         hashtags: sv.hashtags || ['creators'],
         visibility: 'public',
@@ -2393,6 +2394,7 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
         publishedAt: pubIso,
       });
     } else {
+      existing.creatorId = spreadCreatorId;
       existing.videoUrl = sv.videoUrl;
       existing.coverUrl = sv.coverUrl;
       existing.caption = sv.caption;
@@ -2402,22 +2404,20 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     }
   }
 
-  // Remove legacy static PowerPoint bullet-slide clips (vid-bzr-*) and burnt-in blurry text zoom slides (vid-org-w5-*, vid-eats-w4-*)
-  // so every single video on For You & VL Tube is a crystal-clear, full-motion HD video!
+  // Remove legacy static PowerPoint bullet-slide clips (vid-bzr-*), burnt-in blurry text zoom slides (vid-org-w5-*, vid-eats-w4-*),
+  // and synthetic pre-seeded AI-human clips (vid-orig-01..10) so every single video on For You & VL Tube is real, crystal-clear HD!
   parsed.videos = parsed.videos.filter((v) => {
     const vid = String(v?.id || '');
-    return !vid.startsWith('vid-bzr-') && !vid.startsWith('vid-org-w5-') && !vid.startsWith('vid-eats-w4-');
+    return (
+      !vid.startsWith('vid-bzr-') &&
+      !vid.startsWith('vid-org-w5-') &&
+      !vid.startsWith('vid-eats-w4-') &&
+      !/^vid-orig-\d{2}-/.test(vid)
+    );
   });
 
   // Distribute clean 1080p full-motion Gemini Omni commercials across all 24 real human community creators!
   const existingById = new Map(parsed.videos.map((v) => [v.id, v]));
-  const diverseCreatorPool: string[] = [
-    uAlex,
-    uMaya,
-    uNora,
-    uKenji,
-    ...REAL_HUMAN_COMMUNITY_ROSTER.map((r) => r.userId),
-  ];
   const allOmniWaveVideos = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS];
   for (let i = 0; i < allOmniWaveVideos.length; i++) {
     const wv = allOmniWaveVideos[i];
@@ -2620,7 +2620,16 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/videos/sample-1181.mp4': 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-audio-v1/sample_1181_spring_blossoms.mp4',
   };
 
-  for (const v of parsed.videos) {
+  for (let vIdx = 0; vIdx < parsed.videos.length; vIdx++) {
+    const v = parsed.videos[vIdx];
+    const vidStr = String(v.id || '');
+    if (vidStr.startsWith('vid-gsync-') && diverseCreatorPool.length > 0) {
+      let idHash = 0;
+      for (let c = 0; c < vidStr.length; c++) {
+        idHash = (idHash * 31 + vidStr.charCodeAt(c)) >>> 0;
+      }
+      v.creatorId = diverseCreatorPool[(idHash + vIdx) % diverseCreatorPool.length];
+    }
     if (v.videoUrl && SILENT_MP4_AUDIO_UPGRADES[v.videoUrl]) {
       v.videoUrl = SILENT_MP4_AUDIO_UPGRADES[v.videoUrl];
     }

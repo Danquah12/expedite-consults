@@ -389,6 +389,22 @@ export function VibeLoopTubeHub({
         }
       })
       .catch(() => {});
+
+    return () => {
+      try {
+        sendYouTubePlayerCommand(tubeYtIframeRef.current, 'pauseVideo', [], false);
+        tubeMainVideoRef.current?.pause();
+        tubeAdVideoRef.current?.pause();
+        tubeAdNextVideoRef.current?.pause();
+        if (tubeAdTagAudioRef.current) {
+          tubeAdTagAudioRef.current.pause();
+          tubeAdTagAudioRef.current.currentTime = 0;
+        }
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      } catch {}
+    };
   }, []);
 
   const handleRunGlobal2026Sync = useCallback(async () => {
@@ -3133,7 +3149,10 @@ export function VibeLoopTubeHub({
                 {/* Video Title & Theater Toggle */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                   <h2 style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.3 }}>
-                    {activeLinkedProd?.title || activeVideo.caption?.split(' #')[0] || 'VibeLoop Featured Broadcast'}
+                    {(/^(vid-omni-|vid-kling-)/.test(String(activeVideo?.id || ''))
+                      ? activeLinkedProd?.title || activeVideo.caption?.split(' #')[0]
+                      : activeVideo.caption?.split(' #')[0] || activeLinkedProd?.title) ||
+                      'VibeLoop Featured Broadcast'}
                   </h2>
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                     {upNextQueue.length > 0 && !tubeAdBreakActive && (
@@ -3498,7 +3517,9 @@ export function VibeLoopTubeHub({
                             lineHeight: 1.3,
                           }}
                         >
-                          {lp?.title || item.caption?.split(' #')[0] || 'VibeLoop Video'}
+                          {(/^(vid-omni-|vid-kling-)/.test(String(item?.id || ''))
+                            ? lp?.title || item.caption?.split(' #')[0]
+                            : item.caption?.split(' #')[0] || lp?.title) || 'VibeLoop Video'}
                         </div>
                         <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 3 }}>
                           @{item.creatorUsername || 'vibeloop'} · {formatCompactCount(Number(item.viewsCount || 4200))} views
@@ -3624,7 +3645,9 @@ export function VibeLoopTubeHub({
                           lineHeight: 1.35,
                         }}
                       >
-                        {lp?.title || v.caption?.split(' #')[0] || 'VibeLoop Video'}
+                        {(/^(vid-omni-|vid-kling-)/.test(String(v?.id || ''))
+                          ? lp?.title || v.caption?.split(' #')[0]
+                          : v.caption?.split(' #')[0] || lp?.title) || 'VibeLoop Video'}
                       </div>
                       <div style={{ fontSize: 11, color: '#94A3B8' }}>
                         @{v.creatorUsername || 'vibeloop'} · {formatCompactCount(Number(v.viewsCount || 5800))} views

@@ -913,6 +913,7 @@ export default function VibeLoopWebFeedPage() {
       setMiniPlayerDismissed(false);
     } else {
       try {
+        sendYtCommand('pauseVideo');
         feedVideoRef.current?.pause();
         ambientVideoRef.current?.pause();
         feedVoiceoverRef.current?.pause();
@@ -923,7 +924,7 @@ export default function VibeLoopWebFeedPage() {
         }
       } catch {}
     }
-  }, [vlView]);
+  }, [vlView, sendYtCommand]);
 
   // Video-in-Video Corner Showcase: always plays a DIFFERENT VL Market product commercial from our database
   const [pipAdDismissed, setPipAdDismissed] = useState(false);

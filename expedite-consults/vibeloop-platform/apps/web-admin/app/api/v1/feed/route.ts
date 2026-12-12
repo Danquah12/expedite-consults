@@ -35,6 +35,7 @@ import {
 import {
   applyUniqueSessionHeadersAndCookie,
   composePersonalizedSessionFeed,
+  declusterAdjacentCreators,
   permuteItemsForSession,
   resolveRequestViewerSession,
 } from '@/lib/session-feed-permutation';
@@ -338,7 +339,11 @@ export async function GET(req: NextRequest) {
       viewerSession.viewerKey
     );
   } else if (mode === 'following' && !q.trim() && allItems.length > 2) {
-    allItems = permuteItemsForSession(allItems, viewerSession.viewerKey, 'vl-following-v1');
+    allItems = declusterAdjacentCreators(
+      permuteItemsForSession(allItems, viewerSession.viewerKey, 'vl-following-v1')
+    );
+  } else if (allItems.length > 2) {
+    allItems = declusterAdjacentCreators(allItems);
   }
 
   // Merge zero-contention MongoDB Atlas `feed_comments` into every returned video item (fast timeout so feed never stalls)

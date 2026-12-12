@@ -12680,9 +12680,7 @@ export function VibeLoopCenterHubView({
     .filter(
       (v) =>
         Boolean(v.videoUrl) &&
-        !String(v.videoUrl || '').toLowerCase().includes('images-assets.nasa.gov') &&
-        (String(v.id || '').startsWith('vid-orig-') ||
-          Boolean(v.isVibeLoopOriginal) ||
+        (v.broadcastMode === 'tv_broadcast' ||
           String(v.caption || '').includes('Duet') ||
           String(v.caption || '').includes('LIVE'))
     )

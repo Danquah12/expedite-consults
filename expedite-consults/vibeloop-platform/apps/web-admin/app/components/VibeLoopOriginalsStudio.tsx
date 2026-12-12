@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { VIBELOOP_ORIGINALS_SEASON1 } from '@/lib/vibeloop-originals-catalog';
 import type { VlViewMode } from './VibeLoopWorkspace';
 
 export type OriginalsGenreId =
@@ -381,40 +380,19 @@ export function VibeLoopOriginalsStudio({
 
   useEffect(() => {
     void refreshWallet();
-    const defaultPremiereHistory: ProducedOriginalRecord[] = VIBELOOP_ORIGINALS_SEASON1.map((f) => ({
-      id: f.id,
-      title: f.title,
-      logline: f.logline,
-      genreLabel: f.genreLabel,
-      masterVideoUrl: f.videoUrl,
-      chapterUrls: [f.videoUrl],
-      coverUrl: f.coverUrl,
-      aspectRatio: '16:9',
-      runtimeSec: f.durationSec,
-      subtitles: f.captions,
-      createdAt: f.publishedAt,
-      publishedVideoId: f.id,
-    }));
     try {
       const raw = localStorage.getItem(ORIGINALS_HISTORY_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const seen = new Set(parsed.map((p: any) => p.id));
-          const combined = [
-            ...parsed,
-            ...defaultPremiereHistory.filter((d) => !seen.has(d.id)),
-          ];
-          setHistory(combined);
-          setActiveFilm(combined[0]);
-          return () => {
-            abortRef.current = true;
-          };
+          const userOnly = parsed.filter((p: any) => !/^vid-orig-\d{2}-/.test(String(p?.id || '')));
+          if (userOnly.length > 0) {
+            setHistory(userOnly);
+            setActiveFilm(userOnly[0]);
+          }
         }
       }
     } catch {}
-    setHistory(defaultPremiereHistory);
-    setActiveFilm(defaultPremiereHistory[0] || null);
     return () => {
       abortRef.current = true;
       try {
