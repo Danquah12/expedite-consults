@@ -3987,41 +3987,33 @@ export default function ConnectLnPage() {
       if (!homeDisplayConfig.autoPrioritizeLoginProfession) {
         return shuffleBucket(items, `${salt}_all`)
       }
-      if (isVideoBucket) {
-        // Strict 3-tier profession tailoring for Home Feed videos:
-        // Tier 2 (exact profession match) ALWAYS leads; Tier 1 (same enclave) only backfills after Tier 2;
-        // Tier 0 (unrelated professions) is excluded whenever profession/enclave videos exist.
-        const exactProf: Post[] = []
-        const sameEnclave: Post[] = []
-        const unrelated: Post[] = []
-        for (const p of items) {
-          const tier = getPostProfessionMatchTier(p, domainCtx)
-          if (tier === 2) exactProf.push(p)
-          else if (tier === 1) sameEnclave.push(p)
-          else unrelated.push(p)
-        }
-        const exactShuffled = shuffleBucket(exactProf, `${salt}_exact`)
-        const enclaveShuffled = shuffleBucket(sameEnclave, `${salt}_enclave`)
-        const unrelatedShuffled = shuffleBucket(unrelated, `${salt}_unrelated`)
-        const tailored = [...exactShuffled, ...enclaveShuffled]
-        if (tailored.length > 0) {
-          return homeDisplayConfig.professionFeedRatio >= 100
-            ? tailored
-            : applyProfessionRatioMix(tailored, unrelatedShuffled, homeDisplayConfig.professionFeedRatio)
-        }
-        return unrelatedShuffled
-      }
-      const ownArea: Post[] = []
-      const otherArea: Post[] = []
+      // Enforce strict 3-tier profession tailoring for BOTH videos and posts on Home Feed:
+      // Tier 2 (exact profession match) ALWAYS leads; Tier 1 (same enclave) only backfills after Tier 2;
+      // Tier 0 (unrelated professions) is NEVER placed ahead of the user's own profession —
+      // and for videos is completely excluded whenever profession/enclave matches exist.
+      const exactProf: Post[] = []
+      const sameEnclave: Post[] = []
+      const unrelated: Post[] = []
       for (const p of items) {
-        if (isPostInUserProfessionArea(p, domainCtx)) ownArea.push(p)
-        else otherArea.push(p)
+        const tier = getPostProfessionMatchTier(p, domainCtx)
+        if (tier === 2) exactProf.push(p)
+        else if (tier === 1) sameEnclave.push(p)
+        else unrelated.push(p)
       }
-      const ownShuffled = shuffleBucket(ownArea, `${salt}_own`)
-      const otherShuffled = shuffleBucket(otherArea, `${salt}_other`)
-      if (ownShuffled.length === 0) return otherShuffled
-      if (otherShuffled.length === 0) return ownShuffled
-      return applyProfessionRatioMix(ownShuffled, otherShuffled, homeDisplayConfig.professionFeedRatio)
+      const exactShuffled = shuffleBucket(exactProf, `${salt}_exact`)
+      const enclaveShuffled = shuffleBucket(sameEnclave, `${salt}_enclave`)
+      const unrelatedShuffled = shuffleBucket(unrelated, `${salt}_unrelated`)
+      const tailored = [...exactShuffled, ...enclaveShuffled]
+      if (isVideoBucket) {
+        if (tailored.length > 0) return tailored
+        return isLoadingExactProfVideos ? [] : unrelatedShuffled
+      }
+      if (tailored.length > 0) {
+        return homeDisplayConfig.professionFeedRatio >= 100
+          ? tailored
+          : applyProfessionRatioMix(tailored, unrelatedShuffled, homeDisplayConfig.professionFeedRatio)
+      }
+      return unrelatedShuffled
     }
 
     const isConnectLnNativeVideo = (p: Post): boolean =>
@@ -4221,6 +4213,7 @@ export default function ConnectLnPage() {
     globalVideoLangFilter,
     searchQuery,
     showFeedVideos,
+    isLoadingExactProfVideos,
   ])
 
   // Remember this session's opening video so subsequent logins always open with a fresh video
