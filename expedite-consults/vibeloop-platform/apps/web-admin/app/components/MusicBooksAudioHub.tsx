@@ -12,7 +12,7 @@ import {
   selectDynamicAdPod,
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
-import { SmartAdEngineConsole } from './SmartAdEngineConsole';
+import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
 import {
   BOOK_CATEGORIES,
   CURATED_BOOKS_LIBRARY,
@@ -1015,26 +1015,12 @@ export function MusicBooksAudioHub({
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button
-            type="button"
-            onClick={() => setShowAdStudio((s) => !s)}
-            style={{
-              padding: '8px 13px',
-              borderRadius: 10,
-              border: '1px solid rgba(251, 191, 36, 0.5)',
-              background: showAdStudio ? 'rgba(245, 158, 11, 0.28)' : 'rgba(245, 158, 11, 0.14)',
-              color: '#FDE68A',
-              fontSize: 12,
-              fontWeight: 900,
-              cursor: 'pointer',
-            }}
-          >
-            📺 Ad Engine (
-            {smartAdCfg.subscriptionPlan === 'premium'
-              ? 'Ad-Free'
-              : `${smartAdCfg.intervalMinutes}m · 3 Songs`}
-            )
-          </button>
+          <AdIntervalQuickControl
+            cfg={smartAdCfg}
+            onNotify={onNotify}
+            suffixLabel=" · 3 Songs"
+            onOpenFullStudio={() => setShowAdStudio((s) => !s)}
+          />
           <Link
             href="/music"
             style={{

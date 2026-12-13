@@ -26,7 +26,7 @@ import {
   type AdBreakState,
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
-import { SmartAdEngineConsole } from './SmartAdEngineConsole';
+import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from './VibeLoopThreeProductOutroGrid';
 
@@ -1951,23 +1951,11 @@ export function VibeLoopTubeHub({
             ✨ AI Studio
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowTubeAdStudio(true)}
-            title="Configure Smart Ad Engine interval & analytics"
-            style={{
-              padding: '6px 10px',
-              borderRadius: 999,
-              border: '1px solid #2A3554',
-              background: '#171E31',
-              color: '#94A3B8',
-              fontSize: 11,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            ⚙ Ads ({smartAdCfg.subscriptionPlan === 'premium' ? 'Off' : `${smartAdCfg.intervalMinutes}m`})
-          </button>
+          <AdIntervalQuickControl
+            cfg={smartAdCfg}
+            onNotify={onNotify}
+            onOpenFullStudio={() => setShowTubeAdStudio(true)}
+          />
         </div>
       </div>
 
@@ -2449,7 +2437,7 @@ export function VibeLoopTubeHub({
                                 0
                               );
                             }}
-                            title="Starts with 1 Bazaar/VibeLoop product spotlight + 1 every 5 minutes — click to preview spotlight now"
+                            title={`Starts with 1 Bazaar/VibeLoop product spotlight + 1 every ${smartAdCfg.intervalMinutes} minutes — click to preview spotlight now`}
                             style={{
                               padding: '2px 8px',
                               borderRadius: 999,
@@ -2461,7 +2449,7 @@ export function VibeLoopTubeHub({
                               cursor: 'pointer',
                             }}
                           >
-                            🛍️ Start + Every 5m
+                            🛍️ Start + Every {smartAdCfg.intervalMinutes}m
                           </button>
                         )}
                         <div
@@ -3235,7 +3223,10 @@ export function VibeLoopTubeHub({
                     {activeYtId && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 700 }}>
-                          Official Embed-Authorized YouTube Stream · Store Spotlights: Start + Every 5m
+                          Official Embed-Authorized YouTube Stream · Store Spotlights:{' '}
+                          {smartAdCfg.subscriptionPlan === 'premium'
+                            ? 'Off (Ad-Free)'
+                            : `Start + Every ${smartAdCfg.intervalMinutes}m`}
                         </span>
                         <a
                           href={`https://www.youtube.com/watch?v=${encodeURIComponent(activeYtId)}`}

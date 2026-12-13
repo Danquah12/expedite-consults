@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ALLOWED_AD_INTERVALS_MIN,
   applyPlanToSmartAdConfig,
   calculateAdScheduleSummary,
   clearSmartAdDiagnostics,
@@ -11,6 +12,7 @@ import {
   loadSmartAdDiagnostics,
   RECOMMENDED_INTERVAL_TABLE,
   saveSmartAdConfig,
+  setSmartAdIntervalMinutes,
   SUBSCRIPTION_AD_PLANS,
   summarizeSmartAdDiagnostics,
   type AdBreakDiagnosticRecord,
@@ -19,6 +21,168 @@ import {
   type SmartAdConfig,
   type SubscriptionAdPlanId,
 } from '@/lib/smart-ad-engine';
+
+export function AdIntervalQuickControl({
+  cfg,
+  onNotify,
+  onOpenFullStudio,
+  suffixLabel = '',
+}: {
+  cfg: SmartAdConfig;
+  onNotify?: (msg: string) => void;
+  onOpenFullStudio?: () => void;
+  suffixLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [open]);
+
+  const isOff = cfg.subscriptionPlan === 'premium';
+  const badgeText = isOff ? 'Off' : `${cfg.intervalMinutes}m${suffixLabel}`;
+
+  return (
+    <div ref={wrapRef} style={{ position: 'relative', display: 'inline-flex' }}>
+      <button
+        type="button"
+        data-vl-smart-ad-studio-btn="true"
+        onClick={() => setOpen((o) => !o)}
+        title="Change product advert interval anytime between 5m, 10m, 15m, 20m, 25m, and 30m"
+        style={{
+          padding: '6px 11px',
+          borderRadius: 999,
+          border: open ? '1.5px solid #F59E0B' : '1px solid rgba(251, 191, 36, 0.48)',
+          background: open ? 'rgba(245, 158, 11, 0.26)' : 'rgba(245, 158, 11, 0.14)',
+          color: '#FDE68A',
+          fontSize: 11.5,
+          fontWeight: 800,
+          cursor: 'pointer',
+          whiteSpace: 'nowrap',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 5,
+        }}
+      >
+        <span>⚙ Ads ({badgeText})</span>
+        <span style={{ fontSize: 9.5, opacity: 0.85 }}>{open ? '▲' : '▾'}</span>
+      </button>
+
+      {open && (
+        <div
+          data-vl-ad-interval-popover="true"
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 8px)',
+            right: 0,
+            width: 286,
+            padding: 13,
+            borderRadius: 15,
+            background: '#0E1424',
+            border: '1.5px solid rgba(251, 191, 36, 0.55)',
+            boxShadow: '0 20px 48px rgba(0, 0, 0, 0.78)',
+            zIndex: 1200,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+            color: '#F8FAFC',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 900, color: '#FDE68A' }}>
+              ⏱️ Product Advert Interval
+            </span>
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 800,
+                padding: '2px 7px',
+                borderRadius: 999,
+                background: isOff ? 'rgba(148,163,184,0.2)' : 'rgba(16, 185, 129, 0.2)',
+                color: isOff ? '#CBD5E1' : '#6EE7B7',
+              }}
+            >
+              {isOff ? 'Ad-Free' : `Every ${cfg.intervalMinutes}m`}
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7 }}>
+            {ALLOWED_AD_INTERVALS_MIN.map((m) => {
+              const active = !isOff && Number(cfg.intervalMinutes) === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setSmartAdIntervalMinutes(cfg, m);
+                    onNotify?.(`⏱️ Ad cadence set to every ${m} minutes (always starts with 1 opening advert)!`);
+                    setOpen(false);
+                  }}
+                  style={{
+                    padding: '8px 6px',
+                    borderRadius: 10,
+                    border: active ? '1.5px solid #10B981' : '1px solid #283453',
+                    background: active ? 'rgba(16, 185, 129, 0.22)' : '#161E33',
+                    color: active ? '#6EE7B7' : '#E2E8F0',
+                    fontSize: 12.5,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                  }}
+                >
+                  {m}m{m === 5 ? ' ★' : ''}
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ fontSize: 11, color: '#94A3B8', lineHeight: 1.38 }}>
+            Always starts YouTube streams with <strong style={{ color: '#6EE7B7' }}>1 Bazaar/VibeLoop advert</strong>, then repeats every{' '}
+            <strong style={{ color: '#FDE68A' }}>{isOff ? '—' : `${cfg.intervalMinutes} min`}</strong>.
+          </div>
+
+          {onOpenFullStudio && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onOpenFullStudio();
+              }}
+              style={{
+                padding: '7px 10px',
+                borderRadius: 9,
+                border: '1px solid #2A3656',
+                background: '#161E33',
+                color: '#CBD5E1',
+                fontSize: 11.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                textAlign: 'center',
+              }}
+            >
+              📊 Full Ad Studio &amp; Analytics →
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function SmartAdEngineConsole({
   onNotify,
@@ -31,9 +195,9 @@ export function SmartAdEngineConsole({
   const [analytics, setAnalytics] = useState<SmartAdAnalytics>(() => loadSmartAdAnalytics());
   const [diagRecords, setDiagRecords] = useState<AdBreakDiagnosticRecord[]>(() => loadSmartAdDiagnostics());
 
-  // Interactive Calculator independent sandbox sliders (defaults to 120-min / 10-min / 60-sec)
+  // Interactive Calculator independent sandbox sliders (defaults to 120-min / 5-min / 60-sec)
   const [calcMovieMin, setCalcMovieMin] = useState<number>(120);
-  const [calcIntervalMin, setCalcIntervalMin] = useState<AllowedAdIntervalMin>(10);
+  const [calcIntervalMin, setCalcIntervalMin] = useState<AllowedAdIntervalMin>(5);
   const [calcBreakSec, setCalcBreakSec] = useState<number>(60);
 
   useEffect(() => {
@@ -119,9 +283,9 @@ export function SmartAdEngineConsole({
             Smart Ad Placement, Subscription Tiers &amp; Revenue Balance
           </h2>
           <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', maxWidth: 780 }}>
-            Balances advertising revenue, viewing experience, and audience retention — targeting{' '}
-            <strong style={{ color: '#6EE7B7' }}>high-engagement cinema &amp; shows</strong> with{' '}
-            <strong style={{ color: '#FBBF24' }}>10-minute smart ad intervals</strong> (pre-roll + every 10 min mid-rolls on 10m+ videos, adaptive halfway break on 1.5–10m videos, zero post-roll after video ends).
+            Balances advertising revenue, viewing experience, and audience retention — starting every YouTube stream with{' '}
+            <strong style={{ color: '#6EE7B7' }}>1 VibeLoop &amp; Sphera Bazaar product advert</strong> and repeating at your chosen{' '}
+            <strong style={{ color: '#FBBF24' }}>{cfg.intervalMinutes}-minute interval</strong> (switchable anytime between 5m, 10m, 15m, 20m, 25m, and 30m).
           </p>
         </div>
         <button
@@ -130,9 +294,9 @@ export function SmartAdEngineConsole({
             const reset = saveSmartAdConfig(DEFAULT_SMART_AD_CONFIG);
             setCfg(reset);
             setCalcMovieMin(120);
-            setCalcIntervalMin(10);
+            setCalcIntervalMin(5);
             setCalcBreakSec(60);
-            onNotify?.('✨ Restored Recommended Default Ad Engine Configuration (10m interval · 60s max · 30s pre-roll)');
+            onNotify?.('✨ Restored Default Ad Cadence (Start Advert + Every 5 Minutes)');
           }}
           style={{
             padding: '9px 14px',
@@ -236,13 +400,18 @@ export function SmartAdEngineConsole({
           <span style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 800, marginRight: 4 }}>
             Mid-Roll Interval:
           </span>
-          {([5, 10, 15, 20, 25, 30] as AllowedAdIntervalMin[]).map((m) => {
+          {ALLOWED_AD_INTERVALS_MIN.map((m) => {
             const active = cfg.intervalMinutes === m && cfg.subscriptionPlan !== 'premium';
             return (
               <button
                 key={m}
                 type="button"
-                onClick={() => updateCfg({ intervalMinutes: m, subscriptionPlan: m === 20 ? cfg.subscriptionPlan : 'standard' }, `⏱️ Mid-roll ad interval set to every ${m} minutes`)}
+                onClick={() => {
+                  const next = setSmartAdIntervalMinutes(cfg, m);
+                  setCfg(next);
+                  setCalcIntervalMin(m);
+                  onNotify?.(`⏱️ Ad cadence set to every ${m} minutes (starts with 1 opening advert)`);
+                }}
                 style={{
                   padding: '6px 12px',
                   borderRadius: 999,
@@ -254,7 +423,7 @@ export function SmartAdEngineConsole({
                   cursor: 'pointer',
                 }}
               >
-                Every {m} min{m === 20 ? ' (Default)' : ''}
+                Every {m} min{m === 5 ? ' (Default)' : ''}
               </button>
             );
           })}
@@ -428,12 +597,11 @@ export function SmartAdEngineConsole({
           </div>
           <button
             type="button"
-            onClick={() =>
-              updateCfg(
-                { intervalMinutes: calcIntervalMin, maxBreakSeconds: calcBreakSec },
-                `✅ Applied ${calcIntervalMin}m interval / ${calcBreakSec}s break to live VibeLoop players!`
-              )
-            }
+            onClick={() => {
+              const next = setSmartAdIntervalMinutes({ ...cfg, maxBreakSeconds: calcBreakSec }, calcIntervalMin);
+              setCfg(next);
+              onNotify?.(`✅ Applied ${calcIntervalMin}m interval / ${calcBreakSec}s break to live VibeLoop players!`);
+            }}
             style={{
               padding: '6px 12px',
               borderRadius: 8,

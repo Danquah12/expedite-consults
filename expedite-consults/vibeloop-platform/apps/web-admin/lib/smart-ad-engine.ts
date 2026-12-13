@@ -294,6 +294,25 @@ export function saveSmartAdConfig(next: SmartAdConfig): SmartAdConfig {
   return next;
 }
 
+export const ALLOWED_AD_INTERVALS_MIN: AllowedAdIntervalMin[] = [5, 10, 15, 20, 25, 30];
+
+export function setSmartAdIntervalMinutes(
+  current: SmartAdConfig,
+  minutes: AllowedAdIntervalMin
+): SmartAdConfig {
+  const safeMin: AllowedAdIntervalMin = ALLOWED_AD_INTERVALS_MIN.includes(minutes) ? minutes : 5;
+  return saveSmartAdConfig({
+    ...current,
+    subscriptionPlan: safeMin === 5 ? 'recommended_default' : 'standard',
+    preRollEnabled: true,
+    preRollMaxSeconds: Math.max(30, current.preRollMaxSeconds || 30),
+    intervalMinutes: safeMin,
+    maxBreakSeconds: Math.max(60, current.maxBreakSeconds || 60),
+    maxAdsPerBreak: Math.max(1, current.maxAdsPerBreak || 3),
+    pauseAdsEnabled: true,
+  });
+}
+
 export function applyPlanToSmartAdConfig(
   current: SmartAdConfig,
   planId: SubscriptionAdPlanId
@@ -394,7 +413,7 @@ export function computeSmartMidRollScheduleSec(
   if (cfg.subscriptionPlan === 'premium' || cfg.maxBreakSeconds <= 0) return [];
   const durSec = Math.max(0, Number(movieDurationSec || 0));
 
-  // YouTube streams: consistently showcase VibeLoop & Sphera Bazaar products EVERY 5 MINUTES (300s, 600s, 900s, 1200s...)
+  // YouTube streams: consistently showcase VibeLoop & Sphera Bazaar products at the active interval (5m, 10m, 15m, 20m, 25m, or 30m)
   if (options?.isYouTube) {
     const ytStepSec = Math.max(300, Number(cfg.intervalMinutes || 5) * 60);
     if (durSec < ytStepSec + 20) return [];
@@ -405,10 +424,7 @@ export function computeSmartMidRollScheduleSec(
     return ytCues;
   }
 
-  const isProgressive123 =
-    cfg.subscriptionPlan === 'recommended_default' ||
-    cfg.subscriptionPlan === 'free' ||
-    Number(cfg.intervalMinutes || 5) === 5;
+  const isProgressive123 = Number(cfg.intervalMinutes || 5) === 5;
 
   if (isProgressive123) {
     // Short videos under 5m 30s play completely uninterrupted during playback

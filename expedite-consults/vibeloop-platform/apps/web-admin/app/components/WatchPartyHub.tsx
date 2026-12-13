@@ -19,7 +19,7 @@ import {
   sendYouTubePlayerCommand,
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
-import { SmartAdEngineConsole } from './SmartAdEngineConsole';
+import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from './VibeLoopThreeProductOutroGrid';
 
@@ -1139,22 +1139,11 @@ export function WatchPartyHub({
           >
             + Start Private Room
           </button>
-          <button
-            type="button"
-            onClick={() => setShowPartyAdStudio((s) => !s)}
-            style={{
-              padding: '9px 13px',
-              borderRadius: 10,
-              border: '1px solid rgba(251, 191, 36, 0.5)',
-              background: showPartyAdStudio ? 'rgba(245, 158, 11, 0.28)' : 'rgba(245, 158, 11, 0.14)',
-              color: '#FDE68A',
-              fontSize: 12,
-              fontWeight: 900,
-              cursor: 'pointer',
-            }}
-          >
-            📺 Ad Engine ({smartAdCfg.subscriptionPlan === 'premium' ? 'Ad-Free' : `${smartAdCfg.intervalMinutes}m`})
-          </button>
+          <AdIntervalQuickControl
+            cfg={smartAdCfg}
+            onNotify={onNotify}
+            onOpenFullStudio={() => setShowPartyAdStudio((s) => !s)}
+          />
           <div style={{ display: 'flex', gap: 4 }}>
             <input
               value={joinInput}

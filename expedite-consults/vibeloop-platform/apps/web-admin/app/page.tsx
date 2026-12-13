@@ -66,7 +66,7 @@ import {
   sendYouTubePlayerCommand,
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
-import { SmartAdEngineConsole } from './components/SmartAdEngineConsole';
+import { AdIntervalQuickControl, SmartAdEngineConsole } from './components/SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './components/VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from './components/VibeLoopThreeProductOutroGrid';
 import {
@@ -7312,25 +7312,11 @@ export default function VibeLoopWebFeedPage() {
                   👥 Co-Watch
                 </button>
               )}
-              <button
-                type="button"
-                data-vl-smart-ad-studio-btn="true"
-                onClick={() => setShowSmartAdStudioModal(true)}
-                title="Smart Ad Engine, Interactive Ad Calculator, Subscription Tiers & Revenue Analytics"
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 999,
-                  border: '1px solid rgba(251, 191, 36, 0.45)',
-                  background: 'rgba(245, 158, 11, 0.14)',
-                  color: '#FDE68A',
-                  fontSize: 11,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                📺 Ad Engine ({smartAdCfg.subscriptionPlan === 'premium' ? 'Ad-Free' : `${smartAdCfg.intervalMinutes}m`})
-              </button>
+              <AdIntervalQuickControl
+                cfg={smartAdCfg}
+                onNotify={notify}
+                onOpenFullStudio={() => setShowSmartAdStudioModal(true)}
+              />
             </div>
           </div>
 
