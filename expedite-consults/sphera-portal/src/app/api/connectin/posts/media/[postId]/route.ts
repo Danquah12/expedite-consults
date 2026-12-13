@@ -37,9 +37,11 @@ export async function GET(
     if (isConnectLnMongoConfigured()) {
       const db = await getConnectLnMongoDb()
       if (db) {
-        doc = await db
-          .collection<Record<string, any>>("connectln_posts")
-          .findOne({ $or: [{ id: cleanId }, { _id: cleanId as any }] })
+        const col = db.collection<Record<string, any>>("connectln_posts")
+        const projection = { "media.url": 1, "media.thumbnailUrl": 1, "author.avatar": 1 }
+        doc =
+          (await col.findOne({ _id: cleanId as any }, { projection })) ||
+          (await col.findOne({ id: cleanId }, { projection }))
       }
     }
 

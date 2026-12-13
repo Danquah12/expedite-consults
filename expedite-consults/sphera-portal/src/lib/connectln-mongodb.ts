@@ -54,68 +54,37 @@ export async function getConnectLnMongoDb(): Promise<Db | null> {
 
   const client = await g.__connectlnMongoPromise
   const dbName = (process.env.MONGODB_DB_NAME || "connectln").trim()
-  const db = client.db(dbName)
+  return client.db(dbName)
+}
 
-  if (!g.__connectlnMongoIndexesReady) {
-    g.__connectlnMongoIndexesReady = true
-    Promise.all([
-      db
-        .collection("connectln_alerts")
-        .createIndex({ category: 1, priority: 1, syncedAt: -1 }, { background: true }),
-      db
-        .collection("connectln_posts")
-        .createIndex({ createdAt: -1 }, { background: true }),
-      db
-        .collection("connectln_posts")
-        .createIndex({ createdAtMs: -1 }, { background: true }),
-      db
-        .collection("connectln_post_interactions")
-        .createIndex({ updatedAtMs: -1 }, { background: true }),
-      db
-        .collection("connectln_global_videos")
-        .createIndex({ syncedAtMs: -1 }, { background: true }),
-      db
-        .collection("connectln_learning_videos")
-        .createIndex({ category: 1, syncedAtMs: -1 }, { background: true }),
-      db
-        .collection("connectln_learning_videos")
-        .createIndex({ youtubeId: 1 }, { unique: true, sparse: true, background: true }),
-      db
-        .collection("connectln_global_videos")
-        .createIndex({ sourceProvider: 1, sourceLanguage: 1, syncedAtMs: -1 }, { background: true }),
-      db
-        .collection("connectln_global_videos")
-        .createIndex({ enclaveId: 1, syncedAtMs: -1 }, { background: true }),
-      db
-        .collection("connectln_lesson_workspace")
-        .createIndex({ updatedAtMs: -1 }, { background: true }),
-      db
-        .collection("connectln_creator_video_chunks")
-        .createIndex({ uploadId: 1, chunkIndex: 1 }, { unique: true, background: true }),
-      db
-        .collection("connectln_admin_users")
-        .createIndex({ email: 1 }, { background: true }),
-      db
-        .collection("connectln_admin_audit_logs")
-        .createIndex({ syncedAt: -1 }, { background: true }),
-      db
-        .collection("connectln_admin_activity_logs")
-        .createIndex({ timestampMs: -1 }, { background: true }),
-      db
-        .collection("connectln_calendar_events")
-        .createIndex({ participantKeys: 1, startMs: 1 }, { background: true }),
-      db
-        .collection("connectln_calendar_events")
-        .createIndex({ ownerKey: 1, startMs: 1 }, { background: true }),
-      db
-        .collection("connectln_kv_items")
-        .createIndex({ mapName: 1, expiresAtMs: 1 }, { background: true }),
-    ]).catch(() => {
-      g.__connectlnMongoIndexesReady = false
-    })
-  }
-
-  return db
+/**
+ * Explicit one-time index maintenance helper. Not called on cold read lambdas so the 5-socket
+ * serverless Atlas M0 pool is never saturated by 17 concurrent createIndex DDL commands.
+ */
+export async function ensureConnectLnMongoIndexes(db: Db): Promise<void> {
+  if (g.__connectlnMongoIndexesReady) return
+  g.__connectlnMongoIndexesReady = true
+  await Promise.all([
+    db.collection("connectln_alerts").createIndex({ category: 1, priority: 1, syncedAt: -1 }, { background: true }),
+    db.collection("connectln_posts").createIndex({ createdAt: -1 }, { background: true }),
+    db.collection("connectln_posts").createIndex({ createdAtMs: -1 }, { background: true }),
+    db.collection("connectln_post_interactions").createIndex({ updatedAtMs: -1 }, { background: true }),
+    db.collection("connectln_global_videos").createIndex({ syncedAtMs: -1 }, { background: true }),
+    db.collection("connectln_learning_videos").createIndex({ category: 1, syncedAtMs: -1 }, { background: true }),
+    db.collection("connectln_learning_videos").createIndex({ youtubeId: 1 }, { unique: true, sparse: true, background: true }),
+    db.collection("connectln_global_videos").createIndex({ sourceProvider: 1, sourceLanguage: 1, syncedAtMs: -1 }, { background: true }),
+    db.collection("connectln_global_videos").createIndex({ enclaveId: 1, syncedAtMs: -1 }, { background: true }),
+    db.collection("connectln_lesson_workspace").createIndex({ updatedAtMs: -1 }, { background: true }),
+    db.collection("connectln_creator_video_chunks").createIndex({ uploadId: 1, chunkIndex: 1 }, { unique: true, background: true }),
+    db.collection("connectln_admin_users").createIndex({ email: 1 }, { background: true }),
+    db.collection("connectln_admin_audit_logs").createIndex({ syncedAt: -1 }, { background: true }),
+    db.collection("connectln_admin_activity_logs").createIndex({ timestampMs: -1 }, { background: true }),
+    db.collection("connectln_calendar_events").createIndex({ participantKeys: 1, startMs: 1 }, { background: true }),
+    db.collection("connectln_calendar_events").createIndex({ ownerKey: 1, startMs: 1 }, { background: true }),
+    db.collection("connectln_kv_items").createIndex({ mapName: 1, expiresAtMs: 1 }, { background: true }),
+  ]).catch(() => {
+    g.__connectlnMongoIndexesReady = false
+  })
 }
 
 /**
