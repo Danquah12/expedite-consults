@@ -651,7 +651,17 @@ export function safeAutoPlayVideo(
     }
   }
 
-  if (wantMuted) {
+  const hasUnlocked =
+    typeof window !== "undefined" &&
+    (isMobileAudioUnlocked() ||
+      Boolean(
+        (navigator as unknown as { userActivation?: { hasBeenActive?: boolean } }).userActivation
+          ?.hasBeenActive
+      ))
+
+  // Only start UNMUTED immediately when audio is already unlocked in this session;
+  // otherwise start muted synchronously so browsers NEVER block autoplay or require pressing Play.
+  if (wantMuted || !hasUnlocked) {
     video.defaultMuted = true
     video.muted = true
     video.setAttribute("muted", "")

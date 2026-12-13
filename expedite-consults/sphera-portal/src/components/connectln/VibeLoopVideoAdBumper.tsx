@@ -282,10 +282,7 @@ export function VibeLoopVideoAdBumper({
         />
       ) : (
         <video
-          ref={(el) => {
-            videoRef.current = el
-            if (el) prepareVideoForMobileAutoplay(el, false)
-          }}
+          ref={videoRef}
           src={item.videoUrl}
           poster={item.posterUrl}
           data-connectln-player-id={playerId}
@@ -294,6 +291,21 @@ export function VibeLoopVideoAdBumper({
           muted={isMuted}
           playsInline
           preload="auto"
+          onCanPlay={(e) => {
+            const v = e.currentTarget
+            const silentNow = Boolean(
+              typeof window !== "undefined" &&
+                (window as unknown as { __connectlnCallSilenceActive?: boolean })
+                  .__connectlnCallSilenceActive
+            )
+            if (v.paused && !completedRef.current) {
+              safeAutoPlayVideo(v, {
+                wantMuted: silentNow || userManuallyMutedRef.current,
+                shouldStillPlay: () => !completedRef.current,
+                onMuteChange: (muted) => setIsMuted(muted),
+              })
+            }
+          }}
           onLoadedMetadata={(e) => {
             const d = e.currentTarget.duration
             if (Number.isFinite(d) && d > 0) {
