@@ -8,9 +8,10 @@
  */
 
 import type { Post } from "./connectln-data"
-import { CONNECTLN_MASTERCLASSES_WAVE1 } from "./connectln-masterclasses-wave1"
-import { CONNECTLN_MASTERCLASSES_WAVE2 } from "./connectln-masterclasses-wave2"
-import { CONNECTLN_MASTERCLASSES_WAVE3 } from "./connectln-masterclasses-wave3"
+// Wave 1/2/3 imports paused until their stock B-roll is re-rendered to match narration:
+// import { CONNECTLN_MASTERCLASSES_WAVE1 } from "./connectln-masterclasses-wave1"
+// import { CONNECTLN_MASTERCLASSES_WAVE2 } from "./connectln-masterclasses-wave2"
+// import { CONNECTLN_MASTERCLASSES_WAVE3 } from "./connectln-masterclasses-wave3"
 import { NOCTIS_FRONTIERS_VIDEOS } from "./noctis-frontiers-videos"
 
 export interface ConnectLnGeminiOriginal {
@@ -1604,12 +1605,12 @@ export const CONNECTLN_GEMINI_ORIGINALS: ConnectLnGeminiOriginal[] = [
       },
     ],
   },
-  // ─── WAVE 1: 22 HUMAN-VOICED LIVE-ACTION MASTERCLASSES COVERING 100% OF ALL 22 CONNECTLN ENCLAVES ───
-  ...CONNECTLN_MASTERCLASSES_WAVE1,
-  // ─── WAVE 2: +60 CORE PROFESSIONS ACROSS ALL ENCLAVES (114 TOTAL STUDIO MASTERCLASSES) ───
-  ...CONNECTLN_MASTERCLASSES_WAVE2,
-  // ─── WAVE 3: +149 REMAINING PROFESSIONS (263 TOTAL STUDIO MASTERCLASSES · 100% OF ALL 240 PROFESSIONS) ───
-  ...CONNECTLN_MASTERCLASSES_WAVE3,
+  // Wave 1/2/3 batch stock-B-roll masterclasses (230 entries) are intentionally paused from the live feed
+  // because their keyword-matched stock B-roll does not match their narration (e.g. espresso clip on BAS/multimeter).
+  // Kept in src/lib/connectln-masterclasses-wave{1,2,3}.ts until re-rendered with synced visuals.
+  // ...CONNECTLN_MASTERCLASSES_WAVE1,
+  // ...CONNECTLN_MASTERCLASSES_WAVE2,
+  // ...CONNECTLN_MASTERCLASSES_WAVE3,
   // ─── NOCTIS FRONTIERS CHANNEL: 23 HD DOCUMENTARIES (18 SOVEREIGN ENGINES + 5 STUDIO TRACKS) ───
   ...NOCTIS_FRONTIERS_VIDEOS,
 ]
