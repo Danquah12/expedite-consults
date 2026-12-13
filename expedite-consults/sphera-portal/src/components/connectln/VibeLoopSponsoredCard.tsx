@@ -68,7 +68,7 @@ export function VibeLoopSponsoredCard({
     if (!el || typeof IntersectionObserver === "undefined") return
 
     const ownerId = ownerIdRef.current
-    const minRatio = isMobileAutoplayRestricted() ? 0.2 : 0.35
+    const minRatio = isMobileAutoplayRestricted() ? 0.35 : 0.45
 
     const startCardVideo = () => {
       if (useSharedMobile) {
@@ -133,12 +133,12 @@ export function VibeLoopSponsoredCard({
         } else {
           inViewRef.current = false
           stopCardVideo()
-          if (!entry.isIntersecting) {
+          if (!entry.isIntersecting || entry.intersectionRatio < 0.2) {
             setIsInView(false)
           }
         }
       },
-      { rootMargin: "200px 0px", threshold: [0, 0.2, 0.35, 0.6] }
+      { rootMargin: "0px", threshold: [0, 0.2, 0.35, 0.45, 0.65] }
     )
     obs.observe(el)
 
