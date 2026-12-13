@@ -26,6 +26,10 @@ import {
   looksLikeInternationalPhone,
   formatInternationalPhonePretty,
 } from "@/lib/connectin-international-phones"
+import {
+  issueTrustedDeviceCookie,
+  verifyTrustedDeviceRequest,
+} from "@/lib/connectin-trusted-device"
 
 export const dynamic = "force-dynamic"
 
@@ -328,16 +332,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "This account is suspended. Contact security administrator." }, { status: 403 })
     }
 
+    const trustedDevice = await verifyTrustedDeviceRequest(req, user.email)
     const isPhoneAlreadyValidated = Boolean(
       dirMember?.verifiedBy2FA ||
         (user as any).phoneVerified ||
         (existingAccountPhone && existingAccountPhone === dispatchPhone && user.phone)
     )
 
-    // If the phone was ALREADY validated once (during registration or previous verification),
-    // log the user straight in on this or any other device without blocking or re-validating!
+    // If the phone was ALREADY validated OR this browser holds a valid 30-day trusted-device cookie,
+    // log the user straight in without re-prompting for 2FA!
     const activeProfile = connectinDb.findProfileByUserId(user.id)
-    if (isPhoneAlreadyValidated && activeProfile) {
+    if ((isPhoneAlreadyValidated || Boolean(trustedDevice)) && activeProfile) {
       user.phone = dispatchPhone
       ;(user as any).phoneVerified = true
       if (typeof connectinDb.updateUser === "function") {
@@ -460,6 +465,13 @@ export async function POST(req: NextRequest) {
         path: "/",
         maxAge: 30 * 24 * 60 * 60,
       })
+      if (body.rememberDevice !== false) {
+        await issueTrustedDeviceCookie(directRes, {
+          userId: user.id,
+          email: user.email,
+          userAgent: req.headers.get("user-agent") || "",
+        })
+      }
       return directRes
     }
 
@@ -474,7 +486,7 @@ export async function POST(req: NextRequest) {
         ? "call"
         : requestedChannel === "sms"
           ? "sms"
-          : requestedChannel === "email" && realUserEmail
+          : realUserEmail
             ? "email"
             : "all"
 

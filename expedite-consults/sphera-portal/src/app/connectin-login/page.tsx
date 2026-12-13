@@ -34,6 +34,7 @@ import { LanguageSwitcher } from "@/components/language/LanguageSwitcher"
 import { useLanguage } from "@/context/LanguageContext"
 import { GoogleAuthModal } from "@/components/auth/GoogleAuthModal"
 import { MicrosoftAuthModal } from "@/components/auth/MicrosoftAuthModal"
+import { QuickSignInPanel } from "@/components/auth/QuickSignInPanel"
 import {
   GLOBAL_COUNTRY_DIAL_CODES,
   buildGlobalE164Phone,
@@ -65,6 +66,7 @@ export default function ConnectInLoginPage() {
   const [signInProfessionId, setSignInProfessionId] = useState<string>("auto_detect")
   const [signInStep, setSignInStep] = useState<'credentials' | '2fa'>('credentials')
   const [signIn2FACode, setSignIn2FACode] = useState("")
+  const [rememberDevice, setRememberDevice] = useState(true)
   const [activeSignInTarget, setActiveSignInTarget] = useState("")
 
   // Challenge token for stateless OTP verification across serverless lambdas
@@ -423,6 +425,7 @@ export default function ConnectInLoginPage() {
           phone: effectivePhone,
           password: signInPassword,
           channel: effectiveChannel,
+          rememberDevice,
           professionId: signInProfessionId !== "auto_detect" ? signInProfessionId : undefined,
           clientTimezone: typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined
         }),
@@ -634,6 +637,7 @@ export default function ConnectInLoginPage() {
           email: signInEmail,
           phone: signInPhone,
           code,
+          rememberDevice,
           name: finalName,
           professionId: selectedProf?.id || vaultProfile?.professionId,
           profession: selectedProf?.title || vaultProfile?.profession,
@@ -1245,6 +1249,15 @@ export default function ConnectInLoginPage() {
                       {t("sign_in_subtitle", "Stay updated on your professional world")}
                     </p>
                   </div>
+
+                  <QuickSignInPanel
+                    emailHint={signInEmail}
+                    rememberDevice={rememberDevice}
+                    onRememberDeviceChange={setRememberDevice}
+                    onGoogle={() => handleGoogleSignIn()}
+                    onMicrosoft={() => handleMicrosoftSignIn()}
+                    isParentLoading={isLoading}
+                  />
 
                   <form onSubmit={handleSignInSubmit} className="space-y-4">
                     {/* Returning-User Registered Profession Notice (Profession is chosen at Registration & changed only via the separate 2FA Profile Settings Portal) */}

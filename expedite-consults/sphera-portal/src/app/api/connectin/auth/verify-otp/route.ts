@@ -27,6 +27,7 @@ import {
   clearLoginLockout,
   recordFailedLoginAttempt,
 } from "@/lib/connectin-auth-lockout"
+import { issueTrustedDeviceCookie } from "@/lib/connectin-trusted-device"
 
 export async function POST(req: NextRequest) {
   try {
@@ -480,6 +481,15 @@ export async function POST(req: NextRequest) {
       path: "/",
       maxAge: 0
     })
+
+    // Remember this device for 30 days (HttpOnly signed cookie) unless user explicitly opted out
+    if (body.rememberDevice !== false) {
+      await issueTrustedDeviceCookie(response, {
+        userId: user.id,
+        email: user.email,
+        userAgent: req.headers.get("user-agent") || "",
+      })
+    }
 
     return response
   } catch (error: any) {

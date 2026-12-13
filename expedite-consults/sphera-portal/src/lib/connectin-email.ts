@@ -873,3 +873,50 @@ export async function sendOwnerRevenueAlert(params: {
   }).catch(() => {})
 }
 
+
+export async function sendConnectInMagicLinkEmail(params: {
+  toEmail: string
+  fullName: string
+  magicUrl: string
+}): Promise<{ success: boolean; error?: string; id?: string }> {
+  try {
+    const resend = getResendClient()
+    if (!resend) {
+      return { success: false, error: "RESEND_API_KEY is not configured." }
+    }
+    const fromAddress = resolveResendFromAddress("ConnectLn Security")
+    const { toEmail, fullName, magicUrl } = params
+    const plainText = `Hello ${fullName},\n\nClick the link below to sign in to ConnectLn instantly (expires in 10 minutes, single-use):\n\n${magicUrl}\n\nIf you did not request this link, you can safely ignore this email.\n\n--\nConnectLn Security · Expedite Consults LLC`
+    const html = `
+      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#faf8f4;border:1px solid #e7e2d7;border-radius:14px;">
+        <h2 style="margin:0 0 8px;color:#111827;font-size:20px;">Sign in to ConnectLn</h2>
+        <p style="margin:0 0 18px;color:#4b5563;font-size:14px;line-height:1.5;">
+          Hello ${fullName}, click the secure single-use button below to sign in immediately. This link expires in <strong>10 minutes</strong>.
+        </p>
+        <a href="${magicUrl}" style="display:inline-block;padding:12px 24px;background:#0a66c2;color:#ffffff;text-decoration:none;font-weight:700;border-radius:999px;font-size:14px;">
+          Sign In to ConnectLn →
+        </a>
+        <p style="margin:18px 0 0;color:#6b7280;font-size:12px;line-height:1.5;">
+          If the button doesn't work, copy and paste this link:<br/>
+          <span style="word-break:break-all;color:#0a66c2;">${magicUrl}</span>
+        </p>
+        <p style="margin:16px 0 0;color:#9ca3af;font-size:11px;">
+          If you didn't request this sign-in link, you can safely ignore this email.
+        </p>
+      </div>
+    `
+    const result = await resend.emails.send({
+      from: fromAddress,
+      to: toEmail,
+      subject: "ConnectLn: Your 1-Click Sign-In Link (10 min)",
+      text: plainText,
+      html,
+    })
+    if ((result as any)?.error) {
+      return { success: false, error: (result as any).error?.message || "Failed to send magic link email." }
+    }
+    return { success: true, id: (result as any)?.data?.id }
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Failed to send magic link email." }
+  }
+}

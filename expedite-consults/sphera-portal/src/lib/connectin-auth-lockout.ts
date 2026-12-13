@@ -7,8 +7,15 @@ import { appendCloudTelemetry } from "@/lib/connectin-cloud-sync"
 
 export const LOCKOUT_KV_MAP = "connectln_auth_lockouts_v1"
 export const MAX_FAILED_LOGIN_ATTEMPTS = 3
-export const LOCKOUT_DURATION_MS = 30 * 60 * 1000 // 30 minutes
+export const LOCKOUT_DURATION_MS = 30 * 1000 // progressive tier 1 cooldown: 30s (then 2m, then 15m)
 export const ATTEMPT_WINDOW_MS = 15 * 60 * 1000 // 15-minute rolling failure window
+
+function getProgressiveCooldownMs(attempts: number): number {
+  if (attempts >= 8) return 15 * 60 * 1000 // 15 minutes
+  if (attempts >= 5) return 2 * 60 * 1000 // 2 minutes
+  if (attempts >= 3) return 30 * 1000 // 30 seconds
+  return 0
+}
 
 export interface LoginLockoutRecord {
   key: string
@@ -58,8 +65,12 @@ function formatLockedMessage(lockedUntilMs: number, reason?: string): string {
   if (reason === "SECURITY_ALERT_THIS_WASNT_ME") {
     return "Account locked: This account was locked via a ConnectLn Security Alert ('This wasn't me'). Contact a ConnectLn administrator or complete identity recovery to unlock."
   }
-  const mins = Math.max(1, Math.ceil((lockedUntilMs - Date.now()) / 60000))
-  return `Account locked: Your account has been locked after ${MAX_FAILED_LOGIN_ATTEMPTS} unsuccessful login attempts. Try again in ${mins} minute(s) or contact a ConnectLn administrator.`
+  const secs = Math.max(1, Math.ceil((lockedUntilMs - Date.now()) / 1000))
+  if (secs < 90) {
+    return `Too many attempts. Please wait ${secs} second(s) and try again.`
+  }
+  const mins = Math.max(1, Math.ceil(secs / 60))
+  return `Too many attempts. Please wait ${mins} minute(s) and try again.`
 }
 
 export async function checkLoginLockout(params: {
@@ -190,9 +201,10 @@ export async function recordFailedLoginAttempt(params: {
     const withinWindow = prev && now - (prev.lastFailedAtMs || 0) <= ATTEMPT_WINDOW_MS
     const nextAttempts = (withinWindow ? prev.attempts || 0 : 0) + 1
     const firstFailedAtMs = withinWindow ? prev.firstFailedAtMs || now : now
-    const shouldLock = nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS
-    const lockedUntilMs = shouldLock ? now + LOCKOUT_DURATION_MS : null
-    if (nextAttempts === MAX_FAILED_LOGIN_ATTEMPTS) {
+    const cooldownMs = getProgressiveCooldownMs(nextAttempts)
+    const shouldLock = cooldownMs > 0
+    const lockedUntilMs = shouldLock ? now + cooldownMs : null
+    if (nextAttempts === 3 || nextAttempts === 5 || nextAttempts === 8) {
       newlyLocked = true
     }
 
