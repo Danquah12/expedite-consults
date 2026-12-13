@@ -303,12 +303,17 @@ export async function POST(req: NextRequest) {
         : "")
 
     if (resolvedVerifiedPhone) {
+      const isNewRegistration = Boolean(body?.isRegistration || body?.mode === "register")
       const ownership = await checkPhoneOwnershipConflict({
         phone: resolvedVerifiedPhone,
         claimantEmail: user.email || cleanEmail,
         claimantName: profile.name,
+        claimantUserId: user.id,
       })
-      if (ownership.conflict) {
+      // Block duplicate phone ONLY on unverified new registrations.
+      // For returning sign-ins where the user just proved live phone ownership with a valid 2FA OTP code,
+      // allow sign-in instead of locking them out on the Two-Step Verification screen.
+      if (ownership.conflict && isNewRegistration) {
         return NextResponse.json(
           {
             error:
