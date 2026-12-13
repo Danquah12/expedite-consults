@@ -506,11 +506,15 @@ function FeedPostCardInner({
   return (
     <article
       id={`connectln-post-${post.id}`}
-      style={{
-        overflowAnchor: "none",
-        contentVisibility: "auto",
-        containIntrinsicSize: "auto 560px",
-      }}
+      style={
+        post.media?.type === "video"
+          ? { overflowAnchor: "none" }
+          : {
+              overflowAnchor: "none",
+              contentVisibility: "auto",
+              containIntrinsicSize: "auto 560px",
+            }
+      }
       className="overflow-visible rounded-none sm:rounded-xl border-y sm:border border-zinc-200/85 bg-white shadow-none sm:shadow-xs dark:border-zinc-800 dark:bg-zinc-900 transition-shadow"
     >
       {/* Celebration Banner Header if milestone */}

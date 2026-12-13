@@ -4193,15 +4193,16 @@ export default function ConnectLnPage() {
       if (rhOpenIdx < realHumanOpenWebVideos.length) allRealHumanVideos.push(realHumanOpenWebVideos[rhOpenIdx++])
     }
 
-    // Keep AI videos intact in the catalog, appearing only sparingly well below real-human videos
+    // Blend Real-Human videos with AI Studio Originals (1 AI Original after every 2 Real-Human videos)
+    // so users see both authentic practitioner streams AND smooth AI Originals throughout the feed.
     const orderedVideos: Post[] = []
     let realIdx = 0
     let aiIdx = 0
     while (realIdx < allRealHumanVideos.length) {
-      for (let k = 0; k < 8 && realIdx < allRealHumanVideos.length; k++) {
+      for (let k = 0; k < 2 && realIdx < allRealHumanVideos.length; k++) {
         orderedVideos.push(allRealHumanVideos[realIdx++])
       }
-      if (aiIdx < aiStudioVideos.length && orderedVideos.length >= 8) {
+      if (aiIdx < aiStudioVideos.length) {
         orderedVideos.push(aiStudioVideos[aiIdx++])
       }
     }
