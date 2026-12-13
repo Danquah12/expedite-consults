@@ -570,6 +570,7 @@ export function AutoPlayInViewVideo({
 
     const stopAutoplay = () => {
       isInFocusRef.current = false
+      pendingPlayOnMountRef.current = false
       userPausedInViewRef.current = false
       userManuallyMutedRef.current = false
       if (adPhaseRef.current !== "none") {
@@ -627,12 +628,20 @@ export function AutoPlayInViewVideo({
     }
   }, [resolvedSlotId, activeSrc, useSharedMobile])
 
-  // If play was requested right as an offscreen card mounted its <video>, trigger playback immediately
+  // If play was requested right as an offscreen card mounted its <video>, trigger playback ONLY
+  // if the card is still genuinely in focus and visible inside the viewport.
   useEffect(() => {
     if (!isNearViewport || useSharedMobile || !pendingPlayOnMountRef.current) return
     const v = videoRef.current
     if (!v) return
     pendingPlayOnMountRef.current = false
+    if (!isInFocusRef.current || userPausedInViewRef.current || adPhaseRef.current !== "none") return
+    const el = containerRef.current
+    if (el) {
+      const r = el.getBoundingClientRect()
+      const vh = window.innerHeight || 800
+      if (r.bottom <= 60 || r.top >= vh) return
+    }
     const translating = isTargetNonEnglish()
     const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
     silenceOtherMedia(v, translating)
@@ -921,21 +930,30 @@ export function AutoPlayInViewVideo({
           playsInline
           muted={isMuted}
           loop={false}
-          preload={isNearViewport || isPlaying ? "auto" : "metadata"}
+          preload={isPlaying ? "auto" : "metadata"}
           onLoadedData={(e) => {
             const v = e.currentTarget
+            pendingPlayOnMountRef.current = false
+            const el = containerRef.current
+            const stillVisible = el
+              ? (() => {
+                  const r = el.getBoundingClientRect()
+                  const vh = window.innerHeight || 800
+                  return r.bottom > 60 && r.top < vh
+                })()
+              : false
             if (
-              (isInFocusRef.current || pendingPlayOnMountRef.current) &&
+              isInFocusRef.current &&
+              stillVisible &&
               !userPausedInViewRef.current &&
               adPhaseRef.current === "none" &&
               v.paused
             ) {
-              pendingPlayOnMountRef.current = false
               programmaticPlayRef.current = true
               safeAutoPlayVideo(v, {
                 wantMuted: isTargetNonEnglish() || userManuallyMutedRef.current,
                 shouldStillPlay: () =>
-                  (isInFocusRef.current || pendingPlayOnMountRef.current) &&
+                  isInFocusRef.current &&
                   !userPausedInViewRef.current &&
                   adPhaseRef.current === "none",
                 onMuteChange: (muted) => {
@@ -957,7 +975,21 @@ export function AutoPlayInViewVideo({
           }}
           onCanPlay={(e) => {
             const v = e.currentTarget
-            if (isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none" && v.paused) {
+            const el = containerRef.current
+            const stillVisible = el
+              ? (() => {
+                  const r = el.getBoundingClientRect()
+                  const vh = window.innerHeight || 800
+                  return r.bottom > 60 && r.top < vh
+                })()
+              : false
+            if (
+              isInFocusRef.current &&
+              stillVisible &&
+              !userPausedInViewRef.current &&
+              adPhaseRef.current === "none" &&
+              v.paused
+            ) {
               programmaticPlayRef.current = true
               safeAutoPlayVideo(v, {
                 wantMuted: isTargetNonEnglish() || userManuallyMutedRef.current,
