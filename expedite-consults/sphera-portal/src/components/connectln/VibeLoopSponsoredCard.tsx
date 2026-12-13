@@ -68,7 +68,7 @@ export function VibeLoopSponsoredCard({
     if (!el || typeof IntersectionObserver === "undefined") return
 
     const ownerId = ownerIdRef.current
-    const minRatio = isMobileAutoplayRestricted() ? 0.35 : 0.45
+    const minRatio = isMobileAutoplayRestricted() ? 0.2 : 0.35
 
     const startCardVideo = () => {
       if (useSharedMobile) {
@@ -127,18 +127,14 @@ export function VibeLoopSponsoredCard({
         if (entry.isIntersecting && entry.intersectionRatio >= minRatio) {
           inViewRef.current = true
           setIsInView(true)
-          if (useSharedMobile) {
-            startCardVideo()
-          }
+          startCardVideo()
         } else {
           inViewRef.current = false
+          setIsInView(false)
           stopCardVideo()
-          if (!entry.isIntersecting || entry.intersectionRatio < 0.2) {
-            setIsInView(false)
-          }
         }
       },
-      { rootMargin: "0px", threshold: [0, 0.2, 0.35, 0.45, 0.65] }
+      { threshold: [0, 0.2, 0.35, 0.6] }
     )
     obs.observe(el)
 
@@ -181,23 +177,6 @@ export function VibeLoopSponsoredCard({
       window.removeEventListener("connectln:audio-unlocked", unmuteIfInView)
     }
   }, [variant, dismissed, currentIdx, item?.posterUrl, item?.videoUrl, useSharedMobile])
-
-  // Trigger desktop HTML5 autoplay cleanly in an effect when the visible <video> mounts
-  useEffect(() => {
-    if (variant !== "feed" || useSharedMobile || !isInView || !item) return
-    const el = videoRef.current
-    if (!el) return
-    prepareVideoForMobileAutoplay(el, userManuallyMutedRef.current)
-    safeAutoPlayVideo(el, {
-      wantMuted: userManuallyMutedRef.current,
-      shouldStillPlay: () => inViewRef.current,
-      onMuteChange: (muted) => setIsMuted(muted),
-      onPlaying: (muted) => {
-        setIsMuted(muted)
-        setIsPlaying(true)
-      },
-    })
-  }, [variant, useSharedMobile, isInView, item?.videoUrl])
 
   if (dismissed || !item) return null
 
@@ -409,76 +388,38 @@ export function VibeLoopSponsoredCard({
             />
           </>
         ) : !isInView ? (
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label={`Play ${item.title}`}
-            onClick={() => {
-              inViewRef.current = true
-              setIsInView(true)
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault()
-                inViewRef.current = true
-                setIsInView(true)
-              }
-            }}
-            className="relative w-full bg-black cursor-pointer group"
-          >
-            <img
-              src={item.posterUrl}
-              alt={item.title}
-              loading="lazy"
-              className="w-full max-h-[380px] object-contain bg-black"
-            />
-          </div>
+          <img
+            src={item.posterUrl}
+            alt={item.title}
+            loading="lazy"
+            className="w-full max-h-[380px] object-contain bg-black"
+          />
         ) : (
           <video
-            ref={videoRef}
+            ref={(el) => {
+              videoRef.current = el
+              if (el) {
+                prepareVideoForMobileAutoplay(el, userManuallyMutedRef.current)
+                if (inViewRef.current && el.paused) {
+                  safeAutoPlayVideo(el, {
+                    wantMuted: userManuallyMutedRef.current,
+                    shouldStillPlay: () => inViewRef.current,
+                    onMuteChange: (muted) => setIsMuted(muted),
+                    onPlaying: (muted) => {
+                      setIsMuted(muted)
+                      setIsPlaying(true)
+                    },
+                  })
+                }
+              }
+            }}
             key={item.videoUrl}
             src={item.videoUrl}
             poster={item.posterUrl}
-            autoPlay
             muted={isMuted}
             loop
             playsInline
-            preload="auto"
-            onPlay={(e) => {
-              setIsPlaying(true)
-              const vid = e.currentTarget
-              if (inViewRef.current && !userManuallyMutedRef.current && vid.muted) {
-                safeUnmuteVideo(vid, {
-                  shouldStayMuted: () => userManuallyMutedRef.current || !inViewRef.current,
-                  onMuteChange: (muted) => setIsMuted(muted),
-                })
-              }
-            }}
-            onPlaying={(e) => {
-              setIsPlaying(true)
-              const vid = e.currentTarget
-              if (inViewRef.current && !userManuallyMutedRef.current && vid.muted) {
-                safeUnmuteVideo(vid, {
-                  shouldStayMuted: () => userManuallyMutedRef.current || !inViewRef.current,
-                  onMuteChange: (muted) => setIsMuted(muted),
-                })
-              }
-            }}
-            onPause={() => setIsPlaying(false)}
-            onCanPlay={(e) => {
-              const vid = e.currentTarget
-              if (inViewRef.current && vid.paused) {
-                safeAutoPlayVideo(vid, {
-                  wantMuted: userManuallyMutedRef.current,
-                  shouldStillPlay: () => inViewRef.current,
-                  onMuteChange: (muted) => setIsMuted(muted),
-                  onPlaying: (muted) => {
-                    setIsMuted(muted)
-                    setIsPlaying(true)
-                  },
-                })
-              }
-            }}
+            preload="metadata"
             onClick={() => {
               const vid = videoRef.current
               if (!vid) return

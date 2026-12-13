@@ -4083,6 +4083,59 @@ export const CONNECTLN_MASTERCLASSES_WAVE3: ConnectLnGeminiOriginal[] = [
     ]
   },
   {
+    "youtubeId": "cln0f9a32fb",
+    "slug": "industrial-instrumentation-controls-tech-w3",
+    "mp4Url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-masterclasses-w3/industrial-instrumentation-controls-tech-w3.mp4",
+    "posterUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-masterclasses-w3/industrial-instrumentation-controls-tech-w3-poster.jpg",
+    "title": "Building Automation (BAS) & Industrial Instrumentation Controls",
+    "speaker": "Hector Ndiaye",
+    "speakerHeadline": "ISA Certified Control Systems Technician (CCST) & BACnet/Niagara N4 Integrator · 4-2",
+    "speakerAvatar": "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=300&auto=format&fit=crop&q=80",
+    "enclaveId": "trades_construction",
+    "professionId": "industrial_instrumentation_controls_tech",
+    "durationLabel": "1:29",
+    "modelBadge": "CONNECTLN STUDIO · 1080P HD",
+    "narratorScript": "When I walk onto a job site, the first thing I notice is the hum of machinery. Every piece of equipment tells a story, and our role is to listen closely. It's like figuring out a puzzle where every part has its own voice and rhythm. Precision in our field isn't just a preference; it's a necessity. Without rigorous standards, even small errors can lead to costly downtime or safety risks. Adhering to protocols isn't about bureaucracy—it's about keeping operations smooth and reliable, every day. Using a multimeter to measure voltage across control panels becomes second nature. Double-checking resistance and verifying all connections are secure can save hours of troubleshooting. It's the little things—like confirming that your BACnet devices are communicating correctly—that make all the difference. Rushing is the enemy of quality. Skipping a calibration step can throw an entire system off balance. Before signing off, I always run through a checklist: are all sensors calibrated? Is data logging functioning? It's these verification steps that cement a job well done. Keep asking questions and sharing your insights. Our work is a community effort. I'd love to hear your stories and discoveries. Let's keep this conversation going on ConnectLn.",
+    "takeaways": [
+      "Always listen to the machinery—it tells you everything you need.",
+      "Precision isn't optional; it's a foundation for safety and efficiency.",
+      "Never skip calibration; it ensures system harmony."
+    ],
+    "hashtags": [
+      "#BuildingAutomation",
+      "#IndustrialControls",
+      "#ControlSystems",
+      "#ConnectLnOriginals"
+    ],
+    "transcriptSegments": [
+      {
+        "timestamp": "00:00",
+        "startSec": 0,
+        "text": "When I walk onto a job site, the first thing I notice is the hum of machinery. Every piece of equipment tells a story, and our role is to listen closely. It's like figuring out a puzzle where every part has its own voice and rhythm."
+      },
+      {
+        "timestamp": "00:17",
+        "startSec": 17,
+        "text": "Precision in our field isn't just a preference; it's a necessity. Without rigorous standards, even small errors can lead to costly downtime or safety risks. Adhering to protocols isn't about bureaucracy—it's about keeping operations smooth and reliable, every day."
+      },
+      {
+        "timestamp": "00:35",
+        "startSec": 35,
+        "text": "Using a multimeter to measure voltage across control panels becomes second nature. Double-checking resistance and verifying all connections are secure can save hours of troubleshooting. It's the little things—like confirming that your BACnet devices are communicating correctly—that make all the difference."
+      },
+      {
+        "timestamp": "00:56",
+        "startSec": 56,
+        "text": "Rushing is the enemy of quality. Skipping a calibration step can throw an entire system off balance. Before signing off, I always run through a checklist: are all sensors calibrated? Is data logging functioning? It's these verification steps that cement a job well done."
+      },
+      {
+        "timestamp": "01:15",
+        "startSec": 75,
+        "text": "Keep asking questions and sharing your insights. Our work is a community effort. I'd love to hear your stories and discoveries. Let's keep this conversation going on ConnectLn."
+      }
+    ]
+  },
+  {
     "youtubeId": "cln83fd987c",
     "slug": "industrial-ot-cyber-technician-w3",
     "mp4Url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/connectln-masterclasses-w3/industrial-ot-cyber-technician-w3.mp4",

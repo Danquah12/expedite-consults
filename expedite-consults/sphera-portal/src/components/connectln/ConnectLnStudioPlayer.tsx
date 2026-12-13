@@ -2537,30 +2537,14 @@ export function ConnectLnStudioPlayer({
                       ) {
                         sendYtCommand("unMute")
                         sendYtCommand("setVolume", [100])
-                        sendYtCommand("playVideo")
                         setIsMutedState(false)
-                      }
-                    }, 350)
-                    setTimeout(() => {
-                      if (
-                        !effectiveStoppedRef.current &&
-                        (!(window as any).__connectlnModalVideoActive ||
-                          isStagedPlayer ||
-                          effectivePlayerId === "noctis-frontiers-modal-player") &&
-                        !shouldMuteForTranslation() &&
-                        !initialMuted
-                      ) {
-                        if (ytActualStateRef.current === 1) {
-                          sendYtCommand("unMute")
-                          sendYtCommand("setVolume", [100])
-                          setIsMutedState(false)
-                        } else if (effectiveAutoPlay && ytActualStateRef.current !== 3) {
+                        if (ytActualStateRef.current !== 1 && effectiveAutoPlay) {
                           sendYtCommand("mute")
                           sendYtCommand("playVideo")
                           setIsMutedState(true)
                         }
                       }
-                    }, 1200)
+                    }, 350)
                   } else {
                     setIsMutedState(true)
                     ;[300, 900].forEach((delay) => {

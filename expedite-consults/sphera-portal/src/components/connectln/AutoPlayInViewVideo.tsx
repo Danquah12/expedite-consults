@@ -179,7 +179,7 @@ export function AutoPlayInViewVideo({
         if (!entry) return
         setIsNearViewport(entry.isIntersecting)
       },
-      { rootMargin: "900px 0px", threshold: 0 }
+      { rootMargin: "320px 0px", threshold: 0 }
     )
     obs.observe(el)
     return () => obs.disconnect()
@@ -570,7 +570,6 @@ export function AutoPlayInViewVideo({
 
     const stopAutoplay = () => {
       isInFocusRef.current = false
-      pendingPlayOnMountRef.current = false
       userPausedInViewRef.current = false
       userManuallyMutedRef.current = false
       if (adPhaseRef.current !== "none") {
@@ -628,20 +627,12 @@ export function AutoPlayInViewVideo({
     }
   }, [resolvedSlotId, activeSrc, useSharedMobile])
 
-  // If play was requested right as an offscreen card mounted its <video>, trigger playback ONLY
-  // if the card is still genuinely in focus and visible inside the viewport.
+  // If play was requested right as an offscreen card mounted its <video>, trigger playback immediately
   useEffect(() => {
     if (!isNearViewport || useSharedMobile || !pendingPlayOnMountRef.current) return
     const v = videoRef.current
     if (!v) return
     pendingPlayOnMountRef.current = false
-    if (!isInFocusRef.current || userPausedInViewRef.current || adPhaseRef.current !== "none") return
-    const el = containerRef.current
-    if (el) {
-      const r = el.getBoundingClientRect()
-      const vh = window.innerHeight || 800
-      if (r.bottom <= 60 || r.top >= vh) return
-    }
     const translating = isTargetNonEnglish()
     const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
     silenceOtherMedia(v, translating)
@@ -881,25 +872,7 @@ export function AutoPlayInViewVideo({
             />
           </>
         ) : !(isNearViewport || isPlaying || adPhase !== "none") ? (
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label={`Play ${activeTitle}`}
-            onClick={() => {
-              userPausedInViewRef.current = false
-              pendingPlayOnMountRef.current = true
-              setIsNearViewport(true)
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault()
-                userPausedInViewRef.current = false
-                pendingPlayOnMountRef.current = true
-                setIsNearViewport(true)
-              }
-            }}
-            className="relative h-full w-full bg-black cursor-pointer group"
-          >
+          <div className="relative h-full w-full bg-black">
             {activePoster && (
               <img
                 src={activePoster}
@@ -908,11 +881,6 @@ export function AutoPlayInViewVideo({
                 className="h-full w-full object-cover bg-black"
               />
             )}
-            <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/35 transition">
-              <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-black/75 border border-white/40 text-white shadow-xl backdrop-blur-xs">
-                <Play className="h-6 w-6 fill-white translate-x-0.5" />
-              </span>
-            </div>
           </div>
         ) : (
         <video
@@ -931,65 +899,9 @@ export function AutoPlayInViewVideo({
           muted={isMuted}
           loop={false}
           preload={isPlaying ? "auto" : "metadata"}
-          onLoadedData={(e) => {
-            const v = e.currentTarget
-            pendingPlayOnMountRef.current = false
-            const el = containerRef.current
-            const stillVisible = el
-              ? (() => {
-                  const r = el.getBoundingClientRect()
-                  const vh = window.innerHeight || 800
-                  return r.bottom > 60 && r.top < vh
-                })()
-              : false
-            if (
-              isInFocusRef.current &&
-              stillVisible &&
-              !userPausedInViewRef.current &&
-              adPhaseRef.current === "none" &&
-              v.paused
-            ) {
-              programmaticPlayRef.current = true
-              safeAutoPlayVideo(v, {
-                wantMuted: isTargetNonEnglish() || userManuallyMutedRef.current,
-                shouldStillPlay: () =>
-                  isInFocusRef.current &&
-                  !userPausedInViewRef.current &&
-                  adPhaseRef.current === "none",
-                onMuteChange: (muted) => {
-                  programmaticMuteRef.current = true
-                  setIsMuted(muted)
-                  window.setTimeout(() => {
-                    programmaticMuteRef.current = false
-                  }, 60)
-                },
-                onPlaying: (muted) => {
-                  setIsMuted(muted)
-                  setIsPlaying(true)
-                },
-              })
-              window.setTimeout(() => {
-                programmaticPlayRef.current = false
-              }, 150)
-            }
-          }}
           onCanPlay={(e) => {
             const v = e.currentTarget
-            const el = containerRef.current
-            const stillVisible = el
-              ? (() => {
-                  const r = el.getBoundingClientRect()
-                  const vh = window.innerHeight || 800
-                  return r.bottom > 60 && r.top < vh
-                })()
-              : false
-            if (
-              isInFocusRef.current &&
-              stillVisible &&
-              !userPausedInViewRef.current &&
-              adPhaseRef.current === "none" &&
-              v.paused
-            ) {
+            if (isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none" && v.paused) {
               programmaticPlayRef.current = true
               safeAutoPlayVideo(v, {
                 wantMuted: isTargetNonEnglish() || userManuallyMutedRef.current,

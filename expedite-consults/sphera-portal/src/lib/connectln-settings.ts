@@ -99,9 +99,9 @@ let retryWatchdogTimer: number | null = null
 let sharedObserver: IntersectionObserver | null = null
 const observedElements = new WeakSet<HTMLElement>()
 
-const STICKY_HEADER_HEIGHT = 60
-const MIN_AUTO_SWITCH_DWELL_MS = 900
-const ACTIVE_VIDEO_STICKY_MIN_RATIO = 0.45
+const STICKY_HEADER_HEIGHT = 52
+const MIN_AUTO_SWITCH_DWELL_MS = 2500
+const ACTIVE_VIDEO_STICKY_MIN_RATIO = 0.15
 
 function getEffectiveViewportHeight(): number {
   if (typeof window === "undefined") return 800
@@ -118,9 +118,9 @@ function computeVisibleRatio(el: HTMLElement, vh: number): number {
   const visibleTop = Math.max(STICKY_HEADER_HEIGHT, rect.top)
   const visibleBottom = Math.min(vh, rect.bottom)
   const visibleHeight = Math.max(0, visibleBottom - visibleTop)
-  // Measure the true visible portion of the card/player (without artificial 360px denominator cap
-  // that tricked tall cards into staying "visible" when mostly scrolled offscreen).
-  const denom = Math.min(rect.height, Math.max(1, vh - STICKY_HEADER_HEIGHT))
+  // Cap denominator at 360px so expanding a card downward when its player mounts
+  // never penalizes the active card against a shorter sibling poster card in a 2-column grid!
+  const denom = Math.min(rect.height, 360, Math.max(1, vh - STICKY_HEADER_HEIGHT))
   return Math.min(1, visibleHeight / denom)
 }
 
@@ -219,7 +219,7 @@ function evaluateViewportAutoplayNow() {
     if (rect.width <= 0 || rect.height <= 0) continue
 
     const visibleRatio = computeVisibleRatio(el, vh)
-    const minThreshold = id === currentAutoActiveId ? 0.35 : 0.32
+    const minThreshold = id === currentAutoActiveId ? 0.16 : 0.22
     if (visibleRatio < minThreshold) continue
 
     // Anchor on the top 180px of the card (video frame center) rather than full card height so
@@ -228,9 +228,8 @@ function evaluateViewportAutoplayNow() {
     const distancePenalty = Math.abs(videoAnchorY - focalY)
     // Left-to-right tiebreaker so multi-column rows deterministically pick Card 1 without oscillating
     const horizontalTieBreaker = Math.max(0, rect.left) * 0.12
-    // Moderate hysteresis prevents jitter at scroll boundaries while still switching immediately
-    // when a new video is clearly centered in view.
-    const hysteresisBonus = id === currentAutoActiveId ? 140 : 0
+    // Strong hysteresis prevents two adjacent videos from ping-ponging at scroll boundaries
+    const hysteresisBonus = id === currentAutoActiveId ? 380 : 0
     const score = visibleRatio * 1000 - distancePenalty - horizontalTieBreaker + hysteresisBonus
 
     if (score > bestScore) {
