@@ -4193,22 +4193,9 @@ export default function ConnectLnPage() {
       if (rhOpenIdx < realHumanOpenWebVideos.length) allRealHumanVideos.push(realHumanOpenWebVideos[rhOpenIdx++])
     }
 
-    // Blend Real-Human videos with AI Studio Originals (1 AI Original after every 2 Real-Human videos)
-    // so users see both authentic practitioner streams AND smooth AI Originals throughout the feed.
-    const orderedVideos: Post[] = []
-    let realIdx = 0
-    let aiIdx = 0
-    while (realIdx < allRealHumanVideos.length) {
-      for (let k = 0; k < 2 && realIdx < allRealHumanVideos.length; k++) {
-        orderedVideos.push(allRealHumanVideos[realIdx++])
-      }
-      if (aiIdx < aiStudioVideos.length) {
-        orderedVideos.push(aiStudioVideos[aiIdx++])
-      }
-    }
-    while (aiIdx < aiStudioVideos.length) {
-      orderedVideos.push(aiStudioVideos[aiIdx++])
-    }
+    // Serve 100% real-human practitioner videos in the Home Feed (AI Studio Originals paused from Home Feed
+    // to eliminate narration-vs-visual mismatches). Source catalogs remain intact in src/lib/.
+    const orderedVideos: Post[] = [...allRealHumanVideos]
 
     // 2. Classify Non-Video LinkedIn-Style Posts into diverse sub-buckets
     const allNonVideo = rawCommunity.filter(p => p.media?.type !== 'video')
