@@ -190,7 +190,8 @@ export const DEFAULT_HOME_DISPLAY_CONFIG: HomeDisplayConfig = {
   languageMode: "all_languages",
   allowedLanguages: ["en"],
   autoPrioritizeLoginProfession: true,
-  professionFeedRatio: 75,
+  /** Percentage (50-100) of Home feed dedicated to the user's login profession & domain (default: 100% strict profession videos) */
+  professionFeedRatio: 100,
 }
 
 export const HOME_DISPLAY_CONFIG_STORAGE_KEY = "connectln_global_home_display_config_v1"
@@ -347,7 +348,32 @@ const ENCLAVE_DOMAIN_KEYWORDS: Record<string, RegExp> = {
     /\b(logistics|supply\s+chain|freight|warehouse|shipping|maritime|aviation|pilot|trucking|dispatch|inventory|procurement|customs)\b/i,
 }
 
-export function isPostInUserProfessionArea(
+const SPECIFIC_PROFESSION_SYNONYMS: Array<{ match: RegExp; keywords: RegExp }> = [
+  { match: /\b(mechanic|automotive|auto\s*tech|diesel|collision|body\s*shop|ev\s*tech)\b/i, keywords: /\b(mechanic|automotive|garage|engine|brake|diagnostic|transmission|j1939|can[\s-]?bus|diesel|ev\s*battery|vehicle|car\s*repair|under[\s-]?hood|alternator|oil\s*change|tire)\b/i },
+  { match: /\b(cyber|security|soc|infosec|iam|pentest|zero[\s-]?trust|cmmc|rmf|isso|issm|isse)\b/i, keywords: /\b(cyber|cybersecurity|soc\b|zero[\s-]?trust|kerberos|active\s*directory|threat|malware|firewall|siem|vulnerability|cve|encryption|pentest|incident\s*response|oauth|credential|scada|ot\s*cyber|infosec|phishing|ransomware)\b/i },
+  { match: /\b(carpenter|woodwork|joiner|framing|cabinet|timber|millwork)\b/i, keywords: /\b(carpenter|carpentry|woodwork|woodworker|joinery|timber|framing|dovetail|cabinet|lumber|saw|chisel|drywall|millwork|deck|woodworking)\b/i },
+  { match: /\b(tailor|seamstress|dressmaker|apparel|fashion\s*design|alteration|bespoke|garment|textile)\b/i, keywords: /\b(tailor|tailoring|sewing|sew|stitch|garment|fabric|alteration|bespoke|suit|pattern|fashion|apparel|seamstress|dress|embroidery|textile|hemming|draping)\b/i },
+  { match: /\b(electrician|lineman|electrical|switchgear|wireman)\b/i, keywords: /\b(electrician|electrical|wiring|conduit|breaker|panel|switchgear|voltage|lineman|high[\s-]?voltage|nec\b|transformer|grounding|arc[\s-]?flash|circuit)\b/i },
+  { match: /\b(plumber|pipefitter|steamfitter|plumbing)\b/i, keywords: /\b(plumber|plumbing|pipe|copper|solder|brazing|valve|drain|water\s*heater|backflow|pex|sewer|fixture|pipefit)\b/i },
+  { match: /\b(welder|welding|fabricator|ironworker|boiler)\b/i, keywords: /\b(welder|welding|tig\b|mig\b|stick\s*weld|6g\b|pipe\s*weld|arc\b|ironwork|steel|fabricat|ndt\b|weld)\b/i },
+  { match: /\b(hvac|refrigeration|chiller|sheet\s*metal)\b/i, keywords: /\b(hvac|chiller|refrigerant|duct|airflow|heat\s*pump|compressor|furnace|thermostat|condenser|evaporator|sheet\s*metal)\b/i },
+  { match: /\b(nurse|rn\b|lpn\b|cna\b|icu|critical\s*care)\b/i, keywords: /\b(nurse|nursing|icu|bedside|patient\s*care|iv\s*pump|vitals|triage|telemetry|vasopressor|sbar|med[\s-]?surg)\b/i },
+  { match: /\b(doctor|physician|md\b|surgeon|anesthes|cardiol|pediatric|dentist|pharmacist)\b/i, keywords: /\b(physician|doctor|surgeon|surgery|clinical|operating\s*room|pocus|ultrasound|sepsis|diagnosis|cardiology|medical|pharmacy|pharmacist|dental|dentist|patient|ecg|ekg)\b/i },
+  { match: /\b(chef|culinary|baker|pastry|hospitality|cook)\b/i, keywords: /\b(chef|culinary|kitchen|cooking|baking|pastry|knife\s*skills|recipe|sauce|plating|restaurant|hospitality|saute|grill)\b/i },
+  { match: /\b(pilot|aviation|avionics|flight|aerospace|aircraft)\b/i, keywords: /\b(pilot|aviation|cockpit|aircraft|flight|ifr|turbine|aerospace|avionics|runway|nasa|spacecraft|artemis)\b/i },
+  { match: /\b(software|developer|programmer|devops|cloud|kubernetes|data\s*engineer|ai\s*engineer)\b/i, keywords: /\b(software|developer|programming|coding|python|javascript|typescript|kubernetes|docker|cloud|aws|azure|devops|api|database|ebpf|architecture|machine\s*learning|ai\s*agent)\b/i },
+  { match: /\b(lawyer|attorney|counsel|legal|paralegal)\b/i, keywords: /\b(law|legal|attorney|lawyer|contract|litigation|court|compliance|regulation|statute|counsel|paralegal)\b/i },
+  { match: /\b(accountant|cpa|finance|financial|auditor|tax|banking)\b/i, keywords: /\b(accounting|accountant|cpa|finance|financial|audit|tax|budget|ledger|capital|investing|valuation|treasury)\b/i },
+  { match: /\b(civil\s*engineer|structural|architect|construction\s*manager)\b/i, keywords: /\b(civil\s*engineer|structural|concrete|bridge|high[\s-]?rise|blueprint|architecture|building|foundation|rebar|site\s*walk|construction)\b/i },
+]
+
+/**
+ * Scores how tightly a post/video matches the user's exact profession:
+ *   2 = Exact profession match (title, professionId, targetProfessions, or profession-specific keywords)
+ *   1 = Same broader domain / enclave (fallback only when exact matches run low)
+ *   0 = Unrelated profession (excluded from Home Feed videos by default)
+ */
+export function getPostProfessionMatchTier(
   post: any,
   ctx: {
     professionId?: string
@@ -355,16 +381,17 @@ export function isPostInUserProfessionArea(
     enclaveId?: string
     mappedVideoKey?: string
   }
-): boolean {
-  if (!post) return false
+): 0 | 1 | 2 {
+  if (!post) return 0
   const pid = String(ctx.professionId || "").toLowerCase().trim()
+  const pTitle = String(ctx.professionTitle || "").toLowerCase().trim()
   const enc = String(ctx.enclaveId || "").toLowerCase().trim()
   const mappedKey = String(ctx.mappedVideoKey || "").toLowerCase().trim()
 
-  // 1. Direct exact-match or explicit profession targeting
-  if (String(post.id || "").startsWith("exact_prof_vid_")) return true
-  if (pid && String(post.professionId || "").toLowerCase() === pid) return true
-  if (mappedKey && String(post.professionId || "").toLowerCase() === mappedKey) return true
+  // Tier 2: Direct exact-match or explicit profession targeting
+  if (String(post.id || "").startsWith("exact_prof_vid_")) return 2
+  if (pid && String(post.professionId || "").toLowerCase() === pid) return 2
+  if (mappedKey && String(post.professionId || "").toLowerCase() === mappedKey) return 2
   if (
     pid &&
     Array.isArray(post.targetProfessions) &&
@@ -373,14 +400,9 @@ export function isPostInUserProfessionArea(
       return low === pid || (mappedKey && low === mappedKey)
     })
   ) {
-    return true
+    return 2
   }
 
-  // 2. Same professional enclave (e.g., Physician & Nurse both in healthcare_medicine)
-  const postEnc = String(post.professionEnclave || "").toLowerCase().trim()
-  if (enc && postEnc && postEnc !== "all" && postEnc === enc) return true
-
-  // 3. Domain & profession keyword match on title, content, headline, and hashtags
   const hay = [
     post.media?.title,
     post.media?.description,
@@ -393,43 +415,70 @@ export function isPostInUserProfessionArea(
     .join(" ")
     .toLowerCase()
 
-  if (!hay) return false
+  if (hay) {
+    // Check sharp profession-specific synonym group (prevents Carpenter getting Tailor, Mechanic getting Cyber, etc.)
+    const profSpec = `${pid.replace(/_/g, " ")} ${pTitle}`
+    for (const rule of SPECIFIC_PROFESSION_SYNONYMS) {
+      if (rule.match.test(profSpec) && rule.keywords.test(hay)) {
+        return 2
+      }
+    }
 
-  if (enc && ENCLAVE_DOMAIN_KEYWORDS[enc]?.test(hay)) {
-    return true
+    // Specific title-word match
+    const titleWords = pTitle
+      .replace(/^#?\d+\s+/i, "")
+      .replace(/\([^)]*\)/g, " ")
+      .split(/[^a-z0-9]+/)
+      .filter(
+        (w) =>
+          w.length >= 4 &&
+          ![
+            "master",
+            "senior",
+            "lead",
+            "specialist",
+            "technician",
+            "contractor",
+            "professional",
+            "director",
+            "manager",
+            "general",
+            "service",
+            "services",
+            "certified",
+            "licensed",
+            "commercial",
+            "residential",
+            "industrial",
+            "operations",
+            "systems",
+            "engineer",
+          ].includes(w)
+      )
+
+    if (titleWords.some((w) => hay.includes(w))) {
+      return 2
+    }
   }
 
-  const titleWords = String(ctx.professionTitle || "")
-    .toLowerCase()
-    .replace(/^#?\d+\s+/i, "")
-    .replace(/\([^)]*\)/g, " ")
-    .split(/[^a-z0-9]+/)
-    .filter(
-      (w) =>
-        w.length >= 4 &&
-        ![
-          "master",
-          "senior",
-          "lead",
-          "specialist",
-          "technician",
-          "contractor",
-          "professional",
-          "director",
-          "manager",
-          "general",
-          "service",
-          "services",
-          "certified",
-          "licensed",
-        ].includes(w)
-    )
+  // Tier 1: Same broader professional enclave (fallback only)
+  const postEnc = String(post.professionEnclave || "").toLowerCase().trim()
+  if (enc && postEnc && postEnc !== "all" && postEnc === enc) return 1
+  if (hay && enc && ENCLAVE_DOMAIN_KEYWORDS[enc]?.test(hay)) return 1
 
-  if (titleWords.some((w) => hay.includes(w))) {
-    return true
+  return 0
+}
+
+export function isPostInUserProfessionArea(
+  post: any,
+  ctx: {
+    professionId?: string
+    professionTitle?: string
+    enclaveId?: string
+    mappedVideoKey?: string
   }
-
-  return false
+): boolean {
+  return getPostProfessionMatchTier(post, ctx) > 0
 }
 
 /**

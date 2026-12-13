@@ -52,6 +52,7 @@ import {
   applyProfessionRatioMix,
   DEFAULT_HOME_DISPLAY_CONFIG,
   HOME_DISPLAY_CONFIG_EVENT,
+  getPostProfessionMatchTier,
   isPostInUserProfessionArea,
   loadCachedHomeDisplayConfig,
   normalizeHomeDisplayConfig,
@@ -3985,6 +3986,30 @@ export default function ConnectLnPage() {
       }
       if (!homeDisplayConfig.autoPrioritizeLoginProfession) {
         return shuffleBucket(items, `${salt}_all`)
+      }
+      if (isVideoBucket) {
+        // Strict 3-tier profession tailoring for Home Feed videos:
+        // Tier 2 (exact profession match) ALWAYS leads; Tier 1 (same enclave) only backfills after Tier 2;
+        // Tier 0 (unrelated professions) is excluded whenever profession/enclave videos exist.
+        const exactProf: Post[] = []
+        const sameEnclave: Post[] = []
+        const unrelated: Post[] = []
+        for (const p of items) {
+          const tier = getPostProfessionMatchTier(p, domainCtx)
+          if (tier === 2) exactProf.push(p)
+          else if (tier === 1) sameEnclave.push(p)
+          else unrelated.push(p)
+        }
+        const exactShuffled = shuffleBucket(exactProf, `${salt}_exact`)
+        const enclaveShuffled = shuffleBucket(sameEnclave, `${salt}_enclave`)
+        const unrelatedShuffled = shuffleBucket(unrelated, `${salt}_unrelated`)
+        const tailored = [...exactShuffled, ...enclaveShuffled]
+        if (tailored.length > 0) {
+          return homeDisplayConfig.professionFeedRatio >= 100
+            ? tailored
+            : applyProfessionRatioMix(tailored, unrelatedShuffled, homeDisplayConfig.professionFeedRatio)
+        }
+        return unrelatedShuffled
       }
       const ownArea: Post[] = []
       const otherArea: Post[] = []
