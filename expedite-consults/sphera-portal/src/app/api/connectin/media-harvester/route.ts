@@ -27,32 +27,20 @@ export async function GET(req: NextRequest) {
       triggeredBy: force ? "client-24h-or-manual-sync" : "auto-24h-check",
     })
 
-    const includeAll = searchParams.get("all") === "1"
-    const requestedLimit = Number(searchParams.get("limit") || (includeAll ? "1000" : "140"))
-    const effectiveLimit = Number.isFinite(requestedLimit)
-      ? Math.min(1000, Math.max(20, requestedLimit))
-      : 140
-    const trimmedItems = includeAll ? archive.items : archive.items.slice(0, effectiveLimit)
-
-    const telemetry = computeHarvesterTelemetry(trimmedItems)
+    const telemetry = computeHarvesterTelemetry(archive.items)
     return NextResponse.json(
       {
         ...telemetry,
-        syncCadenceMinutes: 15,
-        syncCadenceHours: 0.25,
-        schedule: "*/15 * * * * (Every 15 Minutes)",
-        mode: "continuous_additive_preserve_all",
+        syncCadenceHours: 24,
+        mode: "additive_preserve_all_existing",
         totalArchivedCount: archive.items.length,
-        returnedCount: trimmedItems.length,
         lastAddedCount: archive.meta.lastAddedCount,
         lastDailySyncIso: archive.meta.lastDailySyncIso,
         nextScheduledSyncIso: archive.meta.nextScheduledSyncIso,
       },
       {
         headers: {
-          "Cache-Control": force
-            ? "no-store, max-age=0"
-            : "public, s-maxage=30, stale-while-revalidate=120",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     )

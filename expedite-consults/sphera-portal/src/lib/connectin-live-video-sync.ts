@@ -585,8 +585,7 @@ export const LIVE_YOUTUBE_RSS_CHANNELS: LiveRssChannelConfig[] = [
 ]
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000
-const CONTINUOUS_SYNC_CADENCE_MS = 15 * 60 * 1000
-const MEMORY_CACHE_TTL_MS = 3 * 60 * 1000
+const MEMORY_CACHE_TTL_MS = 15 * 60 * 1000
 
 let MEMORY_ARCHIVED_ITEMS: HarvestedMediaItem[] = []
 let MEMORY_SCHEDULE_META: DailyVideoScheduleMeta | null = null
@@ -824,16 +823,16 @@ export async function getOrRunAdditive24HourVideoArchive(options?: {
   const lastSyncMs = MEMORY_SCHEDULE_META?.lastDailySyncIso
     ? Date.parse(MEMORY_SCHEDULE_META.lastDailySyncIso)
     : 0
-  const isDueForContinuousSync =
+  const isDueFor24HourSync =
     forceSync ||
     !lastSyncMs ||
-    now - lastSyncMs >= CONTINUOUS_SYNC_CADENCE_MS ||
+    now - lastSyncMs >= TWENTY_FOUR_HOURS_MS ||
     !MEMORY_ARCHIVED_ITEMS.some((i) => i.id.startsWith("cln_live_")) ||
     MEMORY_ARCHIVED_ITEMS.length < 320
 
   let addedItems: HarvestedMediaItem[] = []
 
-  if (isDueForContinuousSync) {
+  if (isDueFor24HourSync) {
     const [liveRssItems, globalPull] = await Promise.all([
       fetchAllLiveRssChannelVideos(),
       getOrPullGlobalProfessionVideos({
@@ -863,30 +862,20 @@ export async function getOrRunAdditive24HourVideoArchive(options?: {
     LAST_MEMORY_HYDRATE_MS = now
   }
 
-const OFF_TOPIC_NEWS_OR_POLITICS_RE =
-  /\b(france 24|dw español|dw news|al jazeera|bbc news|euronews|député|diffamation|injures publiques|pandillas|soldados|haïti|haití|sénégal|senegal|supreme court|alito|article iii|trump|biden|gaza|ukraine|putin|election|protest|assassination|murder|mosca|tempestade|antarctique|explorateurs|iberêresponde|celebrity gossip|soccer|football|nba|nfl)\b/i
-
-const isProfessionRelevantArchiveItem = (item: HarvestedMediaItem): boolean => {
-  const hay = `${item.title || ""} ${item.summary || ""} ${item.organization || ""} ${item.authorName || ""} ${item.category || ""}`
-  return !OFF_TOPIC_NEWS_OR_POLITICS_RE.test(hay)
-}
-
-  // Always refresh human relative labels ("3h", "1d", "5d") and enforce profession-relevant & disjoint tab video partitioning
-  const refreshedItems = MEMORY_ARCHIVED_ITEMS
-    .filter(isProfessionRelevantArchiveItem)
-    .map((item) => ({
-      ...item,
-      destinations: normalizeExclusiveDestinations(item),
-      pulledAtLabel: formatRelativePublishedLabel(item.pulledAtIso),
-    }))
+  // Always refresh human relative labels ("3h", "1d", "5d") and enforce disjoint tab video partitioning
+  const refreshedItems = MEMORY_ARCHIVED_ITEMS.map((item) => ({
+    ...item,
+    destinations: normalizeExclusiveDestinations(item),
+    pulledAtLabel: formatRelativePublishedLabel(item.pulledAtIso),
+  }))
   MEMORY_ARCHIVED_ITEMS = refreshedItems
 
   const fallbackMeta: DailyVideoScheduleMeta = MEMORY_SCHEDULE_META || {
     lastDailySyncIso: new Date(now).toISOString(),
-    nextScheduledSyncIso: new Date(now + CONTINUOUS_SYNC_CADENCE_MS).toISOString(),
+    nextScheduledSyncIso: new Date(now + TWENTY_FOUR_HOURS_MS).toISOString(),
     totalVideosArchived: refreshedItems.length,
     lastAddedCount: addedItems.length,
-    cadenceHours: 0.25,
+    cadenceHours: 24,
     triggeredBy,
   }
 

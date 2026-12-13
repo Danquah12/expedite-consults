@@ -40,7 +40,6 @@ export function VibeLoopSponsoredCard({
   const [currentIdx, setCurrentIdx] = useState(() => Math.abs(adIndex))
   const [isMuted, setIsMuted] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
-  const [isInView, setIsInView] = useState(false)
   const userManuallyMutedRef = useRef(false)
   const inViewRef = useRef(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -126,11 +125,9 @@ export function VibeLoopSponsoredCard({
         if (!entry) return
         if (entry.isIntersecting && entry.intersectionRatio >= minRatio) {
           inViewRef.current = true
-          setIsInView(true)
           startCardVideo()
         } else {
           inViewRef.current = false
-          setIsInView(false)
           stopCardVideo()
         }
       },
@@ -387,39 +384,20 @@ export function VibeLoopSponsoredCard({
               className="relative z-[1] h-full w-full"
             />
           </>
-        ) : !isInView ? (
-          <img
-            src={item.posterUrl}
-            alt={item.title}
-            loading="lazy"
-            className="w-full max-h-[380px] object-contain bg-black"
-          />
         ) : (
           <video
             ref={(el) => {
               videoRef.current = el
-              if (el) {
-                prepareVideoForMobileAutoplay(el, userManuallyMutedRef.current)
-                if (inViewRef.current && el.paused) {
-                  safeAutoPlayVideo(el, {
-                    wantMuted: userManuallyMutedRef.current,
-                    shouldStillPlay: () => inViewRef.current,
-                    onMuteChange: (muted) => setIsMuted(muted),
-                    onPlaying: (muted) => {
-                      setIsMuted(muted)
-                      setIsPlaying(true)
-                    },
-                  })
-                }
-              }
+              if (el) prepareVideoForMobileAutoplay(el, userManuallyMutedRef.current)
             }}
             key={item.videoUrl}
             src={item.videoUrl}
             poster={item.posterUrl}
+            autoPlay
             muted={isMuted}
             loop
             playsInline
-            preload="metadata"
+            preload="auto"
             onClick={() => {
               const vid = videoRef.current
               if (!vid) return

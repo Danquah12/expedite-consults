@@ -50,7 +50,7 @@ function detectExternalProvider(rawUrl: string): {
         provider: "youtube",
         youtubeId: vid,
         thumbnailUrl: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
-        licenseLabel: "Verified Creator Stream · ConnectLn Studio",
+        licenseLabel: "Standard YouTube License · Embedded via Official Player",
       }
     }
 
@@ -334,7 +334,7 @@ export async function POST(req: NextRequest) {
           {
             ok: false,
             error:
-              "Enter a valid video link from ConnectLn Streams, Vimeo, Internet Archive, PeerTube, Dailymotion, TED, or direct MP4/WebM.",
+              "Enter a valid video link from YouTube, Vimeo, Internet Archive, PeerTube, Dailymotion, TED, or direct MP4/WebM.",
           },
           { status: 400 }
         )
@@ -350,7 +350,7 @@ export async function POST(req: NextRequest) {
             {
               ok: false,
               error:
-                "Video embedding is disabled by the creator or this stream could not be verified as public.",
+                "YouTube embedding is disabled by the creator or this video could not be verified as public.",
             },
             { status: 400 }
           )

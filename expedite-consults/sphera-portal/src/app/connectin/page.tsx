@@ -60,11 +60,6 @@ import {
 } from "@/lib/connectln-home-display-config"
 import { VETERANS_HOME_FEED_POSTS } from "@/lib/connectln-veterans-home-feed"
 import { CONNECTLN_EDITORIAL_HOME_POSTS } from "@/lib/connectln-editorial-feed"
-import {
-  CONNECTLN_ALL_ENCLAVES_ORIGINALS,
-  buildProfessionTailoredOriginalPosts,
-} from "@/lib/connectln-all-enclaves-originals"
-import { buildRealHumanProfessionVideoPosts } from "@/lib/connectln-real-human-originals"
 import { buildMultiProfessionPhotoFeedPosts } from "@/lib/connectln-profession-photos"
 import { useShowFeedVideosPref } from "@/lib/connectln-settings"
 import {
@@ -786,8 +781,6 @@ export default function ConnectLnPage() {
   const [selectedHomeTradeFolder, setSelectedHomeTradeFolder] = useState<number>(1)
   const [visibleMyPostsCount, setVisibleMyPostsCount] = useState(4)
   const [visibleStreamCount, setVisibleStreamCount] = useState(12)
-  const visibleStreamCountRef = React.useRef(12)
-  visibleStreamCountRef.current = visibleStreamCount
   const feedLoadMoreRef = React.useRef<HTMLDivElement | null>(null)
   const [infiniteCategoryBatches, setInfiniteCategoryBatches] = useState<
     {
@@ -1029,21 +1022,11 @@ export default function ConnectLnPage() {
 
         if (cloudPosts.length === 0 && Object.keys(interactions).length === 0) return
 
-        // If user has scrolled down OR is currently watching ANY video, NEVER prepend new cloud cards above their viewport!
-        const isVideoPlayingNow =
-          typeof window !== "undefined" &&
-          (Boolean(
-            (window as any).__connectlnActiveVideoPlayerId &&
-              (window as any).__connectlnActiveVideoPlayerId !== "__connectln_stop_all_media__"
-          ) ||
-            Array.from(document.querySelectorAll("video")).some(
-              (v) => !v.paused && !v.ended && !v.srcObject
-            ))
-        const keepOrderLocked =
-          (typeof window !== "undefined" && window.scrollY > 120) || isVideoPlayingNow
+        // If user has already scrolled down to read/watch a video, NEVER prepend new cloud cards above their viewport!
+        const userHasScrolledDown = typeof window !== "undefined" && window.scrollY > 120
         setPosts((prev) => {
           const existingIds = new Set(prev.map((p) => p?.id).filter(Boolean))
-          const filteredCloudPosts = keepOrderLocked
+          const filteredCloudPosts = userHasScrolledDown
             ? cloudPosts.filter((cp) => cp?.id && existingIds.has(String(cp.id)))
             : cloudPosts
           const merged = mergeCloudPostsAndInteractions({
@@ -1095,17 +1078,8 @@ export default function ConnectLnPage() {
       const homeItems = allItems.filter(
         (i) => i.kind === "video" && Array.isArray(i.destinations) && i.destinations.includes("home")
       )
-      // Never mutate or re-sort the Home feed while the user has scrolled down or is actively watching a video
-      const isVideoPlayingNow =
-        typeof window !== "undefined" &&
-        (Boolean(
-          (window as any).__connectlnActiveVideoPlayerId &&
-            (window as any).__connectlnActiveVideoPlayerId !== "__connectln_stop_all_media__"
-        ) ||
-          Array.from(document.querySelectorAll("video")).some(
-            (v) => !v.paused && !v.ended && !v.srcObject
-          ))
-      if (appendQuietly && ((typeof window !== "undefined" && window.scrollY > 120) || isVideoPlayingNow)) {
+      // Never mutate or re-sort the Home feed while the user has scrolled down to read or watch a video
+      if (appendQuietly && typeof window !== "undefined" && window.scrollY > 120) {
         return
       }
       setHarvestedHomeItems(homeItems)
@@ -1172,15 +1146,15 @@ export default function ConnectLnPage() {
     const initialLocalHarvest = loadStoredHarvestedItems()
     injectHarvestedHomeItemsIntoFeed(initialLocalHarvest, true)
 
-    const LAST_SYNC_KEY = "connectln_last_15m_sync_ms"
-    const CONTINUOUS_SYNC_CADENCE_MS = 15 * 60 * 1000
+    const LAST_24H_SYNC_KEY = "connectln_last_24h_sync_ms"
+    const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000
 
     const syncHarvestedMediaTick = async (forceRefresh: boolean) => {
       try {
         const url = forceRefresh
           ? "/api/connectin/media-harvester?force=1"
           : "/api/connectin/media-harvester"
-        const res = await fetch(url, forceRefresh ? { cache: "no-store" } : undefined)
+        const res = await fetch(url, { cache: "no-store" })
         if (!res.ok) return
         const data = await res.json()
         const incoming: HarvestedMediaItem[] = Array.isArray(data?.items) ? data.items : []
@@ -1193,27 +1167,10 @@ export default function ConnectLnPage() {
         const nowMs = Date.now()
         lastLiveVideoSyncMsRef.current = nowMs
         try {
-          window.localStorage.setItem(LAST_SYNC_KEY, String(nowMs))
+          window.localStorage.setItem(LAST_24H_SYNC_KEY, String(nowMs))
         } catch {}
         const timeLabel = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-        setLastFeedVideoSyncNote(`Live synced (${timeLabel}) · ${merged.length} professional videos · 15m auto-sync`)
-
-        // Quietly refresh global multi-source videos alongside the 15-minute cadence (non-blocking, pinned head stays locked)
-        fetch("/api/connectin/global-videos")
-          .then((r) => (r.ok ? r.json() : null))
-          .then((gData) => {
-            if (Array.isArray(gData?.videos) && gData.videos.length > 0) {
-              setGlobalMultiSourceVideos(gData.videos)
-              if (gData?.meta) {
-                setGlobalVideoMeta({
-                  totalVideos: Number(gData.meta.totalVideos || gData.videos.length),
-                  sourceBreakdown: gData.meta.sourceBreakdown || {},
-                  languageBreakdown: gData.meta.languageBreakdown || {},
-                })
-              }
-            }
-          })
-          .catch(() => {})
+        setLastFeedVideoSyncNote(`Live synced (${timeLabel}) · ${merged.length} professional videos active`)
       } catch {
         // ignore transient network errors
       }
@@ -1232,16 +1189,16 @@ export default function ConnectLnPage() {
     }
 
     const handleWindowFocus = () => {
-      const lastStored = Number(window.localStorage.getItem(LAST_SYNC_KEY) || "0")
-      if (Date.now() - Math.max(lastLiveVideoSyncMsRef.current, lastStored) >= CONTINUOUS_SYNC_CADENCE_MS) {
+      const lastStored = Number(window.localStorage.getItem(LAST_24H_SYNC_KEY) || "0")
+      if (Date.now() - Math.max(lastLiveVideoSyncMsRef.current, lastStored) >= TWENTY_FOUR_HOURS_MS) {
         syncHarvestedMediaTick(false)
       }
     }
 
-    // Fetch fresh videos if 15 minutes have elapsed or local harvest cache has fewer than 220 videos (deferred so initial load is instant)
-    const lastStoredInit = Number(window.localStorage.getItem(LAST_SYNC_KEY) || "0")
+    // Only fetch from media-harvester if 24h has elapsed or local harvest cache has fewer than 220 videos (deferred so initial load is instant)
+    const lastStoredInit = Number(window.localStorage.getItem(LAST_24H_SYNC_KEY) || "0")
     const initHarvesterTimer = window.setTimeout(() => {
-      if (initialLocalHarvest.length < 220 || Date.now() - lastStoredInit >= CONTINUOUS_SYNC_CADENCE_MS) {
+      if (initialLocalHarvest.length < 220 || Date.now() - lastStoredInit >= TWENTY_FOUR_HOURS_MS) {
         void syncHarvestedMediaTick(false)
       }
     }, 2200)
@@ -1250,10 +1207,10 @@ export default function ConnectLnPage() {
     window.addEventListener("storage", handleCrossTabStorage)
     window.addEventListener("focus", handleWindowFocus)
 
-    // Continuous additive video sync check every 15 minutes (900,000 ms) — appends quietly without shifting playing videos
+    // Scheduled additive check every 24 hours (86,400,000 ms)
     const intervalId = window.setInterval(() => {
       syncHarvestedMediaTick(false)
-    }, CONTINUOUS_SYNC_CADENCE_MS)
+    }, TWENTY_FOUR_HOURS_MS)
 
     return () => {
       window.clearTimeout(initHarvesterTimer)
@@ -3518,14 +3475,6 @@ export default function ConnectLnPage() {
       buildFeedPostFromGlobalVideo(v, idx)
     )
     const allProfessionsRealVideoPosts = buildAllProfessionsRealVideoFeedPosts()
-    const realHumanOpenWebVideoPosts = buildRealHumanProfessionVideoPosts(
-      activeProfId,
-      resolvedUserProf?.enclaveId || userData?.professionEnclave
-    )
-    const professionTailoredOriginals = buildProfessionTailoredOriginalPosts(
-      activeProfId,
-      resolvedUserProf?.enclaveId || userData?.professionEnclave
-    )
     const geminiOriginalPosts = buildGeminiOriginalFeedPosts()
     const multiProfessionPhotoPosts = buildMultiProfessionPhotoFeedPosts(
       activeProfId,
@@ -3533,22 +3482,19 @@ export default function ConnectLnPage() {
     )
     for (const p of [
       ...userCreatedPosts,
-      ...professionTailoredOriginals,
-      ...realHumanOpenWebVideoPosts,
-      ...CONNECTLN_ALL_ENCLAVES_ORIGINALS,
       ...CONNECTLN_EDITORIAL_HOME_POSTS,
       ...multiProfessionPhotoPosts,
       ...exactProfessionPosts,
       ...contentEnginePosts,
       ...VETERANS_HOME_FEED_POSTS,
-      ...allProfessionsRealVideoPosts,
+      ...geminiOriginalPosts,
       ...globalMultiSourcePosts,
       ...liveHarvestedPosts,
+      ...allProfessionsRealVideoPosts,
       ...posts,
       ...initialPosts,
       ...followedMemberSyntheticPosts,
       ...CURATED_ECOSYSTEM_CATEGORY_POSTS,
-      ...geminiOriginalPosts,
     ]) {
       if (!p || !p.id || seenIds.has(p.id)) continue
       const mediaSig = getPostMediaDedupeSignature(p)
@@ -3742,12 +3688,9 @@ export default function ConnectLnPage() {
         return false
       }
       if (post.media?.type === "video") {
-        const isCuratedRealHuman = Boolean(post.id?.startsWith("real_human_vid_"))
         const resolvedProv =
-          isCuratedRealHuman
-            ? "connectln_native"
-            : post.media.sourceProvider ||
-              (post.media.youtubeId ? "youtube" : "connectln_native")
+          post.media.sourceProvider ||
+          (post.media.youtubeId ? "youtube" : "connectln_native")
         if (
           resolvedProv !== "connectln_native" &&
           !homeDisplayConfig.allowedVideoSources.includes(resolvedProv as GlobalVideoSourceProvider)
@@ -4018,30 +3961,6 @@ export default function ConnectLnPage() {
   }, [(userData as any)?.email, userData?.id, activeSession?.sessionId])
 
   const myPublishedPosts = React.useMemo(() => filteredPosts.filter(isUserCreatedFeedPost), [filteredPosts])
-
-  // Freeze already-rendered feed order for the active explicit filter/view so background async fetches
-  // (/api/connectin/global-videos, exactProfessionVideos, media-harvester, /api/connectin/auth/me, home-config,
-  // cloud follow sync) NEVER re-shuffle index 0 and cut off a playing video 3-6 seconds after page load!
-  const pinnedFeedOrderRef = React.useRef<{
-    filterKey: string
-    pinnedIds: string[]
-  }>({ filterKey: "", pinnedIds: [] })
-
-  const explicitFeedFilterKey = [
-    activeProfId || "all",
-    selectedEnclaves.join(","),
-    activeFeedCategory,
-    activeFeedSubCategory,
-    feedTypeFilter,
-    selectedTagFilter || "",
-    selectedTopicId || "",
-    globalVideoSourceFilter,
-    globalVideoLangFilter,
-    searchQuery.trim().toLowerCase(),
-    feedSort,
-    showFeedVideos ? "vid1" : "vid0",
-  ].join("|")
-
   const communityFeedPosts = React.useMemo(() => {
     const rawCommunity = filteredPosts.filter(p => !isUserCreatedFeedPost(p))
     const sessionSeed =
@@ -4080,133 +3999,110 @@ export default function ConnectLnPage() {
       return applyProfessionRatioMix(ownShuffled, otherShuffled, homeDisplayConfig.professionFeedRatio)
     }
 
-    const isAiGeneratedVideo = (p: Post): boolean =>
+    const isConnectLnNativeVideo = (p: Post): boolean =>
       Boolean(
         p.media?.type === 'video' &&
-          !p.id?.startsWith('real_human_vid_') &&
           (p.id?.startsWith('gemini_original_post_') ||
             p.id?.startsWith('kling_prof_video_') ||
+            p.media?.sourceProvider === 'connectln_native' ||
             p.media?.url?.includes('/videos/connectln-gemini/') ||
             p.media?.url?.includes('/connectln-masterclasses-w') ||
             p.media?.url?.includes('/videos/connectln-commercials/') ||
             p.media?.url?.includes('/videos/connectln-professions/') ||
-            p.media?.url?.includes('/videos/connectln-anthem/'))
+            p.media?.url?.includes('/videos/connectln-anthem/') ||
+            p.media?.url?.includes('/status-videos/') ||
+            Boolean(
+              resolveGeminiOriginalForMedia({
+                youtubeId: p.media?.youtubeId,
+                url: p.media?.url,
+                title: p.media?.title,
+              })
+            ) ||
+            (!p.media?.youtubeId && !p.media?.embedUrl && Boolean(p.media?.url?.endsWith('.mp4'))))
       )
 
-    const isVintageArchivalNoise = (p: Post): boolean => {
-      const hay = `${p.id || ""} ${p.author?.name || ""} ${p.media?.title || ""} ${p.content || ""}`
-      return /(?:^|[^0-9])19[2-7]\d(?:$|[^0-9])|\b(handy\s*\(jam\)|prelinger|sitcom-style sponsored film|young man'?s fancy)\b/i.test(hay)
-    }
-
-    const isDirectModernRealHumanMp4 = (p: Post): boolean =>
-      Boolean(
-        p.media?.type === 'video' &&
-          !isAiGeneratedVideo(p) &&
-          !isVintageArchivalNoise(p) &&
-          p.id?.startsWith('real_human_vid_') &&
-          Boolean(p.media?.directVideoUrl) &&
-          !p.media?.embedUrl
-      )
-
-    const isRealHumanOpenWebVideo = (p: Post): boolean => {
-      if (p.media?.type !== 'video' || isAiGeneratedVideo(p) || isVintageArchivalNoise(p)) return false
-      if (p.id?.startsWith('real_human_vid_')) return true
+    const isNonYoutubeExternalVideo = (p: Post): boolean => {
+      if (p.media?.type !== 'video' || isConnectLnNativeVideo(p)) return false
       const prov = String(p.media?.sourceProvider || '').toLowerCase()
-      if (prov && prov !== 'youtube' && prov !== 'dailymotion' && prov !== 'archive_org') return true
-      if (p.media?.directVideoUrl && !String(p.media.directVideoUrl).includes('archive.org')) return true
+      if (prov && prov !== 'youtube') return true
+      if (p.media?.directVideoUrl) return true
       const emb = String(p.media?.embedUrl || '').toLowerCase()
-      if (
-        emb &&
-        !emb.includes('youtube.com') &&
-        !emb.includes('youtu.be') &&
-        !emb.includes('dailymotion.com') &&
-        !emb.includes('archive.org') &&
-        !emb.includes('makertube.net')
-      ) {
-        return true
-      }
+      if (emb && !emb.includes('youtube.com') && !emb.includes('youtu.be')) return true
       return false
     }
 
-    // 1. MODERN REAL-HUMAN VIDEOS FIRST across all 22 enclaves & professions!
-    //    Tier A1: Direct HTML5 `.mp4` modern real-human practitioner videos (NASA HD, PeerTube direct MP4s — instant native playback, 0% AI)
-    //    Tier A2: Other verified modern open-web real-human practitioner videos (Vimeo, PeerTube, Wikimedia)
-    //    Tier B:  Verified real-human practitioner stream videos (0% AI, cropped native ConnectLn Studio frame)
-    //    Tier C:  AI-generated studio clips kept intact at the tail (never stealing Slot #0 from real humans!)
-    const directModernRealHumanVideos = prioritizeByProfession(
-      rawCommunity.filter(isDirectModernRealHumanMp4),
-      "vid_real_direct_mp4",
-      true
-    )
-    const directModernIds = new Set(directModernRealHumanVideos.map(p => p.id))
-
-    const realHumanOpenWebVideos = prioritizeByProfession(
-      rawCommunity.filter(p => !directModernIds.has(p.id) && isRealHumanOpenWebVideo(p)),
-      "vid_real_openweb",
-      true
-    )
-    const realHumanOpenWebIds = new Set([...directModernIds, ...realHumanOpenWebVideos.map(p => p.id)])
-
-    const realHumanStreamVideos = prioritizeByProfession(
-      rawCommunity.filter(
+    // 1. Classify videos into Native ConnectLn MP4s, Non-YouTube Open-Web Videos, and Curated YouTube Videos
+    //    Each bucket is uniquely permuted per login sessionId so concurrent logins see distinct videos.
+    const rawNativeVideos = rawCommunity.filter(isConnectLnNativeVideo)
+    const geminiNative = shuffleArrayForSession(
+      rawNativeVideos.filter(
         p =>
-          p.media?.type === 'video' &&
-          !isAiGeneratedVideo(p) &&
-          !isVintageArchivalNoise(p) &&
-          !realHumanOpenWebIds.has(p.id) &&
-          String(p.media?.sourceProvider || '').toLowerCase() !== 'archive_org' &&
-          !String(p.media?.directVideoUrl || '').includes('archive.org') &&
-          !String(p.media?.embedUrl || '').includes('archive.org') &&
-          !/(?:geo\.|www\.)?dailymotion\.com\/(?:player\.html|embed\/)/i.test(String(p.media?.embedUrl || ''))
+          p.id?.startsWith('gemini_original_post_') ||
+          p.media?.url?.includes('/videos/connectln-gemini/') ||
+          p.media?.url?.includes('/connectln-masterclasses-w')
       ),
-      "vid_real_streams",
+      sessionSeed,
+      "native_originals"
+    )
+    const geminiNativeIds = new Set(geminiNative.map(p => p.id))
+    const otherNative = shuffleArrayForSession(
+      rawNativeVideos.filter(p => !geminiNativeIds.has(p.id)),
+      sessionSeed,
+      "native_other"
+    )
+    const nativeInterleaved: Post[] = []
+    let gIdx = 0
+    let oIdx = 0
+    while (gIdx < geminiNative.length || oIdx < otherNative.length) {
+      if (gIdx < geminiNative.length) nativeInterleaved.push(geminiNative[gIdx++])
+      if (oIdx < otherNative.length) nativeInterleaved.push(otherNative[oIdx++])
+    }
+    const nativeVideos = prioritizeByProfession(nativeInterleaved, "vid_native", true)
+    const nativeVideoIds = new Set(nativeVideos.map(p => p.id))
+
+    const openWebNonYtVideos = prioritizeByProfession(
+      rawCommunity.filter(p => !nativeVideoIds.has(p.id) && isNonYoutubeExternalVideo(p)),
+      "vid_openweb",
       true
     )
-    const realHumanStreamIds = new Set(realHumanStreamVideos.map(p => p.id))
+    const openWebIds = new Set(openWebNonYtVideos.map(p => p.id))
 
-    const aiStudioVideos = prioritizeByProfession(
+    const youtubeVideos = prioritizeByProfession(
       rawCommunity.filter(
-        p =>
-          p.media?.type === 'video' &&
-          isAiGeneratedVideo(p) &&
-          !realHumanOpenWebIds.has(p.id) &&
-          !realHumanStreamIds.has(p.id)
+        p => p.media?.type === 'video' && !nativeVideoIds.has(p.id) && !openWebIds.has(p.id)
       ),
-      "vid_ai_tail",
+      "vid_yt",
       true
     )
 
-    // Lead with Real-Human Practitioner Streams (2) : Direct-MP4 Real-Human Videos (1) : Open-Web Real-Human (1)
-    // so ALL 160+ real-human practitioner YouTube videos + 27 direct-MP4 real-human videos appear right at the top!
-    const allRealHumanVideos: Post[] = []
-    let rhDirIdx = 0
-    let rhStreamIdx = 0
-    let rhOpenIdx = 0
-    while (
-      rhDirIdx < directModernRealHumanVideos.length ||
-      rhStreamIdx < realHumanStreamVideos.length ||
-      rhOpenIdx < realHumanOpenWebVideos.length
-    ) {
-      if (rhStreamIdx < realHumanStreamVideos.length) allRealHumanVideos.push(realHumanStreamVideos[rhStreamIdx++])
-      if (rhDirIdx < directModernRealHumanVideos.length) allRealHumanVideos.push(directModernRealHumanVideos[rhDirIdx++])
-      if (rhStreamIdx < realHumanStreamVideos.length) allRealHumanVideos.push(realHumanStreamVideos[rhStreamIdx++])
-      if (rhOpenIdx < realHumanOpenWebVideos.length) allRealHumanVideos.push(realHumanOpenWebVideos[rhOpenIdx++])
+    // Interleave ConnectLn Native MP4s + Non-YouTube Open-Web Videos (PeerTube/MakerTube, NASA, Wikimedia, Archive.org, Vimeo) 1:1
+    const nonYoutubeVideos: Post[] = []
+    let nIdx = 0
+    let wIdx = 0
+    while (nIdx < nativeVideos.length || wIdx < openWebNonYtVideos.length) {
+      if (nIdx < nativeVideos.length) nonYoutubeVideos.push(nativeVideos[nIdx++])
+      if (wIdx < openWebNonYtVideos.length) nonYoutubeVideos.push(openWebNonYtVideos[wIdx++])
     }
 
-    // Keep AI videos intact in the catalog, appearing only sparingly well below real-human videos
+    // Strictly cap YouTube at ~18–20% of Home Tab videos unless user explicitly filters to YouTube or searches
+    const allowUncappedYoutube =
+      globalVideoSourceFilter === 'youtube' || Boolean(searchQuery.trim())
+    const maxYoutubeVideos = allowUncappedYoutube
+      ? youtubeVideos.length
+      : nonYoutubeVideos.length > 0
+      ? Math.max(1, Math.floor(nonYoutubeVideos.length * 0.24)) // ~19.4% YouTube share of videos
+      : Math.min(youtubeVideos.length, 6)
+    const cappedYoutubeVideos = youtubeVideos.slice(0, maxYoutubeVideos)
+
+    // Build unified ordered video stream: 3 Non-YouTube (Native/Open-Web) : 1 Curated YouTube
     const orderedVideos: Post[] = []
-    let realIdx = 0
-    let aiIdx = 0
-    while (realIdx < allRealHumanVideos.length) {
-      for (let k = 0; k < 8 && realIdx < allRealHumanVideos.length; k++) {
-        orderedVideos.push(allRealHumanVideos[realIdx++])
-      }
-      if (aiIdx < aiStudioVideos.length && orderedVideos.length >= 8) {
-        orderedVideos.push(aiStudioVideos[aiIdx++])
-      }
-    }
-    while (aiIdx < aiStudioVideos.length) {
-      orderedVideos.push(aiStudioVideos[aiIdx++])
+    let nyIdx = 0
+    let ytIdx = 0
+    while (nyIdx < nonYoutubeVideos.length || ytIdx < cappedYoutubeVideos.length) {
+      if (nyIdx < nonYoutubeVideos.length) orderedVideos.push(nonYoutubeVideos[nyIdx++])
+      if (nyIdx < nonYoutubeVideos.length) orderedVideos.push(nonYoutubeVideos[nyIdx++])
+      if (nyIdx < nonYoutubeVideos.length) orderedVideos.push(nonYoutubeVideos[nyIdx++])
+      if (ytIdx < cappedYoutubeVideos.length) orderedVideos.push(cappedYoutubeVideos[ytIdx++])
     }
 
     // 2. Classify Non-Video LinkedIn-Style Posts into diverse sub-buckets
@@ -4246,78 +4142,20 @@ export default function ConnectLnPage() {
       if (phIdx < photoPosts.length) orderedNonVideo.push(photoPosts[phIdx++])
     }
 
-    const stabilizeFeedOrder = (computed: Post[]): Post[] => {
-      if (computed.length === 0) return computed
-      // Wait until client hydration & unique session ID are active before pinning the feed head
-      if (!hasHydrated || (!activeSession?.sessionId && !activeSessionId)) {
-        return computed
-      }
-
-      const rawById = new Map<string, Post>()
-      for (const p of rawCommunity) {
-        if (p?.id && !rawById.has(p.id)) rawById.set(p.id, p)
-      }
-      for (const p of computed) {
-        if (p?.id) rawById.set(p.id, p)
-      }
-
-      const pinTargetCount = Math.max(12, visibleStreamCountRef.current + 4)
-      const prev = pinnedFeedOrderRef.current
-
-      // Reset pin ONLY when the user explicitly changes filter, search, enclave, sort, or Videos On/Off
-      if (prev.filterKey !== explicitFeedFilterKey || prev.pinnedIds.length === 0) {
-        pinnedFeedOrderRef.current = {
-          filterKey: explicitFeedFilterKey,
-          pinnedIds: computed.slice(0, pinTargetCount).map((p) => p.id),
-        }
-        return computed
-      }
-
-      // Preserve every already-rendered/pinned card in its EXACT index so playing videos NEVER cut off or rotate!
-      const pinnedPosts: Post[] = []
-      const usedIds = new Set<string>()
-      for (const id of prev.pinnedIds) {
-        const match = rawById.get(id)
-        if (match && !usedIds.has(match.id)) {
-          if (!showFeedVideos && match.media?.type === 'video') continue
-          pinnedPosts.push(match)
-          usedIds.add(match.id)
-        }
-      }
-
-      const remainder: Post[] = []
-      for (const p of computed) {
-        if (p?.id && !usedIds.has(p.id)) {
-          remainder.push(p)
-          usedIds.add(p.id)
-        }
-      }
-
-      const merged = [...pinnedPosts, ...remainder]
-      // Expand pinned prefix monotonically as the user scrolls deeper so lower cards never jump either
-      if (merged.length > prev.pinnedIds.length && pinTargetCount > prev.pinnedIds.length) {
-        pinnedFeedOrderRef.current = {
-          filterKey: explicitFeedFilterKey,
-          pinnedIds: merged.slice(0, pinTargetCount).map((p) => p.id),
-        }
-      }
-      return merged
-    }
-
     // If user explicitly picked a specific video source filter or language filter, return the filtered videos directly
     if (globalVideoSourceFilter !== 'all' || globalVideoLangFilter !== 'all') {
-      return stabilizeFeedOrder(orderedVideos.length > 0 ? orderedVideos : rawCommunity)
+      return orderedVideos.length > 0 ? orderedVideos : rawCommunity
     }
 
-    // 3. Enforce Vibrant 50% Real-Human Video / 50% Original Editorial Rhythm
-    //    So users immediately see real-human practitioner videos right at the top and continuously as they scroll!
+    // 3. Enforce LinkedIn-Style ~60% Non-Video / ~40% Video Feed Rhythm
+    //    Cap total videos relative to available non-video posts so the tail never turns into a wall of videos
     const maxBalancedVideos =
       orderedNonVideo.length > 0
-        ? Math.min(orderedVideos.length, Math.max(12, orderedNonVideo.length))
+        ? Math.min(orderedVideos.length, Math.max(4, Math.round(orderedNonVideo.length * 0.67)))
         : orderedVideos.length
     // If the user turned OFF videos in their feed, show a 100% calm reading feed (articles, photos, polls, playbooks, celebrations)
     if (!showFeedVideos) {
-      return stabilizeFeedOrder(orderedNonVideo)
+      return orderedNonVideo
     }
 
     const balancedVideos = orderedVideos.slice(0, maxBalancedVideos)
@@ -4326,22 +4164,23 @@ export default function ConnectLnPage() {
     let nvIdx = 0
     let vIdx = 0
 
-    // Top 3 spotlight slots: [Real-Human Video #1, Tailored Original Editorial/Poll/Playbook, Real-Human Video #2]
+    // Top 3 spotlight slots: [1 ConnectLn Native/Non-YT Video, 1 Editorial Photo/Insight, 1 Interactive Poll/Playbook/3D]
     if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
     if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
-    if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
+    if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
 
-    // Repeating balanced 1:1 cycle: [Real-Human Video, Original Editorial/Poll/Playbook/Photo]
+    // Repeating 5-post LinkedIn cycle: 3 Non-Video : 2 Video (60% Non-Video / 40% Video)
     while (nvIdx < orderedNonVideo.length || vIdx < balancedVideos.length) {
+      if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
+      if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
+      if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
       if (vIdx < balancedVideos.length) blended.push(balancedVideos[vIdx++])
       if (nvIdx < orderedNonVideo.length) blended.push(orderedNonVideo[nvIdx++])
     }
 
-    return stabilizeFeedOrder(blended.length > 0 ? blended : rawCommunity)
+    return blended.length > 0 ? blended : rawCommunity
   }, [
     filteredPosts,
-    hasHydrated,
-    explicitFeedFilterKey,
     activeSessionId,
     activeSession?.sessionId,
     activeSession?.feedSeed,

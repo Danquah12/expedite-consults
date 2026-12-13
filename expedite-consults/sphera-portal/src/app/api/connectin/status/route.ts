@@ -246,11 +246,11 @@ async function enrichSocialMetadata(item: ParsedSocialVideo, customTitle: string
       active.provider === "youtube"
         ? active.playlistId && !active.videoId
           ? active.formatLabel.includes("MUSIC")
-            ? "ConnectLn Audio Playlist"
-            : "ConnectLn Video Playlist"
+            ? "YouTube Music Playlist"
+            : "YouTube Playlist"
           : active.isVertical
-            ? "ConnectLn Shorts Status"
-            : "ConnectLn Video Status"
+            ? "YouTube Shorts Status"
+            : "YouTube Video Status"
         : active.provider === "tiktok"
           ? "TikTok Video Status"
           : active.isVertical

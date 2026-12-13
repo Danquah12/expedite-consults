@@ -2,10 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     {
-      "path": "/api/connectin/cron/continuous-video-sync",
-      "schedule": "*/15 * * * *"
-    },
-    {
       "path": "/api/connectin/cron/daily-video-sync",
       "schedule": "0 6 * * *"
     }

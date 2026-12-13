@@ -65,24 +65,20 @@ export function VibeLoopVideoAdBumper({
     const vibeList = catalog.filter((it) => it.source !== "bazaar")
     const bazaarList = catalog.filter((it) => it.source === "bazaar")
 
-    // Rotate 3 distinct commercials per video across Pre-Roll, Mid-Roll, and Pre-End, alternating VibeLoop Market & Bazaar Marketplace!
+    // Pair one VibeLoop Market commercial & one Bazaar Marketplace commercial per video!
     const useBazaar =
       bazaarList.length > 0 &&
-      ((phase === "preroll" && h % 2 === 0) ||
-        (phase === "midroll" && h % 2 === 1) ||
-        (phase === "endroll" && h % 2 === 0))
-
-    const phaseOffset = phase === "preroll" ? 0 : phase === "midroll" ? 7 : 17
+      ((phase === "endroll" && h % 2 === 0) || (phase === "midroll" && h % 2 === 1))
 
     if (useBazaar) {
-      const idx = (h + phaseOffset) % bazaarList.length
+      const idx = (h + (phase === "endroll" ? 13 : 0)) % bazaarList.length
       return bazaarList[idx]
     }
     if (vibeList.length > 0) {
-      const idx = (h + phaseOffset) % vibeList.length
+      const idx = (h + (phase === "endroll" ? 5 : 0)) % vibeList.length
       return vibeList[idx]
     }
-    return catalog[(h + phaseOffset) % Math.max(1, catalog.length)]
+    return catalog[h % Math.max(1, catalog.length)]
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedKey, phase])
 
@@ -191,12 +187,7 @@ export function VibeLoopVideoAdBumper({
     }
 
     const unmuteOnGesture = (evt: Event) => {
-      if (
-        typeof window !== "undefined" &&
-        (window as unknown as { __connectlnModalVideoActive?: boolean }).__connectlnModalVideoActive &&
-        playerId !== "noctis-frontiers-modal-player" &&
-        !playerId.startsWith("cln-staged-modal-")
-      ) {
+      if (typeof window !== "undefined" && (window as unknown as { __connectlnModalVideoActive?: boolean }).__connectlnModalVideoActive) {
         return
       }
       if (

@@ -101,10 +101,10 @@ export const GLOBAL_VIDEO_SOURCE_META: Record<
     licenseDefault: "Verified Vimeo Public Embed · Creator Attributed",
   },
   youtube: {
-    label: "ConnectLn Global Streams",
-    shortLabel: "ConnectLn Stream",
-    icon: "🎬",
-    licenseDefault: "Verified Creator Stream",
+    label: "YouTube Global RSS",
+    shortLabel: "YouTube",
+    icon: "▶️",
+    licenseDefault: "Official YouTube Public Channel Feed",
   },
   ted: {
     label: "TED Talks",

@@ -1,7 +1,6 @@
 "use client"
 
 import React, { useState, useEffect, useCallback } from "react"
-import { createPortal } from "react-dom"
 import {
   Play,
   Pause,
@@ -24,7 +23,7 @@ import { resolveUserProfilePicture } from "@/lib/connectin-storage"
 import { getProfessionScopedVideoTalks, resolveProfessionForUser } from "@/lib/connectin-videos"
 import { resolveGeminiOriginalForMedia } from "@/lib/connectln-gemini-originals"
 import { pickVerifiedPhotoShowcaseForCategory } from "@/lib/connectln-profession-photos"
-import { ConnectLnStudioPlayer, notifyExclusiveVideoPlay } from "./ConnectLnStudioPlayer"
+import { ConnectLnStudioPlayer } from "./ConnectLnStudioPlayer"
 
 export interface LinkedInStoryItem {
   id: string
@@ -330,41 +329,6 @@ export function LinkedInStoriesStrip({
   const [clockwiseSlot, setClockwiseSlot] = useState<number>(0)
   const [isRotatingClockwise, setIsRotatingClockwise] = useState<boolean>(false)
   const [isHoverPaused, setIsHoverPaused] = useState<boolean>(false)
-  const [portalReady, setPortalReady] = useState<boolean>(false)
-
-  useEffect(() => {
-    setPortalReady(true)
-  }, [])
-
-  // Lock background scroll & keyboard Escape while either Story modal is open
-  useEffect(() => {
-    if ((!activeStory && !isAddModalOpen) || typeof window === "undefined") return
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = "hidden"
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setActiveStory(null)
-        setIsAddModalOpen(false)
-      }
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => {
-      document.body.style.overflow = prevOverflow
-      window.removeEventListener("keydown", onKeyDown)
-    }
-  }, [activeStory, isAddModalOpen])
-
-  // Silence background feed videos whenever watching a Story briefing video inside the modal
-  useEffect(() => {
-    if (!activeStory || viewMode !== "video" || typeof window === "undefined") return
-    const w = window as any
-    const prevModalActive = Boolean(w.__connectlnModalVideoActive)
-    w.__connectlnModalVideoActive = true
-    notifyExclusiveVideoPlay("cln-staged-modal-story")
-    return () => {
-      w.__connectlnModalVideoActive = prevModalActive
-    }
-  }, [activeStory, viewMode])
   const [reelFilter, setReelFilter] = useState<
     'my_profession' | 'all' | 'cyber' | 'ignored' | 'veterans' | 'clinical_trades'
   >(() => (initialProfBundle.items.length > 0 ? 'my_profession' : 'all'))
@@ -690,22 +654,13 @@ export function LinkedInStoriesStrip({
       </div>
 
       {/* ===================================================================== */}
-      {/* INTERACTIVE STORY / PHOTO / LIVE VIDEO MODAL (PORTAL TO BODY)         */}
+      {/* INTERACTIVE STORY / PHOTO / LIVE VIDEO MODAL                          */}
       {/* ===================================================================== */}
-      {portalReady && activeStory && createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={activeStory.title}
-          data-testid="connectln-story-viewer-modal"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveStory(null)
-          }}
-          className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-xs flex items-start sm:items-center justify-center overflow-y-auto p-3 sm:p-5"
-        >
-          <div className="w-full max-w-2xl max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-40px)] flex flex-col rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-2xl">
+      {activeStory && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+          <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-2xl space-y-0">
             {/* Top Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 shrink-0">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src={activeStory.authorAvatar}
@@ -751,62 +706,47 @@ export function LinkedInStoriesStrip({
                 <button
                   type="button"
                   onClick={() => setActiveStory(null)}
-                  data-testid="story-modal-close-btn"
-                  aria-label="Close story viewer"
-                  className="inline-flex items-center gap-1 rounded-full bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 px-2.5 py-1 text-xs font-bold text-zinc-800 dark:text-zinc-100 cursor-pointer"
+                  className="rounded-full p-1.5 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800 cursor-pointer"
                 >
-                  <X className="h-3.5 w-3.5" />
-                  <span>Close</span>
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            {/* Scrollable Media Content */}
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              {viewMode === 'video' ? (
-                <div className="w-full bg-black">
-                  <ConnectLnStudioPlayer
-                    youtubeId={activeStory.youtubeId}
-                    title={activeStory.title}
-                    serialPlate={activeStory.badgeText || "CLN-STORY"}
-                    speaker={activeStory.authorName}
-                    durationLabel={activeStory.duration}
-                    isStagedPlayer={true}
-                    playerId="cln-staged-modal-story"
-                    className="w-full"
-                  />
+            {/* Media Content */}
+            {viewMode === 'video' ? (
+              <div className="aspect-video w-full bg-black">
+                <ConnectLnStudioPlayer
+                  youtubeId={activeStory.youtubeId}
+                  title={activeStory.title}
+                  serialPlate={activeStory.badgeText || "CLN-STORY"}
+                  speaker={activeStory.authorName}
+                  durationLabel={activeStory.duration}
+                  className="h-full w-full"
+                />
+              </div>
+            ) : (
+              <div className="relative w-full max-h-[440px] overflow-hidden bg-zinc-950 flex items-center justify-center">
+                <img
+                  src={activeStory.imageUrl}
+                  alt={activeStory.title}
+                  className="w-full max-h-[440px] object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+                <div className="absolute bottom-4 left-4 right-4 text-white space-y-1">
+                  <span className="inline-block rounded bg-[#E10600] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider">
+                    {activeStory.badgeText}
+                  </span>
+                  <h3 className="text-base sm:text-xl font-bold leading-snug">
+                    {activeStory.title}
+                  </h3>
+                  <p className="text-xs text-zinc-200">{activeStory.subtitle}</p>
                 </div>
-              ) : (
-                <div className="relative w-full bg-zinc-950 flex flex-col">
-                  <div className="relative w-full aspect-video max-h-[380px] overflow-hidden bg-zinc-950">
-                    <img
-                      src={activeStory.imageUrl}
-                      alt={activeStory.title}
-                      className="h-full w-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                    <div className="absolute bottom-3 left-4 right-4 text-white">
-                      <span className="inline-block rounded bg-[#E10600] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider">
-                        {activeStory.badgeText}
-                      </span>
-                      <h3 className="mt-1 text-base sm:text-xl font-bold leading-snug drop-shadow">
-                        {activeStory.title}
-                      </h3>
-                    </div>
-                  </div>
-                  {activeStory.subtitle && (
-                    <div className="px-4 py-3 bg-zinc-950 border-t border-zinc-800">
-                      <p className="text-xs sm:text-[13px] leading-relaxed text-zinc-200">
-                        {activeStory.subtitle}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Bottom Actions */}
-            <div className="p-3.5 sm:p-4 bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between flex-wrap gap-2 shrink-0">
+            <div className="p-4 bg-white dark:bg-zinc-900 flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -849,22 +789,14 @@ export function LinkedInStoriesStrip({
               </div>
             </div>
           </div>
-        </div>,
-        document.body
+        </div>
       )}
 
       {/* ===================================================================== */}
-      {/* CREATE NEW PROFESSIONAL STORY / FRAMED POSTER MODAL (PORTAL TO BODY)  */}
+      {/* CREATE NEW PROFESSIONAL STORY / FRAMED POSTER MODAL                   */}
       {/* ===================================================================== */}
-      {portalReady && isAddModalOpen && createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsAddModalOpen(false)
-          }}
-          className="fixed inset-0 z-[9999] bg-black/75 flex items-start sm:items-center justify-center overflow-y-auto p-4"
-        >
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-5 space-y-4 shadow-xl text-xs">
             <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-2.5">
               <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
@@ -944,8 +876,7 @@ export function LinkedInStoriesStrip({
               </div>
             </form>
           </div>
-        </div>,
-        document.body
+        </div>
       )}
     </div>
   )

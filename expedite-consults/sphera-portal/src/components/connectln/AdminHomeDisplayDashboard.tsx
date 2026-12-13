@@ -47,7 +47,7 @@ const VIDEO_SOURCE_META: Array<{
   { id: "archive_org", label: "Archive.org", icon: "🏛️", note: "Public instructional & trade archives" },
   { id: "wikimedia", label: "Wikimedia", icon: "📚", note: "Open educational media & medical clips" },
   { id: "vimeo", label: "Vimeo", icon: "🎬", note: "Creative, architecture & design films" },
-  { id: "youtube", label: "Global Streams", icon: "🎬", note: "Curated global profession channels" },
+  { id: "youtube", label: "YouTube", icon: "▶️", note: "Curated global RSS profession channels" },
 ]
 
 interface AdminHomeDisplayDashboardProps {

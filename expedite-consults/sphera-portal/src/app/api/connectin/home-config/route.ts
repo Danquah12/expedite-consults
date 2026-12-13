@@ -15,30 +15,15 @@ const CONFIG_DOC_ID = "global_home_display_config_v1"
 
 interface GlobalHomeConfigCache {
   __connectlnHomeDisplayConfig?: HomeDisplayConfig
-  __connectlnHomeDisplayConfigTs?: number
-  __connectlnHomeDisplayMongoConnected?: boolean
 }
 
 const g = globalThis as unknown as GlobalHomeConfigCache
-const HOME_CONFIG_TTL_MS = 60 * 1000
 
 async function readGlobalHomeConfig(): Promise<{
   config: HomeDisplayConfig
   mongoConnected: boolean
   source: "mongodb" | "memory" | "default"
 }> {
-  const now = Date.now()
-  if (
-    g.__connectlnHomeDisplayConfig &&
-    g.__connectlnHomeDisplayConfigTs &&
-    now - g.__connectlnHomeDisplayConfigTs < HOME_CONFIG_TTL_MS
-  ) {
-    return {
-      config: g.__connectlnHomeDisplayConfig,
-      mongoConnected: Boolean(g.__connectlnHomeDisplayMongoConnected),
-      source: "memory",
-    }
-  }
   try {
     const db = await getConnectLnMongoDb()
     if (db) {
@@ -46,12 +31,8 @@ async function readGlobalHomeConfig(): Promise<{
       if (doc) {
         const normalized = normalizeHomeDisplayConfig(doc)
         g.__connectlnHomeDisplayConfig = normalized
-        g.__connectlnHomeDisplayConfigTs = now
-        g.__connectlnHomeDisplayMongoConnected = true
         return { config: normalized, mongoConnected: true, source: "mongodb" }
       }
-      g.__connectlnHomeDisplayConfigTs = now
-      g.__connectlnHomeDisplayMongoConnected = true
       return {
         config: g.__connectlnHomeDisplayConfig || DEFAULT_HOME_DISPLAY_CONFIG,
         mongoConnected: true,
@@ -80,7 +61,7 @@ export async function GET() {
     },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+        "Cache-Control": "no-store, max-age=0",
       },
     }
   )
@@ -113,7 +94,6 @@ export async function POST(req: NextRequest) {
     })
 
     g.__connectlnHomeDisplayConfig = normalized
-    g.__connectlnHomeDisplayConfigTs = Date.now()
 
     let mongoConnected = false
     try {

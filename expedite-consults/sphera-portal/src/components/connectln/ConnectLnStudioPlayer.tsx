@@ -154,13 +154,11 @@ if (typeof window !== "undefined" && !(window as any).__connectlnGlobalVideoGuar
         target.dataset.connectlnPriming !== "true"
       ) {
         const w = window as any
-        // Hard single-voice lock: while a Video Stage or Noctis Frontiers modal is open, NEVER let a background video or bumper play!
+        // Hard single-voice lock: while Noctis Frontiers modal is open, NEVER let a background video or bumper play!
         if (
           w.__connectlnModalVideoActive &&
           target.dataset.connectlnPlayerId !== "noctis-frontiers-modal-player" &&
-          !String(target.dataset.connectlnPlayerId || "").startsWith("cln-staged-modal-") &&
-          !target.closest('[data-testid="noctis-frontiers-modal"]') &&
-          !target.closest('[data-testid="connectln-staged-video-modal"]')
+          !target.closest('[data-testid="noctis-frontiers-modal"]')
         ) {
           try {
             target.pause()
@@ -307,7 +305,7 @@ function getProviderMeta(provider: LearnVideoSourceProvider): {
     default:
       return {
         badge: "Creator Stream",
-        pillClass: "bg-amber-500/15 text-amber-200 border-amber-400/35",
+        pillClass: "bg-sky-500/20 text-sky-200 border-sky-400/40",
       }
   }
 }
@@ -371,8 +369,7 @@ export function ConnectLnStudioPlayer({
       ? extractPlayableYoutubeId(explicitEmbedUrl)
       : "")
   const rawDirectVideoUrl = inlineVideoOverride ? inlineVideoOverride.directVideoUrl : directVideoUrl
-  // Keep all real-human YouTube practitioner videos playing their real streams inside ConnectLn's cropped Studio frame (no AI replacement)
-  const geminiOriginal: ReturnType<typeof resolveGeminiOriginalForYoutubeId> = null
+  const geminiOriginal = !rawDirectVideoUrl ? resolveGeminiOriginalForYoutubeId(rawYoutubeId) : null
   const activeYoutubeId = geminiOriginal ? "" : rawYoutubeId
   const activeDirectVideoUrl = geminiOriginal ? geminiOriginal.mp4Url : rawDirectVideoUrl
   const activeEmbedUrl = geminiOriginal ? undefined : (inlineVideoOverride ? inlineVideoOverride.embedUrl : embedUrl)
@@ -469,7 +466,6 @@ export function ConnectLnStudioPlayer({
   const html5VideoRef = useRef<HTMLVideoElement>(null)
   const mobileHtml5HostRef = useRef<HTMLDivElement>(null)
   const resumeHtml5TimeRef = useRef<number>(0)
-  const lastHtml5TimeUiSyncRef = useRef<number>(0)
   const [useSharedMobileHtml5, setUseSharedMobileHtml5] = useState<boolean>(false)
   useEffect(() => {
     setUseSharedMobileHtml5(isMobileAutoplayRestricted())
@@ -542,88 +538,47 @@ export function ConnectLnStudioPlayer({
     return 180
   })
 
-  // Full-Length VibeLoop Market & Bazaar Marketplace Pre-Roll (Start), Mid-Roll, & Pre-End Video Adverts
-  const [adPhase, setAdPhase] = useState<"none" | "preroll" | "midroll" | "endroll">("none")
-  const adPhaseRef = useRef<"none" | "preroll" | "midroll" | "endroll">("none")
-  const preRollDoneRef = useRef<boolean>(false)
+  // Full-Length VibeLoop Market Mid-Roll (50%) & Pre-End Video Adverts
+  const [adPhase, setAdPhase] = useState<"none" | "midroll" | "endroll">("none")
+  const adPhaseRef = useRef<"none" | "midroll" | "endroll">("none")
   const midRollDoneRef = useRef<boolean>(false)
   const endRollDoneRef = useRef<boolean>(false)
   adPhaseRef.current = adPhase
 
   const activeMediaSeedKey = `${activeDirectVideoUrl || activeYoutubeId || activeEmbedUrl || ""}::${activeTitle}`
   useEffect(() => {
-    preRollDoneRef.current = false
     midRollDoneRef.current = false
     endRollDoneRef.current = false
-    adPhaseRef.current = "none"
     setAdPhase("none")
   }, [activeMediaSeedKey])
 
   // Clear advert overlay if another video takes focus or player is stopped
   useEffect(() => {
     if (effectiveStopped && adPhaseRef.current !== "none") {
-      adPhaseRef.current = "none"
       setAdPhase("none")
     }
   }, [effectiveStopped])
 
-  const pauseUnderlyingPlayerForAd = useCallback(() => {
-    if (html5VideoRef.current && !html5VideoRef.current.paused) {
-      try {
-        html5VideoRef.current.pause()
-      } catch {}
-    } else if (ytIframeRef.current?.contentWindow) {
-      try {
-        ytIframeRef.current.contentWindow.postMessage(
-          JSON.stringify({ event: "command", func: "mute", args: [] }),
-          "*"
-        )
-        ytIframeRef.current.contentWindow.postMessage(
-          JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
-          "*"
-        )
-      } catch {}
-    } else if (effectiveProvider === "vimeo") {
-      try {
-        externalIframeRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ method: "pause" }),
-          "*"
-        )
-      } catch {}
-    }
-  }, [effectiveProvider])
-
-  // Professional Video Ad Cadence: Mid-Roll (middle) & Pre-End (about to complete) ONLY — zero Pre-Roll delay at video start!
-  // - Mid-roll triggers cleanly once at 50% (for clips 10s–69s) or at 30s (for longer videos >= 70s).
-  // - Pre-end triggers cleanly once right before completion (~last 2.5s), with `onEnded` / `pState===0` as fallback.
+  // Never interrupt what is being said in ANY video!
+  // Adverts ONLY play AFTER the video completely finishes:
+  // - HTML5 <video> triggers endroll strictly inside `onEnded` (100% of speech completed).
+  // - YouTube triggers endroll strictly inside `pState === 0` (ENDED).
+  // - Non-HTML5 iframe embeds (PeerTube/Vimeo without native onEnded) trigger endroll only once `currentTime >= duration`.
   useEffect(() => {
-    if (effectiveStopped || !isPlaying || adPhaseRef.current !== "none" || duration < 10) {
+    if (effectiveStopped || !isPlaying || adPhaseRef.current !== "none" || duration < 6) {
       return
     }
-    const canPauseCleanly =
-      Boolean(html5VideoRef.current) ||
-      Boolean(ytIframeRef.current?.contentWindow) ||
-      (effectiveProvider === "vimeo" && vimeoReadyRef.current)
-    if (!canPauseCleanly) return
-
-    const midTarget = duration >= 70 ? 30 : duration * 0.5
-    if (!midRollDoneRef.current && currentTime >= midTarget && currentTime < duration - 2.5) {
-      midRollDoneRef.current = true
-      adPhaseRef.current = "midroll"
-      pauseUnderlyingPlayerForAd()
-      setShowMoreVideosOverlay(false)
-      setAdPhase("midroll")
+    // HTML5 <video>, YouTube, and ready Vimeo embeds fire exact ended events — never cut off early!
+    if (html5VideoRef.current || ytIframeRef.current || (effectiveProvider === "vimeo" && vimeoReadyRef.current)) {
       return
     }
-
-    if (!endRollDoneRef.current && currentTime >= duration - 2.5) {
+    if (!endRollDoneRef.current && currentTime >= duration) {
       endRollDoneRef.current = true
-      adPhaseRef.current = "endroll"
-      pauseUnderlyingPlayerForAd()
-      setShowMoreVideosOverlay(false)
+      setIsPlaying(false)
+      setPlaybackPhase("ended")
       setAdPhase("endroll")
     }
-  }, [currentTime, duration, isPlaying, effectiveStopped, effectiveProvider, pauseUnderlyingPlayerForAd])
+  }, [currentTime, duration, isPlaying, effectiveStopped])
 
   useEffect(() => {
     const parts = (activeDurationLabel || "").split(":").map(Number)
@@ -1001,11 +956,7 @@ export function ConnectLnStudioPlayer({
           onTimeUpdate: (v) => {
             const t = v.currentTime || 0
             resumeHtml5TimeRef.current = t
-            const now = Date.now()
-            if (now - lastHtml5TimeUiSyncRef.current >= 350) {
-              lastHtml5TimeUiSyncRef.current = now
-              setCurrentTime(t)
-            }
+            setCurrentTime(t)
           },
           onError: () => {
             if (activeEmbedUrl) {
@@ -1163,12 +1114,7 @@ export function ConnectLnStudioPlayer({
       if (typeof window !== "undefined") {
         ;(window as any).__connectlnAudioUnlocked = true
         const w = window as any
-        if (
-          w.__connectlnModalVideoActive &&
-          effectivePlayerId !== "noctis-frontiers-modal-player" &&
-          !isStagedPlayer &&
-          !effectivePlayerId.startsWith("cln-staged-modal-")
-        ) {
+        if (w.__connectlnModalVideoActive && effectivePlayerId !== "noctis-frontiers-modal-player") {
           return
         }
         if (w.__connectlnActiveVideoPlayerId && w.__connectlnActiveVideoPlayerId !== effectivePlayerId) {
@@ -1243,15 +1189,6 @@ export function ConnectLnStudioPlayer({
       const customEvent = e as CustomEvent<{ playerId?: string }>
       const activeId = customEvent.detail?.playerId
       if (activeId && activeId !== effectivePlayerId) {
-        // Never allow a background feed player to stop an active ConnectLn Video Stage modal player!
-        if (
-          isStagedPlayer &&
-          activeId !== "__connectln_call_silence__" &&
-          activeId !== "noctis-frontiers-modal-player" &&
-          !activeId.startsWith("cln-staged-modal-")
-        ) {
-          return
-        }
         if (activeId === "__connectln_call_silence__" && isPlayingStateRef.current) {
           wasPlayingBeforeCallRef.current = true
         }
@@ -1346,7 +1283,7 @@ export function ConnectLnStudioPlayer({
       (entries) => {
         for (const entry of entries) {
           if (
-            (!entry.isIntersecting || entry.intersectionRatio < 0.05) &&
+            (!entry.isIntersecting || entry.intersectionRatio < 0.08) &&
             isPlayingStateRef.current &&
             !document.fullscreenElement
           ) {
@@ -1381,13 +1318,8 @@ export function ConnectLnStudioPlayer({
     return () => observer.disconnect()
   }, [effectiveProvider, isHtml5Direct, isStagedPlayer, sendYtCommand])
 
-  const shouldMuteForTranslationRef = useRef(shouldMuteForTranslation)
-  shouldMuteForTranslationRef.current = shouldMuteForTranslation
-
   // YouTube official IFrame postMessage telemetry listener (routes any unexpected switch inline into ConnectLn)
   useEffect(() => {
-    // Never revive a background player that is externally paused or already stopped by another active video!
-    if (isExternallyPaused) return
     setIsStoppedByOther(false)
     setCurrentTime(0)
     setIsPlaying(effectiveAutoPlay)
@@ -1396,7 +1328,7 @@ export function ConnectLnStudioPlayer({
     dismissedPauseOverlayRef.current = false
     lastInterceptedYtIdRef.current = ""
     ytActualStateRef.current = -1
-    setIsMutedState(initialMuted || shouldMuteForTranslationRef.current() || isMobileAutoplayRestricted())
+    setIsMutedState(initialMuted || shouldMuteForTranslation() || isMobileAutoplayRestricted())
     if (effectiveAutoPlay) {
       notifyExclusiveVideoPlay(effectivePlayerId)
     }
@@ -1410,8 +1342,8 @@ export function ConnectLnStudioPlayer({
       try {
         const data = JSON.parse(e.data)
         // Official YouTube IFrame API `onReady` event: immediately kick muted inline autoplay on iPhone/mobile!
-        if (data.event === "onReady" && effectiveAutoPlay && !effectiveStoppedRef.current && adPhaseRef.current === "none") {
-          if (shouldMuteForTranslationRef.current() || isMobileAutoplayRestricted()) {
+        if (data.event === "onReady" && effectiveAutoPlay && !effectiveStopped && adPhaseRef.current === "none") {
+          if (shouldMuteForTranslation() || isMobileAutoplayRestricted()) {
             sendYtCommand("setVolume", [0])
             sendYtCommand("mute")
             setIsMutedState(true)
@@ -1501,12 +1433,6 @@ export function ConnectLnStudioPlayer({
               return
             }
             if (pState === 1) {
-              // Zero audio leak guard: keep YouTube paused & muted while Pre-Roll / Mid-Roll / Pre-End advert plays!
-              if (adPhaseRef.current !== "none") {
-                sendYtCommand("mute")
-                sendYtCommand("pauseVideo")
-                return
-              }
               setIsPlaying(true)
               setPlaybackPhase("playing")
               setShowMoreVideosOverlay(false)
@@ -1539,7 +1465,7 @@ export function ConnectLnStudioPlayer({
               setIsPlaying(false)
               setPlaybackPhase("paused")
               setControlsVisible(true)
-              if (adPhaseRef.current === "none" && !dismissedPauseOverlayRef.current) {
+              if (!dismissedPauseOverlayRef.current) {
                 setShowMoreVideosOverlay(true)
               }
             } else if (pState === -1) {
@@ -1570,21 +1496,17 @@ export function ConnectLnStudioPlayer({
 
     window.addEventListener("message", handleMessage)
     const poll = setInterval(() => {
-      if (effectiveStoppedRef.current) return
-      if (Date.now() - lastYtTelemetryAtRef.current < 3000 && ytActualStateRef.current === 1) {
-        return
-      }
       const win = ytIframeRef.current?.contentWindow
       if (win) {
         win.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")
       }
-    }, 1200)
+    }, 800)
 
     return () => {
       window.removeEventListener("message", handleMessage)
       clearInterval(poll)
     }
-  }, [activeYoutubeId, activeDirectVideoUrl, effectiveProvider, effectiveAutoPlay, effectivePlayerId, initialMuted, isExternallyPaused, sendYtCommand])
+  }, [activeYoutubeId, activeDirectVideoUrl, effectiveProvider, effectiveAutoPlay, effectivePlayerId, initialMuted, sendYtCommand, shouldMuteForTranslation])
 
   // Official Vimeo Player postMessage bridge: auto-unmute in view, track real playback/duration, and fire zero-cutoff onEnded
   useEffect(() => {
@@ -1646,12 +1568,6 @@ export function ConnectLnStudioPlayer({
           return
         }
         if (evt === "play" || evt === "playing") {
-          if (adPhaseRef.current !== "none") {
-            sendVimeoCommand("setMuted", true)
-            sendVimeoCommand("setVolume", 0)
-            sendVimeoCommand("pause")
-            return
-          }
           vimeoPlayingRef.current = true
           setIsPlaying(true)
           setPlaybackPhase("playing")
@@ -2206,8 +2122,8 @@ export function ConnectLnStudioPlayer({
                 <span>Back</span>
               </button>
             )}
-            <span className="inline-flex items-center gap-1 rounded bg-[#7C4225] border border-amber-400/40 text-amber-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider shrink-0">
-              STUDIO
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#0A66C2]/90 text-white px-1.5 sm:px-2 py-0.5 text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider shrink-0">
+              Studio
             </span>
             {normalizedSourceLang !== "en" && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/90 text-white px-1.5 py-0.5 text-[8.5px] font-extrabold uppercase tracking-wider shrink-0">
@@ -2369,7 +2285,7 @@ export function ConnectLnStudioPlayer({
               playsInline
               loop={false}
               preload={effectiveStopped ? "none" : "metadata"}
-              autoPlay={!effectiveStopped && adPhase === "none"}
+              autoPlay={!effectiveStopped}
               muted={initialMuted || shouldMuteForTranslation()}
               data-connectln-player-id={effectivePlayerId}
               onCanPlay={(e) => {
@@ -2388,12 +2304,6 @@ export function ConnectLnStudioPlayer({
                 }
               }}
               onPlay={(e) => {
-                if (adPhaseRef.current !== "none") {
-                  try {
-                    e.currentTarget.pause()
-                  } catch {}
-                  return
-                }
                 notifyExclusiveVideoPlay(effectivePlayerId)
                 if (shouldMuteForTranslation()) {
                   e.currentTarget.muted = true
@@ -2444,13 +2354,7 @@ export function ConnectLnStudioPlayer({
                 if (Number.isFinite(d) && d > 0) setDuration(d)
               }}
               onTimeUpdate={(e) => {
-                const t = e.currentTarget.currentTime || 0
-                resumeHtml5TimeRef.current = t
-                const now = Date.now()
-                if (now - lastHtml5TimeUiSyncRef.current >= 350) {
-                  lastHtml5TimeUiSyncRef.current = now
-                  setCurrentTime(t)
-                }
+                setCurrentTime(e.currentTarget.currentTime || 0)
               }}
               onError={() => {
                 if (activeEmbedUrl) {
@@ -2465,7 +2369,7 @@ export function ConnectLnStudioPlayer({
             />
           )
         ) : effectiveProvider === "youtube" && resolvedYoutubeId ? (
-          <div className="relative h-full w-full overflow-hidden bg-black">
+          <div className="relative h-full w-full">
             {resolvedPoster && !ytIframeLoaded && (
               <img
                 src={resolvedPoster}
@@ -2500,9 +2404,7 @@ export function ConnectLnStudioPlayer({
                       setTimeout(() => {
                         if (
                           !effectiveStoppedRef.current &&
-                          (!(window as any).__connectlnModalVideoActive ||
-                            isStagedPlayer ||
-                            effectivePlayerId === "noctis-frontiers-modal-player") &&
+                          !(window as any).__connectlnModalVideoActive &&
                           adPhaseRef.current === "none" &&
                           ytActualStateRef.current !== 1
                         ) {
@@ -2529,9 +2431,7 @@ export function ConnectLnStudioPlayer({
                     setTimeout(() => {
                       if (
                         !effectiveStoppedRef.current &&
-                        (!(window as any).__connectlnModalVideoActive ||
-                          isStagedPlayer ||
-                          effectivePlayerId === "noctis-frontiers-modal-player") &&
+                        !(window as any).__connectlnModalVideoActive &&
                         !shouldMuteForTranslation() &&
                         !initialMuted
                       ) {
@@ -2551,9 +2451,7 @@ export function ConnectLnStudioPlayer({
                       setTimeout(() => {
                         if (
                           !effectiveStoppedRef.current &&
-                          (!(window as any).__connectlnModalVideoActive ||
-                            isStagedPlayer ||
-                            effectivePlayerId === "noctis-frontiers-modal-player") &&
+                          !(window as any).__connectlnModalVideoActive &&
                           effectiveAutoPlay &&
                           ytActualStateRef.current !== 1
                         ) {
@@ -2565,39 +2463,10 @@ export function ConnectLnStudioPlayer({
                   }
                 }
               }}
-              className={`absolute inset-x-0 -top-[64px] h-[calc(100%+128px)] w-full z-10 border-0 pointer-events-none select-none transition-opacity duration-300 ${
+              className={`relative z-10 h-full w-full border-0 pointer-events-none select-none transition-opacity duration-300 ${
                 ytIframeLoaded ? "opacity-100" : "opacity-0"
               }`}
             />
-            {/* Clean ConnectLn Floating Sound Pill inside bottom-right of cinema frame (matches native Studio player) */}
-            {isPlaying && !effectiveStopped && adPhase === "none" && !showMoreVideosOverlay && !shouldMuteForTranslation() && (
-              <button
-                type="button"
-                data-connectln-mute-toggle="true"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  toggleYouTubeMute()
-                }}
-                aria-label={isMutedState ? "Unmute video" : "Mute video"}
-                className={`absolute bottom-14 right-3 z-20 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold text-white shadow-lg backdrop-blur-xs transition cursor-pointer ${
-                  isMutedState
-                    ? "bg-black/80 hover:bg-black/95 border-white/25"
-                    : "bg-black/60 hover:bg-black/85 border-white/20"
-                }`}
-              >
-                {isMutedState ? (
-                  <>
-                    <VolumeX className="h-3.5 w-3.5 text-amber-400" />
-                    <span>Tap for Sound</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
-                    <span>Sound On</span>
-                  </>
-                )}
-              </button>
-            )}
           </div>
         ) : resolvedExternalEmbedSrc ? (
           <div className="relative h-full w-full bg-zinc-950">
@@ -2719,8 +2588,8 @@ export function ConnectLnStudioPlayer({
           </div>
         )}
 
-        {/* Full-Length VibeLoop Market & Bazaar Marketplace Pre-Roll (Start), Mid-Roll, & Pre-End Video Adverts */}
-        {!effectiveStopped && (adPhase === "preroll" || adPhase === "midroll" || adPhase === "endroll") && (
+        {/* Full-Length VibeLoop Market Mid-Roll (50%) & Pre-End Video Adverts */}
+        {!effectiveStopped && (adPhase === "midroll" || adPhase === "endroll") && (
           <VibeLoopVideoAdBumper
             phase={adPhase}
             seedKey={activeMediaSeedKey}
@@ -2729,14 +2598,12 @@ export function ConnectLnStudioPlayer({
             preferMuted={false}
             onComplete={() => {
               const completedPhase = adPhaseRef.current
-              adPhaseRef.current = "none"
               setAdPhase("none")
-              setShowMoreVideosOverlay(false)
               const v = html5VideoRef.current
               const atEnd =
                 completedPhase === "endroll" &&
                 (playbackPhase === "ended" ||
-                  (v ? v.ended || (Number.isFinite(v.duration) && v.duration > 0 && v.currentTime >= v.duration - 0.8) : currentTime >= duration - 0.8))
+                  (v ? v.ended || (Number.isFinite(v.duration) && v.duration > 0 && v.currentTime >= v.duration - 1.2) : currentTime >= duration - 1.2))
               if (atEnd) {
                 setIsPlaying(false)
                 setPlaybackPhase("ended")
@@ -2744,34 +2611,10 @@ export function ConnectLnStudioPlayer({
                 setShowMoreVideosOverlay(true)
                 return
               }
-              setIsPlaying(true)
-              setPlaybackPhase("playing")
               if (v) {
-                if (completedPhase === "preroll") {
-                  try {
-                    v.currentTime = 0
-                  } catch {}
-                }
                 v.play().catch(() => {})
               } else if (ytIframeRef.current?.contentWindow) {
                 try {
-                  if (completedPhase === "preroll") {
-                    ytIframeRef.current.contentWindow.postMessage(
-                      JSON.stringify({ event: "command", func: "seekTo", args: [0, true] }),
-                      "*"
-                    )
-                  }
-                  if (!initialMuted && !shouldMuteForTranslation()) {
-                    ytIframeRef.current.contentWindow.postMessage(
-                      JSON.stringify({ event: "command", func: "unMute", args: [] }),
-                      "*"
-                    )
-                    ytIframeRef.current.contentWindow.postMessage(
-                      JSON.stringify({ event: "command", func: "setVolume", args: [100] }),
-                      "*"
-                    )
-                    setIsMutedState(false)
-                  }
                   ytIframeRef.current.contentWindow.postMessage(
                     JSON.stringify({ event: "command", func: "playVideo", args: [] }),
                     "*"
@@ -3074,7 +2917,7 @@ export function ConnectLnStudioPlayer({
             {providerMeta.badge}
           </span>
           <span className="truncate font-semibold text-zinc-100">{activeSpeaker}</span>
-          {licenseLabel && !/youtube/i.test(licenseLabel) && (
+          {licenseLabel && (
             <span className="text-[10px] text-zinc-400 hidden sm:inline">
               · {licenseLabel}
             </span>
@@ -3101,7 +2944,7 @@ export function ConnectLnStudioPlayer({
             className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-[#0A66C2]/20 hover:bg-[#0A66C2] px-2.5 py-0.5 text-[10px] font-bold text-sky-100 hover:text-white transition-colors shrink-0 cursor-pointer"
           >
             <PlayCircle className="h-3 w-3" />
-            <span>{isStagedPlayer ? "Next Video" : "More Videos"}</span>
+            <span>More Videos</span>
           </button>
         </div>
       </div>

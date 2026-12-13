@@ -79,9 +79,6 @@ import { ThemeColorSwitcher } from "@/components/theme/ThemeColorSwitcher"
 import { LanguageSwitcher } from "@/components/language/LanguageSwitcher"
 import { useLanguage } from "@/context/LanguageContext"
 import { useShowFeedVideosPref } from "@/lib/connectln-settings"
-import { REAL_HUMAN_PROFESSION_VIDEOS } from "@/lib/connectln-real-human-originals"
-import { EDUCATIONAL_WHEEL_TALKS } from "@/lib/connectin-videos"
-import { stageConnectLnVideo } from "@/lib/connectln-video-stage"
 
 interface ConnectLnNavbarProps {
   user: UserProfile
@@ -149,7 +146,7 @@ export function ConnectLnNavbar({
   const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(false)
   const [isSearchFocused, setIsSearchFocused] = useState(false)
-  const [searchDropdownTab, setSearchDropdownTab] = useState<'all' | 'videos' | 'members' | 'modules' | 'skills'>('all')
+  const [searchDropdownTab, setSearchDropdownTab] = useState<'all' | 'members' | 'modules' | 'skills'>('all')
   const [liveDirectoryUsers, setLiveDirectoryUsers] = useState<Array<{
     id: string
     name: string
@@ -600,69 +597,6 @@ export function ConnectLnNavbar({
     }, 550)
     return () => clearTimeout(timer)
   }, [isSearchFocused, searchQuery, matchingMembers.length, user?.name])
-
-  // Build unified searchable catalog of ALL real-human practitioner videos (Direct MP4 + PeerTube + Curated Streams)
-  const allSearchableVideos = React.useMemo(() => {
-    const directAndOpen = REAL_HUMAN_PROFESSION_VIDEOS.map((v) => ({
-      id: v.id,
-      title: v.title,
-      creatorName: v.creatorName,
-      creatorHeadline: v.creatorHeadline,
-      categoryLabel: v.categoryLabel,
-      enclaveId: v.enclaveId,
-      professionId: v.professionId,
-      caption: v.caption,
-      hashtags: v.hashtags,
-      duration: v.duration,
-      thumbnailUrl: v.thumbnailUrl,
-      serialPlate: v.serialPlate,
-      takeaways: v.takeaways,
-      directVideoUrl: v.directVideoUrl,
-      embedUrl: v.embedUrl,
-      youtubeId: undefined as string | undefined,
-      sourceProvider: v.sourceProvider as any,
-    }))
-    const wheelReal = EDUCATIONAL_WHEEL_TALKS.filter((t) => Boolean(t.youtubeId)).map((t) => ({
-      id: `wheel_${t.id}`,
-      title: t.title,
-      creatorName: t.speaker || "Verified Practitioner",
-      creatorHeadline: t.speakerTitle || t.categoryLabel,
-      categoryLabel: t.categoryLabel || "Professional Stream",
-      enclaveId: t.enclaveId || "trades_construction",
-      professionId: t.professionId || "general",
-      caption: t.summary || t.title,
-      hashtags: t.tags || [],
-      duration: t.duration || "6:00",
-      thumbnailUrl: t.thumbnailUrl || `https://i.ytimg.com/vi/${t.youtubeId}/hqdefault.jpg`,
-      serialPlate: t.serialPlate || "CLN-VID",
-      takeaways: t.takeaways || [],
-      directVideoUrl: undefined as string | undefined,
-      embedUrl: undefined as string | undefined,
-      youtubeId: t.youtubeId,
-      sourceProvider: "youtube" as any,
-    }))
-    return [...wheelReal, ...directAndOpen]
-  }, [])
-
-  // Filter real-human profession videos across all 22 enclaves by title, creator, profession, enclave & tags
-  const matchingVideos = (searchQuery.trim()
-    ? allSearchableVideos.filter((v) =>
-        matchesSearchTokens(
-          [
-            v.title,
-            v.creatorName,
-            v.creatorHeadline,
-            v.categoryLabel,
-            v.enclaveId.replace(/_/g, " "),
-            v.professionId.replace(/_/g, " "),
-            v.caption,
-            ...v.hashtags,
-          ],
-          searchQuery
-        )
-      )
-    : allSearchableVideos.slice(0, 24)
-  ).slice(0, searchDropdownTab === 'videos' ? 18 : 6)
 
   // Filter modules by query (also show top modules when browsing)
   const matchingModules = (searchQuery.trim()
@@ -1220,7 +1154,6 @@ export function ConnectLnNavbar({
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     {[
                       { id: 'all', label: 'All Results' },
-                      { id: 'videos', label: `Videos (${matchingVideos.length})` },
                       { id: 'members', label: `Members (${matchingMembers.length})` },
                       { id: 'modules', label: `Modules & Hubs (${matchingModules.length})` },
                       { id: 'skills', label: `Skills & Roles (${matchingSkillsAndRoles.length})` }
@@ -1240,88 +1173,6 @@ export function ConnectLnNavbar({
                     ))}
                   </div>
                 </div>
-
-                {/* Matching Real-Human Profession Videos Section */}
-                {(searchDropdownTab === 'all' || searchDropdownTab === 'videos') && (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400">
-                        Real-Human Videos &amp; Practitioner Streams
-                      </p>
-                      {searchDropdownTab === 'all' && matchingVideos.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setSearchDropdownTab('videos')}
-                          className="text-[10px] font-bold text-[#0A66C2] hover:underline cursor-pointer"
-                        >
-                          View All Videos →
-                        </button>
-                      )}
-                    </div>
-                    {matchingVideos.length > 0 ? (
-                      <div className="space-y-1">
-                        {matchingVideos.map((vid) => (
-                          <div
-                            key={vid.id}
-                            data-testid={`navbar-search-video-${vid.id}`}
-                            onClick={() => {
-                              stageConnectLnVideo({
-                                youtubeId: vid.youtubeId,
-                                directVideoUrl: vid.directVideoUrl,
-                                embedUrl: vid.embedUrl,
-                                sourceProvider: vid.sourceProvider,
-                                title: vid.title,
-                                speaker: vid.creatorName,
-                                speakerRole: vid.creatorHeadline,
-                                serialPlate: vid.serialPlate,
-                                durationLabel: vid.duration,
-                                description: vid.caption,
-                                takeaways: vid.takeaways,
-                                thumbnailUrl: vid.thumbnailUrl,
-                                categoryLabel: vid.categoryLabel,
-                                enclaveId: vid.enclaveId,
-                                sourceLanguage: "en",
-                                sourceLanguageLabel: "English",
-                              })
-                              setIsSearchFocused(false)
-                              setIsMobileSearchOpen(false)
-                            }}
-                            className="group flex items-center justify-between gap-2.5 rounded-xl p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="relative h-11 w-18 rounded-lg overflow-hidden bg-zinc-900 shrink-0 border border-zinc-200 dark:border-zinc-700">
-                                <img
-                                  src={vid.thumbnailUrl}
-                                  alt={vid.title}
-                                  className="h-full w-full object-cover"
-                                />
-                                <span className="absolute bottom-0.5 right-0.5 rounded bg-black/80 px-1 py-0.2 text-[8.5px] font-mono font-bold text-white">
-                                  {vid.duration}
-                                </span>
-                              </div>
-                              <div className="min-w-0">
-                                <p className="font-bold text-xs text-zinc-900 dark:text-zinc-100 group-hover:text-[#0A66C2] truncate">
-                                  {vid.title}
-                                </p>
-                                <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
-                                  {vid.creatorName} · {vid.categoryLabel}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#0A66C2] text-white px-2.5 py-1 text-[10px] font-bold shrink-0 group-hover:bg-[#004182]">
-                              <PlayCircle className="h-3 w-3" />
-                              <span>Watch</span>
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="p-2 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                        No videos matching &ldquo;{searchQuery}&rdquo;
-                      </div>
-                    )}
-                  </div>
-                )}
 
                 {/* Matching People & Members Section */}
                 {(searchDropdownTab === 'all' || searchDropdownTab === 'members') && (

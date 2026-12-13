@@ -100,8 +100,8 @@ let sharedObserver: IntersectionObserver | null = null
 const observedElements = new WeakSet<HTMLElement>()
 
 const STICKY_HEADER_HEIGHT = 52
-const MIN_AUTO_SWITCH_DWELL_MS = 2500
-const ACTIVE_VIDEO_STICKY_MIN_RATIO = 0.15
+const MIN_AUTO_SWITCH_DWELL_MS = 900
+const USER_SCROLL_RECENCY_MS = 700
 
 function getEffectiveViewportHeight(): number {
   if (typeof window === "undefined") return 800
@@ -131,12 +131,11 @@ function evaluateViewportAutoplayNow() {
   const vh = getEffectiveViewportHeight()
   const nowMs = Date.now()
 
-  // Check whether a manually started video is still visible in the viewport.
-  // Keep playing uninterrupted as long as at least 15% of the player remains on screen!
+  // Check whether a manually started video has been scrolled out of center view
   if (manualOverrideId) {
     const manualEl =
       manualOverrideElement || registeredSlots.get(manualOverrideId)?.getElement() || null
-    if (manualEl && document.body.contains(manualEl) && computeVisibleRatio(manualEl, vh) >= ACTIVE_VIDEO_STICKY_MIN_RATIO) {
+    if (manualEl && document.body.contains(manualEl) && computeVisibleRatio(manualEl, vh) >= 0.45) {
       if ((window as any).__connectlnCallSilenceActive) {
         const prevManual = registeredSlots.get(manualOverrideId)
         manualOverrideId = null
@@ -188,16 +187,20 @@ function evaluateViewportAutoplayNow() {
     }
   }
 
-  // STRICT UNINTERRUPTED PLAYBACK LOCK:
-  // Once a video slot is active and STILL visible in the viewport (>= 15% visible),
-  // NEVER interrupt or swap it to another video — even during brief network buffering or layout settling!
-  // Only switch once the user scrolls the active video out of view (< 15%) or clicks Play on a different video.
+  // ANTI-SHAKING / LAYOUT-SHIFT LOCK:
+  // If a video is currently active and comfortably visible in the viewport, NEVER switch to a sibling
+  // card just because mounting the player changed card heights (IntersectionObserver/resize feedback loop)
+  // when the user hasn't scrolled — and enforce a minimum dwell cooldown between automatic switches.
   if (currentAutoActiveId) {
     const curSlot = registeredSlots.get(currentAutoActiveId)
     const curEl = curSlot?.getElement()
     if (curEl && document.body.contains(curEl)) {
       const curVisibleRatio = computeVisibleRatio(curEl, vh)
-      if (curVisibleRatio >= ACTIVE_VIDEO_STICKY_MIN_RATIO) {
+      const userScrolledRecently = nowMs - lastUserScrollAtMs < USER_SCROLL_RECENCY_MS
+      if (curVisibleRatio >= 0.35 && !userScrolledRecently) {
+        return
+      }
+      if (curVisibleRatio >= 0.25 && nowMs - lastAutoSwitchAtMs < MIN_AUTO_SWITCH_DWELL_MS) {
         return
       }
     }
@@ -239,13 +242,22 @@ function evaluateViewportAutoplayNow() {
   }
 
   const bestSlot = bestId ? registeredSlots.get(bestId) : undefined
+  const bestIsActuallyInactive = Boolean(
+    bestId &&
+      bestId === currentAutoActiveId &&
+      bestSlot?.isActive &&
+      !bestSlot.isActive() &&
+      nowMs - lastAutoStartAtMs > 1800
+  )
 
-  if (bestId !== currentAutoActiveId) {
+  if (bestId !== currentAutoActiveId || bestIsActuallyInactive) {
     if (currentAutoActiveId && currentAutoActiveId !== bestId) {
       const prevSlot = registeredSlots.get(currentAutoActiveId)
       prevSlot?.stopAutoplay()
     }
-    lastAutoSwitchAtMs = nowMs
+    if (bestId !== currentAutoActiveId) {
+      lastAutoSwitchAtMs = nowMs
+    }
     currentAutoActiveId = bestId
     if (retryWatchdogTimer !== null) {
       window.clearTimeout(retryWatchdogTimer)
@@ -255,7 +267,7 @@ function evaluateViewportAutoplayNow() {
       lastAutoStartAtMs = nowMs
       notifyExclusiveVideoPlay(bestId)
       bestSlot.startAutoplay()
-      // Mobile / iPhone buffering watchdog: if iOS Safari was still buffering on initial start,
+      // Mobile / iPhone buffering watchdog: if iOS Safari was still buffering or finishing momentum layout,
       // re-kick playback once after 650ms while this slot is still the active in-view target.
       const expectedId = bestId
       retryWatchdogTimer = window.setTimeout(() => {
@@ -289,17 +301,18 @@ function requestDebouncedObserverEvaluation() {
 }
 
 function handleCapturedScroll(e: Event) {
-  // ONLY react to main page / window scrolling — ignore inner scrollable containers
-  // (carousels, tickers, comments, sidebars, dropdowns) so scrolling an inner panel never hijacks a playing video!
+  // Ignore horizontal-only carousel scrolls (e.g. The Wheel track / discipline strip) so they never thrash video playback or trigger reflows
   const target = e.target
   if (
     target &&
     target !== document &&
     target !== window &&
+    target instanceof HTMLElement &&
     target !== document.documentElement &&
     target !== document.body
   ) {
-    return
+    const canScrollVertically = target.scrollHeight > target.clientHeight + 4
+    if (!canScrollVertically) return
   }
   lastUserScrollAtMs = Date.now()
   requestViewportAutoplayEvaluation()
@@ -368,23 +381,8 @@ function ensureGlobalListeners() {
       return
     }
     // If an unregistered player (such as Noctis Frontiers modal or Staged Video modal) took exclusive audio focus,
-    // stop and release any background viewport slot — EXCEPT when the firing `<video>`/`<iframe>` actually lives
-    // INSIDE the currently active slot's DOM element (e.g. a child ConnectLnStudioPlayer inside a registered card)!
+    // stop and release any background viewport slot immediately so two voices NEVER play together!
     if (!registeredSlots.has(id)) {
-      let belongsToActiveSlot = false
-      try {
-        const mediaEl = document.querySelector(`[data-connectln-player-id="${id.replace(/"/g, '\\"')}"]`)
-        if (mediaEl) {
-          const activeSlotEl = currentAutoActiveId ? registeredSlots.get(currentAutoActiveId)?.getElement() : null
-          const manualEl =
-            manualOverrideElement || (manualOverrideId ? registeredSlots.get(manualOverrideId)?.getElement() : null)
-          if ((activeSlotEl && activeSlotEl.contains(mediaEl)) || (manualEl && manualEl.contains(mediaEl))) {
-            belongsToActiveSlot = true
-          }
-        }
-      } catch {}
-      if (belongsToActiveSlot) return
-
       if (currentAutoActiveId) {
         const prev = registeredSlots.get(currentAutoActiveId)
         currentAutoActiveId = null
@@ -401,6 +399,14 @@ function ensureGlobalListeners() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") requestViewportAutoplayEvaluation()
   })
+  window.addEventListener(
+    "click",
+    () => {
+      window.setTimeout(requestViewportAutoplayEvaluation, 140)
+      window.setTimeout(requestViewportAutoplayEvaluation, 400)
+    },
+    { passive: true }
+  )
 
   if ("IntersectionObserver" in window) {
     sharedObserver = new IntersectionObserver(

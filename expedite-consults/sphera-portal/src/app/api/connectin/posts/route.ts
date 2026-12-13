@@ -79,75 +79,8 @@ function healBlankVideoPost<T extends Record<string, any>>(post: T): T {
   }
 }
 
-const POSTS_API_CACHE_TTL_MS = 30_000
-const gPostsApi = globalThis as unknown as {
-  __connectlnPostsApiCache?: {
-    ts: number
-    payload: {
-      success: true
-      posts: Record<string, any>[]
-      interactions: Record<string, any>
-      mongoConnected: boolean
-    }
-  } | null
-}
-
-function invalidatePostsApiCache() {
-  gPostsApi.__connectlnPostsApiCache = null
-}
-
-function offloadHeavyInlineDataUri<T extends Record<string, any>>(post: T): T {
-  const pid = encodeURIComponent(String(post.id || ""))
-  if (!pid) return post
-  let next: Record<string, any> = post
-
-  const mediaUrl = typeof post?.media?.url === "string" ? post.media.url : ""
-  if (mediaUrl.startsWith("data:image/") && mediaUrl.length > 16_384) {
-    next = {
-      ...next,
-      media: {
-        ...next.media,
-        url: `/api/connectin/posts/media/${pid}?field=media`,
-      },
-    }
-  }
-  const thumbUrl = typeof next?.media?.thumbnailUrl === "string" ? next.media.thumbnailUrl : ""
-  if (thumbUrl.startsWith("data:image/") && thumbUrl.length > 16_384) {
-    next = {
-      ...next,
-      media: {
-        ...next.media,
-        thumbnailUrl: `/api/connectin/posts/media/${pid}?field=thumb`,
-      },
-    }
-  }
-  const avatarUrl = typeof next?.author?.avatar === "string" ? next.author.avatar : ""
-  if (avatarUrl.startsWith("data:image/") && avatarUrl.length > 16_384) {
-    next = {
-      ...next,
-      author: {
-        ...next.author,
-        avatar: `/api/connectin/posts/media/${pid}?field=avatar`,
-      },
-    }
-  }
-  return next as T
-}
-
 export async function GET() {
   try {
-    const now = Date.now()
-    const cached = gPostsApi.__connectlnPostsApiCache
-    if (cached && now - cached.ts < POSTS_API_CACHE_TTL_MS) {
-      return NextResponse.json(cached.payload, {
-        headers: {
-          "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60",
-          "X-ConnectLn-Cache": "HIT",
-          ...CORS_HEADERS,
-        },
-      })
-    }
-
     const [{ posts: cloudPosts, interactions, mongoConnected }] = await Promise.all([
       listConnectLnSharedPostsAndInteractions(),
     ])
@@ -156,23 +89,17 @@ export async function GET() {
     const combinedPosts = [
       ...cloudPosts,
       ...memoryPosts.filter((mp) => mp?.id && !seenIds.has(String(mp.id))),
-    ].map((p) => offloadHeavyInlineDataUri(healBlankVideoPost(p as Record<string, any>)))
+    ].map((p) => healBlankVideoPost(p as Record<string, any>))
 
-    const payload = {
-      success: true as const,
-      posts: combinedPosts,
-      interactions,
-      mongoConnected,
-    }
-    gPostsApi.__connectlnPostsApiCache = { ts: now, payload }
-
-    return NextResponse.json(payload, {
-      headers: {
-        "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60",
-        "X-ConnectLn-Cache": "MISS",
-        ...CORS_HEADERS,
+    return NextResponse.json(
+      {
+        success: true,
+        posts: combinedPosts,
+        interactions,
+        mongoConnected,
       },
-    })
+      { headers: { "Cache-Control": "no-store, max-age=0", ...CORS_HEADERS } }
+    )
   } catch {
     return NextResponse.json(
       { error: "Failed to fetch posts" },
@@ -182,7 +109,6 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  invalidatePostsApiCache()
   try {
     const body = await req.json()
     const incomingFullPost = body?.post && typeof body.post === "object" ? body.post : null
@@ -382,7 +308,6 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  invalidatePostsApiCache()
   try {
     const body = await req.json()
     const postId = String(body?.postId || "").trim()
@@ -523,7 +448,6 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  invalidatePostsApiCache()
   try {
     const { searchParams } = new URL(req.url)
     const id = String(searchParams.get("id") || "").trim()

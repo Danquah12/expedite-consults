@@ -193,7 +193,7 @@ export const DEFAULT_HOME_DISPLAY_CONFIG: HomeDisplayConfig = {
   professionFeedRatio: 75,
 }
 
-export const HOME_DISPLAY_CONFIG_STORAGE_KEY = "connectln_global_home_display_config_v2"
+export const HOME_DISPLAY_CONFIG_STORAGE_KEY = "connectln_global_home_display_config_v1"
 export const HOME_DISPLAY_CONFIG_EVENT = "connectln-home-display-config-updated"
 
 export function normalizeHomeDisplayConfig(raw: any): HomeDisplayConfig {

@@ -519,7 +519,7 @@ const crossPlatformSharing = [
   { name: "LinkedIn", icon: "💼" },
   { name: "X", icon: "✕" },
   { name: "Facebook", icon: "📘" },
-  { name: "ConnectLn Shorts", icon: "🎬" },
+  { name: "YouTube Shorts", icon: "🎬" },
 ];
 
 /* ─── Badge component ─── */

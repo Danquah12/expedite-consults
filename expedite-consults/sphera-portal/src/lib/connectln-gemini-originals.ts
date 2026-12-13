@@ -1638,8 +1638,7 @@ export function buildGeminiOriginalFeedPosts(): Post[] {
     media: {
       type: "video",
       url: item.mp4Url,
-      directVideoUrl: item.mp4Url,
-      sourceProvider: "connectln_native",
+      youtubeId: item.youtubeId,
       thumbnailUrl: item.posterUrl,
       title: item.title,
       description: `${item.title} · ConnectLn Studio 1080p Original`,

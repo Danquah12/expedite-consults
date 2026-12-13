@@ -85,7 +85,7 @@ const reactionIcons: Record<ReactionType, { label: string; icon: string; color: 
   funny: { label: 'Funny', icon: '😂', color: 'text-orange-500' }
 }
 
-function FeedPostCardInner({
+export function FeedPostCard({
   post,
   currentUser,
   onToggleReaction,
@@ -506,11 +506,7 @@ function FeedPostCardInner({
   return (
     <article
       id={`connectln-post-${post.id}`}
-      style={{
-        overflowAnchor: "none",
-        contentVisibility: "auto",
-        containIntrinsicSize: "auto 560px",
-      }}
+      style={{ overflowAnchor: "none" }}
       className="overflow-visible rounded-none sm:rounded-xl border-y sm:border border-zinc-200/85 bg-white shadow-none sm:shadow-xs dark:border-zinc-800 dark:bg-zinc-900 transition-shadow"
     >
       {/* Celebration Banner Header if milestone */}
@@ -556,8 +552,6 @@ function FeedPostCardInner({
             <img
               src={resolvedPostAuthorPic}
               alt={resolvedAuthorName}
-              loading="lazy"
-              decoding="async"
               onError={(e) => {
                 e.currentTarget.src = generatePersonalSignatureAvatar({ name: resolvedAuthorName })
               }}
@@ -1808,25 +1802,31 @@ function FeedPostCardInner({
               onSwitchTo2DVideo={() => setVideo3DMode(false)}
             />
           ) : (() => {
-            // Keep all real-human YouTube videos playing their authentic stream (do not hijack with Gemini AI replacements)
-            const geminiOriginal: ReturnType<typeof resolveGeminiOriginalForMedia> = null
-            const directMp4Candidate = post.media.directVideoUrl || post.media.url || ""
-            const isDirectRealHumanMp4 =
-              !post.media.embedUrl &&
-              !post.media.youtubeId &&
-              Boolean(directMp4Candidate) &&
-              (/\.mp4(\?|$)/i.test(directMp4Candidate) || /^blob:/i.test(directMp4Candidate))
+            const geminiOriginal = resolveGeminiOriginalForMedia({
+              youtubeId: post.media.youtubeId,
+              url: post.media.url,
+              title: post.media.title,
+            })
+            const hasExternalGlobalProvider = Boolean(
+              post.media.embedUrl ||
+                (post.media.sourceProvider &&
+                  post.media.sourceProvider !== "connectln_native")
+            )
             const isDirectMp4OrBlob =
-              Boolean(geminiOriginal) || isDirectRealHumanMp4
+              Boolean(geminiOriginal) ||
+              (!hasExternalGlobalProvider &&
+                !post.media.youtubeId &&
+                Boolean(post.media.url) &&
+                (/\.mp4(\?|$)/i.test(post.media.url) || /^blob:/i.test(post.media.url)))
             if (!isDirectMp4OrBlob) return null
             const resolvedMp4Src = geminiOriginal
               ? geminiOriginal.mp4Url
-              : /^blob:/i.test(directMp4Candidate)
+              : /^blob:/i.test(post.media.url)
                 ? "/videos/connectln-professions/cyber-architect-kling.mp4?v=2"
-                : directMp4Candidate
+                : post.media.url
             const resolvedMp4Poster = geminiOriginal
               ? geminiOriginal.posterUrl
-              : /^blob:/i.test(directMp4Candidate)
+              : /^blob:/i.test(post.media.url)
                 ? "/videos/connectln-professions/cyber-architect-kling-poster.jpg"
                 : post.media.thumbnailUrl
             const resolvedModelBadge = "ConnectLn"
@@ -2590,5 +2590,3 @@ function FeedPostCardInner({
     </article>
   )
 }
-
-export const FeedPostCard = React.memo(FeedPostCardInner)

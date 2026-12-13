@@ -159,7 +159,7 @@ function detectMediaFormatLabel(raw?: string, fallback = 'MP4'): string {
 function getPlatformBadgeLabel(platform?: StatusSourcePlatform): string {
     switch (platform) {
         case 'YouTube':
-            return '▶️ Video Stream';
+            return '▶️ YouTube';
         case 'WhatsApp':
             return '💬 WhatsApp';
         case 'TikTok':
@@ -3348,7 +3348,7 @@ export function WhatsAppModeWorkspace({
                     /https?:\/\/([^/]+\.)?(youtube\.com|youtu\.be|facebook\.com|fb\.watch|tiktok\.com)/i.test(cleanUrl);
                 if (isUnsupportedSocialLink) {
                     triggerToast(
-                        '⚠️ Please paste a valid video stream, playlist, Facebook Video/Reel, or TikTok Video URL.'
+                        '⚠️ Please paste a valid YouTube video/Shorts/Music Playlist, Facebook Video/Reel, or TikTok Video URL.'
                     );
                     return;
                 }
@@ -3902,7 +3902,7 @@ export function WhatsAppModeWorkspace({
                                 setStatusComposerMode('series');
                             }}
                             style={{ color: '#FBF8F3' }}
-                            title="Upload video links, social streams & multi-format Status media"
+                            title="Upload YouTube, Facebook, TikTok video links & multi-format Status media"
                             className="px-2.5 py-1.5 rounded-xl bg-[#7C4225] hover:bg-[#5E3119] text-[11px] font-bold cursor-pointer transition-colors shrink-0 shadow-2xs"
                         >
                             + Upload Status
@@ -4109,7 +4109,7 @@ export function WhatsAppModeWorkspace({
                             {/* 4-Mode Upload Type Switcher */}
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1 rounded-xl bg-[#EFE8DA] border border-[#DDD3C2]">
                                 {[
-                                    { id: 'series' as const, label: '📺 Video Links & Series' },
+                                    { id: 'series' as const, label: '📺 YouTube / FB / TikTok & Series' },
                                     { id: 'video' as const, label: '🎬🎵 Videos, Links & Music' },
                                     { id: 'photo' as const, label: '🖼️ Upload Pictures' },
                                     { id: 'info' as const, label: '📋 Status Info' },
@@ -4137,10 +4137,10 @@ export function WhatsAppModeWorkspace({
                                         <div className="flex items-start justify-between gap-3 flex-wrap">
                                             <div>
                                                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#5E3119]">
-                                                    Playable Video &amp; Social Status Series
+                                                    Playable YouTube, Facebook &amp; TikTok Status Series
                                                 </p>
                                                 <p className="text-[11px] text-[#6B5A45] mt-0.5">
-                                                    Paste any <strong>Video Stream</strong>, <strong>Audio Playlist</strong>, <strong>Facebook</strong> (video, watch, reel), or <strong>TikTok</strong> link—or upload local videos, music &amp; pictures—to play directly inside Status for all users.
+                                                    Paste any <strong>YouTube</strong> (watch, Shorts, youtu.be), <strong>YouTube Music &amp; Playlists</strong> (<code className="px-1 bg-[#EFE8DA] rounded">music.youtube.com/playlist?list=...</code>), <strong>Facebook</strong> (video, watch, reel, fb.watch), or <strong>TikTok</strong> link—or upload local videos, music &amp; pictures—to play directly inside Status for all users.
                                                 </p>
                                             </div>
                                         </div>
@@ -4148,14 +4148,15 @@ export function WhatsAppModeWorkspace({
                                         {/* Prominent Social Video Link Importer */}
                                         <div className="space-y-2 rounded-xl border-2 border-[#BC9675] bg-[#FBF8F3] p-3.5">
                                             <label className="block text-xs font-extrabold text-[#5E3119]">
-                                                Paste Video Stream, Playlist, Facebook, or TikTok Links (one per line)
+                                                Paste YouTube, YouTube Music Playlist, Facebook, or TikTok Links (one per line)
                                             </label>
                                             <textarea
                                                 rows={3}
                                                 value={seriesBatchUrlsText}
                                                 onChange={(e) => setSeriesBatchUrlsText(e.target.value)}
                                                 placeholder={
-                                                    'Paste any video or playlist link | Optional Custom Title\n' +
+                                                    'https://music.youtube.com/playlist?list=... | Worship Playlist\n' +
+                                                    'https://www.youtube.com/watch?v=... | Optional Custom Title\n' +
                                                     'https://www.facebook.com/watch/?v=... or https://www.tiktok.com/@username/video/...'
                                                 }
                                                 className="w-full rounded-xl border border-[#D0C4AE] bg-white px-3 py-2 text-xs text-[#2A1E12] focus:outline-none focus:ring-2 focus:ring-[#7C4225]"
@@ -4182,7 +4183,7 @@ export function WhatsAppModeWorkspace({
                                                 Default Source Platform Tag (for uploaded local files)
                                             </label>
                                             <div className="flex items-center gap-2 flex-wrap">
-                                                {(['ConnectLn', 'TikTok', 'Facebook', 'WhatsApp'] as const).map((platform) => (
+                                                {(['YouTube', 'TikTok', 'Facebook', 'WhatsApp', 'ConnectLn'] as const).map((platform) => (
                                                     <button
                                                         key={platform}
                                                         type="button"
@@ -4496,7 +4497,7 @@ export function WhatsAppModeWorkspace({
                                                 Select one or multiple pictures from your device (WhatsApp/TikTok/Facebook exports supported — all added to YOUR Status Box)
                                             </p>
                                             <div className="flex items-center justify-center gap-1.5 flex-wrap pb-1">
-                                                {(['ConnectLn', 'WhatsApp', 'TikTok', 'Facebook'] as const).map((platform) => (
+                                                {(['YouTube', 'WhatsApp', 'TikTok', 'Facebook', 'ConnectLn'] as const).map((platform) => (
                                                     <button
                                                         key={platform}
                                                         type="button"
@@ -4602,7 +4603,7 @@ export function WhatsAppModeWorkspace({
                                                 Upload full videos (MP4/MOV/WEBM/MKV/3GP) or full music tracks (MP3/WAV/M4A/FLAC/OGG) — played 100% end-to-end in YOUR Status Box
                                             </p>
                                             <div className="flex items-center justify-center gap-1.5 flex-wrap pb-1">
-                                                {(['ConnectLn', 'TikTok', 'Facebook', 'WhatsApp'] as const).map((platform) => (
+                                                {(['YouTube', 'TikTok', 'Facebook', 'WhatsApp', 'ConnectLn'] as const).map((platform) => (
                                                     <button
                                                         key={platform}
                                                         type="button"
@@ -4663,7 +4664,7 @@ export function WhatsAppModeWorkspace({
 
                                         <div className="space-y-1.5">
                                             <label className="block text-xs font-bold text-[#57534E]">
-                                                Paste a video stream, playlist, Facebook, TikTok, or MP4/MP3 link — or pick a preset below:
+                                                Paste a YouTube, YouTube Music Playlist, Facebook, TikTok, or MP4/MP3 link — or pick a preset below:
                                             </label>
                                             <div className="flex flex-wrap gap-1.5">
                                                 {STATUS_VIDEO_PRESETS.map((preset) => (
@@ -5745,7 +5746,7 @@ export function WhatsAppModeWorkspace({
                                         style={{ color: '#FBF8F3' }}
                                         className="rounded-xl bg-[#7C4225] hover:bg-[#5E3119] text-[#FBF8F3] px-4 py-2 text-xs font-bold cursor-pointer transition-colors"
                                     >
-                                        📺 + Upload Video Links &amp; Series
+                                        📺 + Upload YouTube / FB / TikTok &amp; Series
                                     </button>
                                     <button
                                         type="button"

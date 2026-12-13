@@ -60,59 +60,13 @@ import { UserProfile } from "@/lib/connectln-data"
 // Home Tab hosts The Wheel profession videos exclusively
 import { VideoShareBanner } from "@/components/connectln/VideoShareBanner"
 import { ConnectLnStudioPlayer, CONNECTLN_VIDEO_PLAY_EVENT, notifyExclusiveVideoPlay } from "@/components/connectln/ConnectLnStudioPlayer"
-import { registerViewportVideoSlot, notifyManualVideoOverride } from "@/lib/connectln-settings"
+import { registerViewportVideoSlot } from "@/lib/connectln-settings"
 import { LiveHarvestedMediaShowcase } from "@/components/connectln/LiveHarvestedMediaShowcase"
 import {
   getStoredHarvestedItemsForDestination,
   HARVESTER_EVENT_NAME,
   HarvestedMediaItem,
 } from "@/lib/connectin-media-harvester"
-import {
-  REAL_HUMAN_PROFESSION_VIDEOS,
-  type RealHumanProfessionVideoItem,
-} from "@/lib/connectln-real-human-originals"
-
-function parseDurationToSeconds(dur: string): number {
-  const parts = String(dur || "4:00").split(":").map((n) => parseInt(n, 10) || 0)
-  if (parts.length === 2) return parts[0] * 60 + parts[1]
-  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2]
-  return 240
-}
-
-function convertRealHumanToMediaVideo(item: RealHumanProfessionVideoItem): MediaVideoItem {
-  const secs = parseDurationToSeconds(item.duration)
-  return {
-    id: `rh_media_${item.id}`,
-    title: item.title,
-    channelName: item.creatorName,
-    channelAvatar: item.creatorAvatar,
-    channelRole: item.creatorHeadline,
-    channelFollowers: item.followersText,
-    isVerifiedChannel: true,
-    thumbnail: item.thumbnailUrl,
-    videoUrl: item.directVideoUrl || "",
-    duration: item.duration,
-    durationSeconds: secs,
-    views: `${Math.max(4, Math.round(item.likesBase / 32))}K views`,
-    uploadTimeAgo: "Real Practitioner Video",
-    category: "Technical Walkthrough",
-    visibility: "Public",
-    likesCount: item.likesBase,
-    commentsCount: item.commentsBase,
-    description: item.caption,
-    chapters: (item.takeaways || []).slice(0, 3).map((t, idx) => ({
-      timestamp: `0${idx}:00`,
-      seconds: idx * 45,
-      title: t.slice(0, 72),
-    })),
-    transcript: (item.takeaways || []).map((t, idx) => ({
-      timestamp: `0${idx}:15`,
-      seconds: idx * 45 + 15,
-      speaker: item.creatorName,
-      text: t,
-    })),
-  }
-}
 
 function convertHarvestedToMediaVideo(item: HarvestedMediaItem): MediaVideoItem {
   return {
@@ -174,7 +128,7 @@ export function MediaView({
 
   const [videos, setVideos] = useState<MediaVideoItem[]>(initialVideos)
   const [selectedVideo, setSelectedVideo] = useState<MediaVideoItem | null>(initialVideos[0] || null)
-  const [isPlaying, setIsPlaying] = useState(true)
+  const [isPlaying, setIsPlaying] = useState(false)
   const [stageHighlightFlash, setStageHighlightFlash] = useState(false)
   const mediaPlayerIdRef = useRef<string>(`media-view-${Math.random().toString(36).slice(2, 10)}`)
   const mediaStageRef = useRef<HTMLDivElement>(null)
@@ -196,7 +150,7 @@ export function MediaView({
   }
 
   useEffect(() => {
-    if (!selectedVideo?.youtubeId && !selectedVideo?.videoUrl) return
+    if (!selectedVideo?.youtubeId) return
     return registerViewportVideoSlot({
       id: mediaPlayerIdRef.current,
       getElement: () => mediaStageRef.current,
@@ -207,7 +161,7 @@ export function MediaView({
         setIsPlaying(false)
       },
     })
-  }, [selectedVideo?.id, selectedVideo?.youtubeId, selectedVideo?.videoUrl, activeMediaTab])
+  }, [selectedVideo?.id, selectedVideo?.youtubeId, activeMediaTab])
 
   useEffect(() => {
     if (isPlaying) {
@@ -218,27 +172,16 @@ export function MediaView({
   useEffect(() => {
     const syncMediaVideosFromHarvester = (switchToNewest: boolean = false) => {
       const encVideos = getEnclaveMediaVideos(enclaveId)
-      const directRealHumanVideos = [...REAL_HUMAN_PROFESSION_VIDEOS]
-        .filter((v) => Boolean(v.directVideoUrl))
-        .sort((a, b) => {
-          const aMatch = enclaveId && a.enclaveId === enclaveId ? 1 : 0
-          const bMatch = enclaveId && b.enclaveId === enclaveId ? 1 : 0
-          return bMatch - aMatch
-        })
-        .map(convertRealHumanToMediaVideo)
       const harvestedVideos = getStoredHarvestedItemsForDestination("media")
         .filter((i) => i.kind === "video")
         .slice(0, 8)
         .map(convertHarvestedToMediaVideo)
       const seenYt = new Set<string>()
-      const seenUrl = new Set<string>()
       const mergedVideos: MediaVideoItem[] = []
-      for (const v of [...directRealHumanVideos, ...harvestedVideos, ...encVideos]) {
+      for (const v of [...harvestedVideos, ...encVideos]) {
         if (!v) continue
         if (v.youtubeId && seenYt.has(v.youtubeId)) continue
-        if (v.videoUrl && seenUrl.has(v.videoUrl)) continue
         if (v.youtubeId) seenYt.add(v.youtubeId)
-        if (v.videoUrl) seenUrl.add(v.videoUrl)
         mergedVideos.push(v)
       }
       setVideos(mergedVideos)
@@ -249,7 +192,7 @@ export function MediaView({
       }
     }
     syncMediaVideosFromHarvester(true)
-    const timer = window.setTimeout(() => syncMediaVideosFromHarvester(false), 20)
+    const timer = window.setTimeout(() => syncMediaVideosFromHarvester(true), 20)
     const handleHarvesterEvent = () => syncMediaVideosFromHarvester(false)
     window.addEventListener(HARVESTER_EVENT_NAME, handleHarvesterEvent)
     return () => {
@@ -630,12 +573,21 @@ export function MediaView({
               >
                 {/* Video Player Display Container */}
                 <div ref={mediaStageRef} data-testid="mediaview-video-stage" className="relative w-full max-w-[860px] mx-auto aspect-[860/496] bg-slate-950 overflow-hidden group scroll-mt-20">
-                  {isPlaying && (selectedVideo.videoUrl || selectedVideo.youtubeId) ? (
+                  {isPlaying && selectedVideo.videoUrl && !selectedVideo.youtubeId ? (
+                    <video
+                      key={`${selectedVideo.id}-${selectedVideo.videoUrl}`}
+                      src={selectedVideo.videoUrl}
+                      poster={selectedVideo.thumbnail}
+                      controls
+                      autoPlay
+                      playsInline
+                      className="h-full w-full object-cover bg-black"
+                    />
+                  ) : isPlaying && selectedVideo.youtubeId ? (
+                    <>
                     <ConnectLnStudioPlayer
-                      key={`${selectedVideo.id}-${selectedVideo.videoUrl || selectedVideo.youtubeId}`}
+                      key={`${selectedVideo.id}-${selectedVideo.youtubeId}`}
                       youtubeId={selectedVideo.youtubeId}
-                      directVideoUrl={selectedVideo.videoUrl && !selectedVideo.youtubeId ? selectedVideo.videoUrl : undefined}
-                      thumbnailUrl={selectedVideo.thumbnail}
                       title={selectedVideo?.title || ''}
                       serialPlate={`MEDIA-${selectedVideo.id.toUpperCase()}`}
                       speaker={selectedVideo.channelName}
@@ -646,6 +598,18 @@ export function MediaView({
                       onExclusiveStop={() => setIsPlaying(false)}
                       className="h-full w-full"
                     />
+                    {false ? <iframe
+                      src={`https://www.youtube.com/embed/${selectedVideo?.youtubeId || ''}?autoplay=1&rel=0`}
+                      title={selectedVideo?.title || ''}
+                      className="h-full w-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    /> : null}
+                    {/* comment-start
+                      allowFullScreen
+                    />
+                    */}
+                    </>
                   ) : (
                     <>
                       <img
@@ -669,16 +633,7 @@ export function MediaView({
                         {/* Center Play/Pause Trigger */}
                         <div className="flex items-center justify-center">
                           <button
-                            onClick={() => {
-                              const next = !isPlaying
-                              if (next) {
-                                notifyManualVideoOverride(mediaPlayerIdRef.current, mediaStageRef.current)
-                                notifyExclusiveVideoPlay(mediaPlayerIdRef.current)
-                              } else {
-                                notifyManualVideoOverride(null)
-                              }
-                              setIsPlaying(next)
-                            }}
+                            onClick={() => setIsPlaying(!isPlaying)}
                             className="h-16 w-16 rounded-full bg-white/90 hover:bg-white text-zinc-950 flex items-center justify-center shadow-2xl transition-transform hover:scale-110 cursor-pointer"
                           >
                             {isPlaying ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current ml-1" />}
@@ -1018,7 +973,6 @@ export function MediaView({
                     setSelectedVideo(vid)
                     setCurrentPlaybackSeconds(0)
                     setIsPlaying(true)
-                    notifyManualVideoOverride(mediaPlayerIdRef.current, mediaStageRef.current)
                     notifyExclusiveVideoPlay(mediaPlayerIdRef.current)
                     jumpVideoStageIntoView()
                   }}

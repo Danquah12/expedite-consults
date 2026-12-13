@@ -1377,7 +1377,7 @@ export function ConnectLnStudiesCatalogView({
                           className="rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-bold text-zinc-700 dark:text-zinc-300 cursor-pointer"
                         >
                           {useMp4Fallback
-                            ? "Switch to ConnectLn Masterclass Stream"
+                            ? "Switch to YouTube Masterclass Stream"
                             : "Switch to MIT OCW Open MP4 Stream"}
                         </button>
                       </div>

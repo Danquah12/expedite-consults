@@ -147,50 +147,20 @@ export function AutoPlayInViewVideo({
   const activeTakeaways = inlineOverride?.takeaways || takeaways
 
   const [isPlaying, setIsPlaying] = useState(false)
-  const [isNearViewport, setIsNearViewport] = useState(true)
   const [isMuted, setIsMuted] = useState(false)
   const [isTranslatingDuck, setIsTranslatingDuck] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(35)
-  const [adPhase, setAdPhase] = useState<"none" | "preroll" | "midroll" | "endroll">("none")
-  const adPhaseRef = useRef<"none" | "preroll" | "midroll" | "endroll">("none")
-  const preRollDoneRef = useRef(false)
+  const [adPhase, setAdPhase] = useState<"none" | "midroll" | "endroll">("none")
+  const adPhaseRef = useRef<"none" | "midroll" | "endroll">("none")
   const midRollDoneRef = useRef(false)
   const endRollDoneRef = useRef(false)
-  const pendingPlayOnMountRef = useRef(false)
   adPhaseRef.current = adPhase
 
   useEffect(() => {
-    setFailedSrc(false)
-  }, [src])
-
-  // Release hardware H.264 decoders for far-offscreen cards (> 320px away) so Chrome never hits
-  // its 6–8 simultaneous decoder limit (which caused lagging and unplayable AI videos!).
-  useEffect(() => {
-    if (useSharedMobile || typeof IntersectionObserver === "undefined") {
-      setIsNearViewport(true)
-      return
-    }
-    const el = containerRef.current
-    if (!el) return
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0]
-        if (!entry) return
-        setIsNearViewport(entry.isIntersecting)
-      },
-      { rootMargin: "320px 0px", threshold: 0 }
-    )
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [useSharedMobile])
-
-  useEffect(() => {
-    preRollDoneRef.current = false
     midRollDoneRef.current = false
     endRollDoneRef.current = false
     resumeTimeRef.current = 0
-    adPhaseRef.current = "none"
     setAdPhase("none")
     void loadUnifiedSponsoredCatalog()
   }, [activeSrc])
@@ -221,53 +191,10 @@ export function AutoPlayInViewVideo({
         onTimeUpdate: (vid) => {
           const t = vid.currentTime || 0
           resumeTimeRef.current = t
-          const d = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration
           const now = performance.now()
           if (now - lastTimeEmitRef.current >= 320) {
             lastTimeEmitRef.current = now
             setCurrentTime(t)
-          }
-          // Mid-roll full VibeLoop / Bazaar video advert (50% for clips 10s–69s, 30s for longer videos)
-          const midTarget = d >= 70 ? 30 : d * 0.5
-          if (
-            !midRollDoneRef.current &&
-            adPhaseRef.current === "none" &&
-            isInFocusRef.current &&
-            d >= 10 &&
-            t >= midTarget &&
-            t < d - 2.5
-          ) {
-            midRollDoneRef.current = true
-            adPhaseRef.current = "midroll"
-            programmaticPauseRef.current = true
-            try {
-              vid.pause()
-            } catch {}
-            window.setTimeout(() => {
-              programmaticPauseRef.current = false
-            }, 80)
-            setAdPhase("midroll")
-            return
-          }
-          // Pre-end full VibeLoop / Bazaar advert right when video is about to complete (~last 2.5s)
-          if (
-            !endRollDoneRef.current &&
-            adPhaseRef.current === "none" &&
-            isInFocusRef.current &&
-            d >= 10 &&
-            t >= d - 2.5
-          ) {
-            endRollDoneRef.current = true
-            adPhaseRef.current = "endroll"
-            programmaticPauseRef.current = true
-            try {
-              vid.pause()
-            } catch {}
-            window.setTimeout(() => {
-              programmaticPauseRef.current = false
-            }, 80)
-            setAdPhase("endroll")
-            return
           }
         },
         onEnded: () => {
@@ -519,11 +446,7 @@ export function AutoPlayInViewVideo({
       }
 
       const v = videoRef.current
-      if (!v) {
-        pendingPlayOnMountRef.current = true
-        setIsNearViewport(true)
-        return
-      }
+      if (!v) return
 
       // If already playing in focus, ensure speaker is enabled automatically when not translating/in-call
       if (!v.paused && !v.ended) {
@@ -605,7 +528,6 @@ export function AutoPlayInViewVideo({
       stopAutoplay,
       isActive: () => {
         if (adPhaseRef.current !== "none") return true
-        if (isInFocusRef.current && !userPausedInViewRef.current) return true
         const v = videoRef.current
         return Boolean(v && !v.paused && !v.ended)
       },
@@ -619,43 +541,15 @@ export function AutoPlayInViewVideo({
         return
       }
       const v = videoRef.current
-      if (v && !v.paused) {
+      if (v) {
         try {
-          v.pause()
+          if (!v.paused) v.pause()
+          v.removeAttribute("src")
+          v.load()
         } catch {}
       }
     }
   }, [resolvedSlotId, activeSrc, useSharedMobile])
-
-  // If play was requested right as an offscreen card mounted its <video>, trigger playback immediately
-  useEffect(() => {
-    if (!isNearViewport || useSharedMobile || !pendingPlayOnMountRef.current) return
-    const v = videoRef.current
-    if (!v) return
-    pendingPlayOnMountRef.current = false
-    const translating = isTargetNonEnglish()
-    const callSilent = Boolean((window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive)
-    silenceOtherMedia(v, translating)
-    programmaticPlayRef.current = true
-    safeAutoPlayVideo(v, {
-      wantMuted: translating || callSilent || userManuallyMutedRef.current,
-      shouldStillPlay: () => isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none",
-      onMuteChange: (muted) => {
-        programmaticMuteRef.current = true
-        setIsMuted(muted)
-        window.setTimeout(() => {
-          programmaticMuteRef.current = false
-        }, 60)
-      },
-      onPlaying: (muted) => {
-        setIsMuted(muted)
-        setIsPlaying(true)
-      },
-    })
-    window.setTimeout(() => {
-      programmaticPlayRef.current = false
-    }, 150)
-  }, [isNearViewport, useSharedMobile, activeSrc])
 
   // Immediately enable speaker for whichever AI video is currently in focus on the first user gesture
   // (or when audio is unlocked elsewhere on the page) so AI videos never stay stuck muted!
@@ -686,11 +580,7 @@ export function AutoPlayInViewVideo({
         if (w.__connectlnActiveVideoPlayerId && w.__connectlnActiveVideoPlayerId !== resolvedSlotId) return
       }
       const v = videoRef.current
-      if (!v) {
-        pendingPlayOnMountRef.current = true
-        setIsNearViewport(true)
-        return
-      }
+      if (!v) return
       if (!v.muted && v.volume > 0) return
       const focusedNow = isInFocusRef.current && !v.paused && !v.ended
       if (!focusedNow || userManuallyMutedRef.current || isTargetNonEnglish()) return
@@ -859,7 +749,7 @@ export function AutoPlayInViewVideo({
 
         {useSharedMobile ? (
           <>
-            {activePoster && !isPlaying && (
+            {activePoster && (
               <img
                 src={activePoster}
                 alt={activeTitle}
@@ -868,20 +758,9 @@ export function AutoPlayInViewVideo({
             )}
             <div
               ref={mobileHostRef}
-              className={`relative z-[1] h-full w-full ${isPlaying ? "bg-black" : "bg-transparent"}`}
+              className="relative z-[1] h-full w-full bg-black"
             />
           </>
-        ) : !(isNearViewport || isPlaying || adPhase !== "none") ? (
-          <div className="relative h-full w-full bg-black">
-            {activePoster && (
-              <img
-                src={activePoster}
-                alt={activeTitle}
-                loading="lazy"
-                className="h-full w-full object-cover bg-black"
-              />
-            )}
-          </div>
         ) : (
         <video
           ref={setRefs}
@@ -889,16 +768,12 @@ export function AutoPlayInViewVideo({
           data-testid={testId}
           data-connectln-player-id={resolvedSlotId}
           src={activeSrc}
-          poster={
-            activePoster && !activePoster.includes("images.unsplash.com")
-              ? activePoster
-              : undefined
-          }
+          poster={activePoster}
           controls
           playsInline
           muted={isMuted}
           loop={false}
-          preload={isPlaying ? "auto" : "metadata"}
+          preload={isPlaying ? "auto" : "none"}
           onCanPlay={(e) => {
             const v = e.currentTarget
             if (isInFocusRef.current && !userPausedInViewRef.current && adPhaseRef.current === "none" && v.paused) {
@@ -933,54 +808,10 @@ export function AutoPlayInViewVideo({
           onTimeUpdate={(e) => {
             const vid = e.currentTarget
             const t = vid.currentTime || 0
-            resumeTimeRef.current = t
-            const d = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration
             const now = performance.now()
             if (now - lastTimeEmitRef.current >= 320) {
               lastTimeEmitRef.current = now
               setCurrentTime(t)
-            }
-            // Mid-roll full VibeLoop / Bazaar video advert (50% for clips 10s–69s, 30s for longer videos)
-            const midTarget = d >= 70 ? 30 : d * 0.5
-            if (
-              !midRollDoneRef.current &&
-              adPhaseRef.current === "none" &&
-              isInFocusRef.current &&
-              d >= 10 &&
-              t >= midTarget &&
-              t < d - 2.5
-            ) {
-              midRollDoneRef.current = true
-              adPhaseRef.current = "midroll"
-              programmaticPauseRef.current = true
-              try {
-                vid.pause()
-              } catch {}
-              window.setTimeout(() => {
-                programmaticPauseRef.current = false
-              }, 80)
-              setAdPhase("midroll")
-              return
-            }
-            // Pre-end full VibeLoop / Bazaar advert right when video is about to complete (~last 2.5s)
-            if (
-              !endRollDoneRef.current &&
-              adPhaseRef.current === "none" &&
-              isInFocusRef.current &&
-              d >= 10 &&
-              t >= d - 2.5
-            ) {
-              endRollDoneRef.current = true
-              adPhaseRef.current = "endroll"
-              programmaticPauseRef.current = true
-              try {
-                vid.pause()
-              } catch {}
-              window.setTimeout(() => {
-                programmaticPauseRef.current = false
-              }, 80)
-              setAdPhase("endroll")
-              return
             }
           }}
           onEnded={() => {
@@ -1000,16 +831,6 @@ export function AutoPlayInViewVideo({
           onPlay={(e) => {
             const current = e.currentTarget
             if (current.dataset.connectlnPriming === "true") return
-            if (adPhaseRef.current !== "none") {
-              programmaticPauseRef.current = true
-              try {
-                current.pause()
-              } catch {}
-              window.setTimeout(() => {
-                programmaticPauseRef.current = false
-              }, 80)
-              return
-            }
             const translating = isTargetNonEnglish()
             const callSilent = Boolean(
               (window as unknown as { __connectlnCallSilenceActive?: boolean }).__connectlnCallSilenceActive
@@ -1035,7 +856,7 @@ export function AutoPlayInViewVideo({
           }}
           onPause={() => {
             setIsPlaying(false)
-            if (!programmaticPauseRef.current && adPhaseRef.current === "none") {
+            if (!programmaticPauseRef.current) {
               userPausedInViewRef.current = true
             }
           }}
@@ -1057,55 +878,7 @@ export function AutoPlayInViewVideo({
         />
         )}
 
-        {/* Clear Center Play Video Overlay whenever video is paused/buffering so no video card ever looks like a static picture */}
-        {!isPlaying && adPhase === "none" && !showMoreDrawer && (
-          <button
-            type="button"
-            aria-label={`Play video: ${activeTitle}`}
-            onClick={(e) => {
-              e.stopPropagation()
-              userPausedInViewRef.current = false
-              userManuallyMutedRef.current = false
-              isInFocusRef.current = true
-              if (typeof window !== "undefined") {
-                ;(window as unknown as { __connectlnAudioUnlocked?: boolean }).__connectlnAudioUnlocked = true
-                window.dispatchEvent(new Event("connectln:audio-unlocked"))
-              }
-              notifyManualVideoOverride(resolvedSlotId, containerRef.current)
-              notifyExclusiveVideoPlay(resolvedSlotId)
-              if (useSharedMobile) {
-                acquireMobileSharedMain(isTargetNonEnglish(), resumeTimeRef.current)
-                return
-              }
-              const v = videoRef.current
-              if (!v) {
-                pendingPlayOnMountRef.current = true
-                setIsNearViewport(true)
-                return
-              }
-              if (!v.getAttribute("src")) {
-                v.src = activeSrc
-                v.load()
-              }
-              const wantMuted = isTargetNonEnglish()
-              setVideoMuteProgrammatically(v, wantMuted)
-              v.play().catch(() => {
-                setVideoMuteProgrammatically(v, true)
-                v.play().catch(() => {})
-              })
-            }}
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/25 hover:bg-black/35 transition-colors cursor-pointer group/play"
-          >
-            <span className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-[#0A66C2]/95 text-white shadow-[0_8px_28px_rgba(0,0,0,0.65)] ring-4 ring-white/30 transition-transform duration-200 group-hover/play:scale-110">
-              <Play className="h-6 w-6 sm:h-7 sm:w-7 fill-current ml-0.5" />
-            </span>
-            <span className="rounded-full bg-black/75 border border-white/25 px-3 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-white shadow-md backdrop-blur-xs">
-              Play Video
-            </span>
-          </button>
-        )}
-
-        {/* Full-Length VibeLoop / Bazaar Pre-Roll (Start), Mid-Roll, & Pre-End Video Adverts */}
+        {/* Full-Length VibeLoop / Bazaar End-Roll Video Advert (Plays 100% to completion AFTER video ends!) */}
         {adPhase !== "none" && (
           <VibeLoopVideoAdBumper
             phase={adPhase}
@@ -1115,25 +888,15 @@ export function AutoPlayInViewVideo({
             preferMuted={false}
             onComplete={() => {
               const finishedPhase = adPhaseRef.current
-              adPhaseRef.current = "none"
               setAdPhase("none")
               if (finishedPhase === "endroll") {
-                const v = videoRef.current
-                const stillHasTail = Boolean(v && !v.ended && Number.isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.5)
-                if (stillHasTail && isInFocusRef.current) {
-                  window.setTimeout(() => {
-                    resumeMainVideoAfterBumper()
-                  }, 30)
-                  return
-                }
                 if (loop && isInFocusRef.current) {
-                  preRollDoneRef.current = false
+                  // Only restart from 0:00 AFTER the entire advert finished speaking!
                   endRollDoneRef.current = false
-                  midRollDoneRef.current = false
                   resumeTimeRef.current = 0
-                  if (v) {
+                  if (videoRef.current) {
                     try {
-                      v.currentTime = 0
+                      videoRef.current.currentTime = 0
                     } catch {}
                   }
                   window.setTimeout(() => {
@@ -1141,14 +904,6 @@ export function AutoPlayInViewVideo({
                   }, 50)
                 }
                 return
-              }
-              if (finishedPhase === "preroll") {
-                resumeTimeRef.current = 0
-                if (videoRef.current) {
-                  try {
-                    videoRef.current.currentTime = 0
-                  } catch {}
-                }
               }
               window.setTimeout(() => {
                 resumeMainVideoAfterBumper()

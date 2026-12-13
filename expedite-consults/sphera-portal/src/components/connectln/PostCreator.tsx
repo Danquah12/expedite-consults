@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useMemo, useRef, useEffect } from "react"
+import React, { useState, useMemo, useRef } from "react"
 import {
   Image as ImageIcon,
   Sparkles,
@@ -63,39 +63,6 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
   const [showMediaInput, setShowMediaInput] = useState(false)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [publishNotice, setPublishNotice] = useState<string | null>(null)
-
-  // Deep-link support for ?compose=... (e.g. from Desk Note "Post Invite on ConnectLn") and sidebar invite button
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    try {
-      const params = new URLSearchParams(window.location.search)
-      const compose = params.get("compose")
-      if (compose && compose.trim()) {
-        setActiveMode("standard")
-        setContent(compose.trim())
-        setIsOpen(true)
-        params.delete("compose")
-        const nextQuery = params.toString()
-        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}`
-        window.history.replaceState({}, "", nextUrl)
-      }
-    } catch {
-      /* ignore */
-    }
-
-    const onOpenDraft = (event: Event) => {
-      const detail = (event as CustomEvent<{ text?: string; tags?: string[] }>).detail
-      if (!detail?.text) return
-      setActiveMode("standard")
-      setContent(detail.text)
-      if (Array.isArray(detail.tags) && detail.tags.length) {
-        setSelectedTags(detail.tags)
-      }
-      setIsOpen(true)
-    }
-    window.addEventListener("connectln-open-composer-draft", onOpenDraft)
-    return () => window.removeEventListener("connectln-open-composer-draft", onOpenDraft)
-  }, [])
 
   // File Input Refs
   const imageFileInputRef = useRef<HTMLInputElement | null>(null)
@@ -875,7 +842,7 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
                   : activeMode === 'document'
                   ? "Add an executive summary or instructions for your attached document/slide deck..."
                   : mediaKind === 'video' && showMediaInput
-                  ? "Add commentary for your video briefing, or paste any video URL..."
+                  ? "Add commentary for your video briefing, or paste any YouTube URL..."
                   : "What do you want to share with your professional community today?"
               }
               value={content}
@@ -1299,7 +1266,7 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
                   type="text"
                   placeholder={
                     mediaKind === 'video'
-                      ? "Paste video link, stream ID, or MP4 URL (or click 'Upload Video File' above)..."
+                      ? "Paste YouTube link, video ID, or MP4 URL (or click 'Upload Video File' above)..."
                       : "Paste image URL or click 'Upload Photo from Device' above..."
                   }
                   value={mediaUrl.startsWith("data:") ? "✓ Local photo uploaded from device" : mediaUrl}

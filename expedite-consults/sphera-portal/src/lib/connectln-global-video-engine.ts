@@ -135,10 +135,10 @@ export const GLOBAL_VIDEO_SOURCE_META: Record<
     licenseDefault: "Verified Vimeo Public Embed · Creator Attributed",
   },
   youtube: {
-    label: "ConnectLn Global Streams",
-    shortLabel: "ConnectLn Stream",
-    icon: "🎬",
-    licenseDefault: "Verified Creator Stream",
+    label: "YouTube Global RSS",
+    shortLabel: "YouTube",
+    icon: "▶️",
+    licenseDefault: "Official YouTube Public Channel Feed",
   },
   ted: {
     label: "TED Talks",
@@ -569,26 +569,17 @@ const ENCLAVE_META: Record<
 
 const MONGO_COLLECTION = "connectln_global_videos"
 const META_DOC_ID = "__global_video_sync_meta__"
-const SYNC_CADENCE_MS = 15 * 60 * 1000
+const SYNC_CADENCE_MS = 12 * 60 * 60 * 1000
 const MEMORY_TTL_MS = 5 * 60 * 1000
 
 const gGlobal = globalThis as unknown as {
   __connectlnGlobalVideos?: GlobalProfessionVideo[]
   __connectlnGlobalMeta?: GlobalVideoSyncMeta | null
   __connectlnGlobalLoadedAtMs?: number
-  __connectlnGlobalSyncInFlight?: Promise<unknown> | null
 }
 
 const BLOCKED_CONTENT_RE =
-  /\b(prank|fortnite|minecraft|roblox|gaming|gameplay|vlog|unboxing|mukbang|asmr|tiktok compilation|reaction video|celebrity gossip|horoscope|astrology|casino|betting|crypto scam|nsfw|onlyfans|adult|xxx|music video|official audio|lyric video|trailer|open house|france 24|dw español|dw news|al jazeera|bbc news|euronews|député|diffamation|injures publiques|pandillas|soldados|haïti|haití|sénégal|senegal|supreme court|alito|trump|biden|gaza|ukraine|putin|election|protest|assassination|murder|mosca|tempestade|antarctique|explorateurs|ibere|iberêresponde|soccer|football|nba|nfl|celebrity)\b/i
-
-/**
- * Strict ConnectLn Profession Database relevance gate covering all 22 enclaves & 600+ professions
- * (Trades, Engineering, Tech/Cyber, Healthcare, Finance/Business, Legal/Compliance, Aviation,
- * Energy/Solar, Manufacturing/CNC, Science/Lab, Education, Logistics, Culinary, Creative, Agriculture, Real Estate).
- */
-const PROFESSION_DB_RELEVANCE_RE =
-  /\b(carpent|woodwork|joinery|timber|electri|nec\b|plumb|hvac|weld|machin|cnc|lathe|mill|fabricat|automot|mechanic|engine|powertrain|brake|diesel|construct|civil|structur|architect|building|roof|mason|concrete|framing|crane|lineman|elevator|boiler|sprinkler|trade|apprentice|technician|contractor|tool|cyber|security|zero.?trust|soc\b|cloud|devops|software|program|coding|code|python|javascript|typescript|java\b|rust\b|linux|docker|kubernetes|database|sql\b|api\b|network|firewall|cryptograph|encrypt|ai\b|agent|llm|machine learning|data|algorithm|system|server|web\b|react|next\.js|medic|clinic|doctor|physician|nurs|pharmac|surg|dental|hospital|radiolog|patient|diagnos|health|biotech|lab|biology|chemist|physics|quantum|science|research|cern|nasa|aerospace|aviation|pilot|aircraft|flight|maritime|drone|space|satellite|solar|wind|energy|grid|hvdc|battery|power|utility|environment|manufactur|robot|plc\b|scada|telecom|fiber|rf\b|finance|account|audit|tax\b|bank|invest|capital|supply chain|logistic|freight|warehouse|business|enterprise|leadership|management|strategy|operations|hr\b|sales|marketing|law\b|legal|contract|compliance|rmf\b|nist|stig|cmmc|federal|defense|veteran|military|educat|teach|professor|university|mit\b|stanford|culinary|chef|hospitality|design|ux\b|ui\b|gaffer|lighting|camera|cinema|video production|photog|agricult|farm|real estate|broker|career|profession|certif|license|safety|osha|inspection|maintenance|repair|install|troubleshoot|blueprint|cad\b|bim\b|ingeni|arquitect|medicina|programaci|desarrollo|seguridad|médic|électr|mécanique|informatique|cybersécurité|développ|formation|ingénieur|beruf|technik|medizin|wissenschaft|softwareentwickl)\b/i
+  /\b(prank|fortnite|minecraft|roblox|gaming|gameplay|vlog|unboxing|mukbang|asmr|tiktok compilation|reaction video|celebrity gossip|horoscope|astrology|casino|betting|crypto scam|nsfw|onlyfans|adult|xxx|music video|official audio|lyric video|trailer|open house)\b/i
 
 const PEERTUBE_META_NOISE_RE =
   /\b(peertube|fediverse|mastodon|pixelfed|lemmy|bye youtube|hello peertube|what is diode|about peertube|privacy:|big tech|surveillance capitalism|tschüss|europäische alternative|usa:|jolla|sailfish|smartphone review|phone review|aaron swartz|connard|politics|election|donald trump|biden|gaza|ukraine|putin|nato|war crime|protest|manifesto|capitalism|activism|podcast|livestream|radio show|stream test|test video|star wars|starwars|minecraft|doom|vtuber|anime|open movie|short film|animated short|trailer|teaser|fan film|moodle|nintendo|snes|gameboy|handheld|retro gaming|bazzite|chromeos|ctrl-alt-rees|model railway|synthesizer|punk console|twitter|render farm|gemini capsule|this week in linux|karaoke|topless|torture garden)\b/i
@@ -645,9 +636,6 @@ const BLOCKED_401_VIMEO_IDS = new Set([
 function isAllowedGlobalVideoEmbed(v: Partial<GlobalProfessionVideo> | null | undefined): boolean {
   if (!v || !v.id || !v.title) return false
   if (!isCleanGlobalVideoTitle(v.title, v.creatorName)) return false
-  const relevanceHaystack = `${v.title || ""} ${v.description || ""} ${v.creatorName || ""} ${v.creatorHeadline || ""} ${v.categoryLabel || ""}`
-  if (BLOCKED_CONTENT_RE.test(relevanceHaystack)) return false
-  if (!PROFESSION_DB_RELEVANCE_RE.test(relevanceHaystack)) return false
   // Dailymotion's anonymous geo.dailymotion.com/player.html returns HTTP 403 Forbidden (pure black iframe) without a partner player ID
   if (
     v.sourceProvider === "dailymotion" &&
@@ -2131,14 +2119,14 @@ export const GLOBAL_MULTILINGUAL_YT_CHANNELS: Array<{
   langCode: string
   region: string
 }> = [
-  { channelId: "UC3aj05GEEyzdwpMozDUExaw", creatorName: "midudev (Ingeniería de Software)", enclaveId: "tech_software", langCode: "es", region: "Spain & Latin America" },
-  { channelId: "UCxPD7bsocoAMq8Dj18kmGyQ", creatorName: "MoureDev (Desarrollo Profesional)", enclaveId: "tech_software", langCode: "es", region: "Spain & LatAm" },
-  { channelId: "UCj_iGliGCkHaKSZ9wvU_k-w", creatorName: "Grafikart (Développement & Architecture)", enclaveId: "tech_software", langCode: "fr", region: "France & Francophone" },
-  { channelId: "UCMOqf8ab-42UUQIdVoKwjlQ", creatorName: "Practical Engineering (Civil & Grid)", enclaveId: "trades_construction", langCode: "en", region: "Global Engineering" },
-  { channelId: "UCSNkfKl4cU-55Nm-ovsvOHQ", creatorName: "Elzero Web School (Software Engineering)", enclaveId: "tech_software", langCode: "ar", region: "Middle East & North Africa" },
-  { channelId: "UCeVMnSShP_Iviwkknt83cww", creatorName: "CodeWithHarry (CS & Cloud Engineering)", enclaveId: "tech_software", langCode: "hi", region: "India & South Asia" },
-  { channelId: "UCUpJs89fSBXNolQGOYKn0YQ", creatorName: "Nomad Coders (Full-Stack Engineering)", enclaveId: "tech_software", langCode: "ko", region: "South Korea" },
-  { channelId: "UCSs4A6HYKmHA2MG_0z-F0xw", creatorName: "李永乐老师 (Applied Physics & Finance)", enclaveId: "science_laboratory_research", langCode: "zh", region: "Global Chinese STEM" },
+  { channelId: "UCT4Jg8h03dD0iN3Pb5L0PMA", creatorName: "DW Español", enclaveId: "finance_accounting", langCode: "es", region: "Latin America & Spain" },
+  { channelId: "UCxPD7bsocoAMq8Dj18kmGyQ", creatorName: "MoureDev", enclaveId: "tech_software", langCode: "es", region: "Spain & LatAm" },
+  { channelId: "UCCCPCZNChQdGa9EkATeye4g", creatorName: "France 24", enclaveId: "law_gov_defense", langCode: "fr", region: "France & Francophone Africa" },
+  { channelId: "UCKHhA5hN2UohhFDfNXB_cvQ", creatorName: "Manual do Mundo", enclaveId: "manufacturing_industrial", langCode: "pt", region: "Brazil & Lusophone" },
+  { channelId: "UCSNkfKl4cU-55Nm-ovsvOHQ", creatorName: "Elzero Web School", enclaveId: "tech_software", langCode: "ar", region: "Middle East & North Africa" },
+  { channelId: "UCeVMnSShP_Iviwkknt83cww", creatorName: "CodeWithHarry", enclaveId: "tech_software", langCode: "hi", region: "India & South Asia" },
+  { channelId: "UCUpJs89fSBXNolQGOYKn0YQ", creatorName: "Nomad Coders", enclaveId: "tech_software", langCode: "ko", region: "South Korea" },
+  { channelId: "UCSs4A6HYKmHA2MG_0z-F0xw", creatorName: "李永乐老师 (Li Yongle Science)", enclaveId: "science_laboratory_research", langCode: "zh", region: "China & Global Chinese" },
 ]
 
 async function pullGlobalMultilingualYouTubeRss(params: {
@@ -2184,7 +2172,7 @@ async function pullGlobalMultilingualYouTubeRss(params: {
         out.push({
           id: `gvid_yt_${videoId}`,
           sourceProvider: "youtube",
-          sourceLabel: `ConnectLn Global · ${langMeta.label}`,
+          sourceLabel: `YouTube Global · ${langMeta.label}`,
           externalId: videoId,
           title,
           description: rawDesc || `${encMeta.categoryLabel} international session in ${langMeta.name} by ${ch.creatorName}.`,
@@ -2428,21 +2416,10 @@ export async function getOrPullGlobalProfessionVideos(options?: {
 
   const lastSyncMs = existingMeta?.lastSyncIso ? Date.parse(existingMeta.lastSyncIso) : 0
   const isStale = !lastSyncMs || Number.isNaN(lastSyncMs) || now - lastSyncMs >= SYNC_CADENCE_MS
-  // Never block normal GET requests when MongoDB already holds a populated catalog — instead serve cached immediately
-  // and kick off a single-flight background refresh every 15 minutes so fresh videos continuously flow in!
-  const shouldPullNow = forceSync || existingVideos.length < 15
+  // Never block normal GET requests when MongoDB already holds a populated catalog — only pull on explicit forceSync, empty catalog, or 12h expiry!
+  const shouldPullNow = forceSync || existingVideos.length < 15 || (isStale && existingVideos.length === 0)
 
   if (!shouldPullNow) {
-    if (isStale && !gGlobal.__connectlnGlobalSyncInFlight) {
-      gGlobal.__connectlnGlobalSyncInFlight = getOrPullGlobalProfessionVideos({
-        forceSync: true,
-        triggeredBy: `auto-15m-swr:${triggeredBy}`,
-      })
-        .catch(() => {})
-        .finally(() => {
-          gGlobal.__connectlnGlobalSyncInFlight = null
-        })
-    }
     const cleanExisting = interleaveNonYouTubeFirst(
       existingVideos.filter((v) => isAllowedGlobalVideoEmbed(v))
     )
@@ -2469,9 +2446,9 @@ export async function getOrPullGlobalProfessionVideos(options?: {
     }
   }
 
-  // Pick languages to pull: rotate across every 15-minute slot so each continuous wave covers fresh regions & enclaves!
+  // Pick languages to pull: if user specified languages use them; otherwise sweep a broad global wave across continents!
   const allLangCodes = GLOBAL_MAJOR_LANGUAGES.map((l) => l.code)
-  const waveOffset = Math.floor(now / (15 * 60 * 1000)) % allLangCodes.length
+  const waveOffset = Math.floor(now / (60 * 60 * 1000)) % allLangCodes.length
   const rotatedLangs = [
     ...allLangCodes.slice(waveOffset),
     ...allLangCodes.slice(0, waveOffset),
@@ -2484,7 +2461,7 @@ export async function getOrPullGlobalProfessionVideos(options?: {
         )
 
   const allEnclaveIds = Object.keys(ENCLAVE_META)
-  const enclaveOffset = Math.floor(now / (15 * 60 * 1000)) % allEnclaveIds.length
+  const enclaveOffset = Math.floor(now / (60 * 60 * 1000)) % allEnclaveIds.length
   const targetEnclaves =
     options?.enclaves && options.enclaves.length > 0
       ? options.enclaves

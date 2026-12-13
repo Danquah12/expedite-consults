@@ -242,7 +242,7 @@ export const PREBUILT_INVIDEO_COMMERCIALS: PrebuiltInVideoCommercial[] = [
     serialPlate: "CLN-AD01",
     badge: "INVIDEO SPOT · SKILLED TRADES",
     title: "Built by Master Hands — $95K–$195K Trades Commercial",
-    subtitle: "ConnectLn Trade Spotlights · Stitched with Real Kling 4.0 Footage + Dual Neural Voice",
+    subtitle: "Mimics ConnectLn YouTube Trade Spotlights · Stitched with Real Kling 4.0 Footage + Dual Neural Voice",
     durationLabel: "0:35 · HD 720p",
     videoUrl: "/videos/connectln-commercials/commercial-trades-powerhouse.mp4",
     posterUrl: "/videos/connectln-commercials/commercial-trades-powerhouse-poster.jpg",
@@ -433,7 +433,7 @@ export function buildInVideoCommercialProject(input: {
     title: `${topic} — InVideo Broadcast Commercial`,
     sourceYouTubeId: parsedYtId,
     sourceYouTubeTitle: input.customTopic?.trim()
-      ? `ConnectLn Studio Style (${parsedYtId}) · ${topic}`
+      ? `Mimicked YouTube Style (${parsedYtId}) · ${topic}`
       : preset.youtubeTitle,
     targetProfession: topic,
     salaryOrValueHook: hookValue,

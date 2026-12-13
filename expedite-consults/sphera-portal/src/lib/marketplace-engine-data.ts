@@ -3612,10 +3612,10 @@ export const MASTER_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
       logo: 'https://images.unsplash.com/photo-1540569014015-19a7be504e3a?w=100&auto=format&fit=crop&q=80',
       isVerified: true
     },
-    overview: 'Next-generation vertical video player and publishing suite. Features embedded HTML5 <video> with lossless audio, precision scrub bar, continuous looping, 1-Click MP4 downloads formatted for Instagram, TikTok, ConnectLn Shorts, and LinkedIn, seamless Video Mode vs. Frame Slides toggling, and instant 1-tap Copy Caption & Tags.',
+    overview: 'Next-generation vertical video player and publishing suite. Features embedded HTML5 <video> with lossless audio, precision scrub bar, continuous looping, 1-Click MP4 downloads formatted for Instagram, TikTok, YouTube Shorts, and LinkedIn, seamless Video Mode vs. Frame Slides toggling, and instant 1-tap Copy Caption & Tags.',
     features: [
       { title: 'Embedded HTML5 <video> Engine', desc: 'Hardware-accelerated 9:16 vertical video playback with ultra-low latency, dynamic sound volume control, precision scrub bar, and seamless loop mode.' },
-      { title: '1-Click 📥 Download MP4', desc: 'Direct one-tap MP4 video download formatted and optimized for Instagram Reels, TikTok, ConnectLn Shorts, and LinkedIn video feeds.' },
+      { title: '1-Click 📥 Download MP4', desc: 'Direct one-tap MP4 video download formatted and optimized for Instagram Reels, TikTok, YouTube Shorts, and LinkedIn video feeds.' },
       { title: '▶️ Video Mode vs 🖼️ Frame Slides', desc: 'Instant toggle between real-time 60fps video playback and high-res frame-by-frame slide inspection for technical breakdowns.' },
       { title: 'Direct 📋 Copy Caption & Tags', desc: 'Instant clipboard copy for optimized social descriptions, trending hashtags, and algorithmic reach keywords.' }
     ],
@@ -3633,7 +3633,7 @@ export const MASTER_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
       latency: '< 40ms frame seek time',
       dataPrivacy: 'Zero cloud telemetry on exported clips; local client-side processing.'
     },
-    integrations: ['Instagram Reels API', 'TikTok Creator Hub', 'ConnectLn Shorts Studio', 'LinkedIn Creator Mode', 'SpheraNet Media'],
+    integrations: ['Instagram Reels API', 'TikTok Creator Hub', 'YouTube Shorts Studio', 'LinkedIn Creator Mode', 'SpheraNet Media'],
     security: {
       compliance: ['SOC 2 Type II', 'GDPR Compliant'],
       encryption: 'TLS 1.3 & AES-256 asset storage',
@@ -4630,7 +4630,7 @@ export const MASTER_MARKETPLACE_PRODUCTS: MarketplaceProduct[] = [
       latency: '< 2 minutes per 4K scene',
       dataPrivacy: 'Private cloud render instances.'
     },
-    integrations: ['Adobe Premiere', 'Final Cut Pro', 'ConnectLn Studio', 'TikTok'],
+    integrations: ['Adobe Premiere', 'Final Cut Pro', 'YouTube', 'TikTok'],
     security: {
       compliance: ['SOC 2 Type II', 'Content Authenticity Initiative (C2PA)'],
       encryption: 'AES-256 Cloud Storage',
