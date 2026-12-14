@@ -1,31 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "fluid": true,
-  "daemons": {
-    "active-scanner": {
-      "root": "worker-daemon/",
-      "entrypoint": "Dockerfile",
-      "instances": {
-        "iad1": 1
-      },
-      "resources": {
-        "requests": {
-          "memory": "4Gi"
-        }
-      },
-      "livenessProbe": {
-        "httpGet": {
-          "port": 8787,
-          "path": "/healthz"
-        },
-        "initialDelaySeconds": 180,
-        "periodSeconds": 30,
-        "timeoutSeconds": 5,
-        "failureThreshold": 3
-      },
-      "terminationGracePeriodSeconds": 30
-    }
-  },
   "functions": {
     "api/passive-assess.ts": {
       "maxDuration": 60
@@ -89,7 +64,7 @@
   },
   "schedules": {
     "scanner-health": {
-      "schedule": "*/15 * * * *",
+      "schedule": "0 6 * * *",
       "function": "api/schedules/scanner-health"
     }
   }
