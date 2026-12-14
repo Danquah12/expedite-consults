@@ -1,4 +1,5 @@
 {
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- .",
   "rewrites": [
     { "source": "/api/v1/(.*)", "destination": "https://sphera-backend-alpha.vercel.app/api/v1/$1" },
     { "source": "/api/product-feed.xml", "destination": "/api/product-feed?format=google" },
