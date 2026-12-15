@@ -530,7 +530,10 @@ export function NetworkView({
 
   useEffect(() => {
     syncInvitationsWithCloud()
-    const timer = setInterval(syncInvitationsWithCloud, 4000)
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      syncInvitationsWithCloud()
+    }, 60000)
     return () => clearInterval(timer)
   }, [syncInvitationsWithCloud])
 

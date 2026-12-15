@@ -309,7 +309,10 @@ export function useLiveCveIntelStream() {
 
   useEffect(() => {
     syncLiveCves()
-    const syncTimer = setInterval(syncLiveCves, 45000)
+    const syncTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      syncLiveCves()
+    }, 300000)
     const tickTimer = setInterval(() => {
       setStreamIndex((prev) => prev + 1)
     }, 9000)

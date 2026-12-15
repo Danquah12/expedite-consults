@@ -73,7 +73,10 @@ export function ConnectLnVoicemailInbox({
 
   useEffect(() => {
     void fetchVoicemails()
-    const timer = setInterval(() => void fetchVoicemails(), 18000)
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      void fetchVoicemails()
+    }, 60000)
     return () => clearInterval(timer)
   }, [fetchVoicemails])
 

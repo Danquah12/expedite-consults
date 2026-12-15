@@ -4408,7 +4408,10 @@ export function MessagingView({
             } catch {}
         };
         void pollPresence();
-        const timer = setInterval(() => void pollPresence(), 3500);
+        const timer = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            void pollPresence();
+        }, 30000);
         return () => {
             cancelled = true;
             clearInterval(timer);
@@ -4467,7 +4470,10 @@ export function MessagingView({
             } catch {}
         };
         void dispatchDueScheduled();
-        const timer = setInterval(() => void dispatchDueScheduled(), 15000);
+        const timer = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            void dispatchDueScheduled();
+        }, 60000);
         return () => {
             cancelled = true;
             clearInterval(timer);

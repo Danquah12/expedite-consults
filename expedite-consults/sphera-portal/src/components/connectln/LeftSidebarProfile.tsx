@@ -159,10 +159,11 @@ export function LeftSidebarProfile({
       syncLiveUserTelemetryFromCloud(user.name).then(() => setTelemetryTick(v => v + 1)).catch(() => {})
     }
     const timer = setInterval(() => {
+      if (document.hidden) return
       if (user?.name) {
         syncLiveUserTelemetryFromCloud(user.name).then(() => setTelemetryTick(v => v + 1)).catch(() => {})
       }
-    }, 5000)
+    }, 60000)
     return () => {
       window.removeEventListener("connectln-telemetry-updated", handleUpdate)
       clearInterval(timer)

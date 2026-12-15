@@ -1084,7 +1084,10 @@ export function NotificationsView({
       }
     }
     fetchIncomingAlerts()
-    const timer = setInterval(fetchIncomingAlerts, 15000)
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      fetchIncomingAlerts()
+    }, 60000)
     return () => { isMounted = false; clearInterval(timer) }
   }, [])
 
