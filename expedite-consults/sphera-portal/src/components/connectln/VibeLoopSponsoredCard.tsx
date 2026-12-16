@@ -135,6 +135,11 @@ export function VibeLoopSponsoredCard({
     )
     obs.observe(el)
 
+    // If already visible in the initial viewport on mount (e.g., after scroll settle), start immediately
+    if (!useSharedMobile && videoRef.current) {
+      prepareVideoForMobileAutoplay(videoRef.current, userManuallyMutedRef.current)
+    }
+
     const unmuteIfInView = (evt: Event) => {
       if (
         evt.target instanceof Element &&
@@ -386,10 +391,7 @@ export function VibeLoopSponsoredCard({
           </>
         ) : (
           <video
-            ref={(el) => {
-              videoRef.current = el
-              if (el) prepareVideoForMobileAutoplay(el, userManuallyMutedRef.current)
-            }}
+            ref={videoRef}
             key={item.videoUrl}
             src={item.videoUrl}
             poster={item.posterUrl}
@@ -398,6 +400,23 @@ export function VibeLoopSponsoredCard({
             loop
             playsInline
             preload="auto"
+            onPlay={() => setIsPlaying(true)}
+            onPlaying={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            onCanPlay={(e) => {
+              const vid = e.currentTarget
+              if (inViewRef.current && vid.paused) {
+                safeAutoPlayVideo(vid, {
+                  wantMuted: userManuallyMutedRef.current,
+                  shouldStillPlay: () => inViewRef.current,
+                  onMuteChange: (muted) => setIsMuted(muted),
+                  onPlaying: (muted) => {
+                    setIsMuted(muted)
+                    setIsPlaying(true)
+                  },
+                })
+              }
+            }}
             onClick={() => {
               const vid = videoRef.current
               if (!vid) return
