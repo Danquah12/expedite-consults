@@ -15,6 +15,7 @@ import { type VibeLoopSponsoredItem } from "@/lib/vibeloop-sponsored-ads"
 import { useUnifiedSponsoredCatalog } from "@/lib/use-sponsored-catalog"
 import {
   acquireSharedMobileVideo,
+  isMobileAudioUnlocked,
   isMobileAutoplayRestricted,
   prepareVideoForMobileAutoplay,
   releaseSharedMobileVideo,
@@ -400,8 +401,26 @@ export function VibeLoopSponsoredCard({
             loop
             playsInline
             preload="auto"
-            onPlay={() => setIsPlaying(true)}
-            onPlaying={() => setIsPlaying(true)}
+            onPlay={(e) => {
+              setIsPlaying(true)
+              const vid = e.currentTarget
+              if (inViewRef.current && !userManuallyMutedRef.current && vid.muted && isMobileAudioUnlocked()) {
+                safeUnmuteVideo(vid, {
+                  shouldStayMuted: () => userManuallyMutedRef.current || !inViewRef.current,
+                  onMuteChange: (muted) => setIsMuted(muted),
+                })
+              }
+            }}
+            onPlaying={(e) => {
+              setIsPlaying(true)
+              const vid = e.currentTarget
+              if (inViewRef.current && !userManuallyMutedRef.current && vid.muted && isMobileAudioUnlocked()) {
+                safeUnmuteVideo(vid, {
+                  shouldStayMuted: () => userManuallyMutedRef.current || !inViewRef.current,
+                  onMuteChange: (muted) => setIsMuted(muted),
+                })
+              }
+            }}
             onPause={() => setIsPlaying(false)}
             onCanPlay={(e) => {
               const vid = e.currentTarget
