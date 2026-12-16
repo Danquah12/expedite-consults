@@ -39,7 +39,7 @@ export function VibeLoopSponsoredCard({
   const catalog = useUnifiedSponsoredCatalog()
   const [dismissed, setDismissed] = useState(false)
   const [currentIdx, setCurrentIdx] = useState(() => Math.abs(adIndex))
-  const [isMuted, setIsMuted] = useState(false)
+  const [isMuted, setIsMuted] = useState(true)
   const [isPlaying, setIsPlaying] = useState(false)
   const userManuallyMutedRef = useRef(false)
   const inViewRef = useRef(false)
@@ -68,7 +68,7 @@ export function VibeLoopSponsoredCard({
     if (!el || typeof IntersectionObserver === "undefined") return
 
     const ownerId = ownerIdRef.current
-    const minRatio = isMobileAutoplayRestricted() ? 0.2 : 0.35
+    const minRatio = 0.2
 
     const startCardVideo = () => {
       if (useSharedMobile) {
@@ -107,6 +107,19 @@ export function VibeLoopSponsoredCard({
             setIsPlaying(true)
           },
         })
+        window.setTimeout(() => {
+          if (inViewRef.current && videoRef.current && videoRef.current.paused) {
+            safeAutoPlayVideo(videoRef.current, {
+              wantMuted: true,
+              shouldStillPlay: () => inViewRef.current,
+              onMuteChange: (muted) => setIsMuted(muted),
+              onPlaying: (muted) => {
+                setIsMuted(muted)
+                setIsPlaying(true)
+              },
+            })
+          }
+        }, 300)
       }
     }
 
