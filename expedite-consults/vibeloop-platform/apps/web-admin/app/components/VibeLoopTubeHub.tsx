@@ -266,6 +266,8 @@ export function VibeLoopTubeHub({
   const tubeBreakCountRef = useRef<number>(0);
   const tubeGlobalAdStepRef = useRef<number>(0);
   const tubeAutoMutedRef = useRef<boolean>(false);
+  const tubeMutedRef = useRef<boolean>(false);
+  const tubeUserInteractedRef = useRef<boolean>(false);
   const tubeCompletedCuesRef = useRef<Set<number>>(new Set());
   const tubeLastPlaybackSecRef = useRef<number>(0);
   const tubeLastBreakEndedAtMsRef = useRef<number>(0);
@@ -295,11 +297,21 @@ export function VibeLoopTubeHub({
   }, [tubeAdPhase]);
 
   useEffect(() => {
+    tubeMutedRef.current = tubeAdMuted;
+  }, [tubeAdMuted]);
+
+  useEffect(() => {
     const unlockTubeAudio = (ev: Event) => {
-      if (!tubeAutoMutedRef.current) return;
+      tubeUserInteractedRef.current = true;
       const targetEl = ev?.target as HTMLElement | null;
       if (targetEl?.closest?.('[data-vl-tube-mute-toggle="true"]')) {
         tubeAutoMutedRef.current = false;
+        return;
+      }
+      if (!tubeAutoMutedRef.current) {
+        if (!tubeMutedRef.current && !tubeAdBreakActiveRef.current && tubeYtIframeRef.current) {
+          sendYouTubePlayerCommand(tubeYtIframeRef.current, 'unMute');
+        }
         return;
       }
       tubeAutoMutedRef.current = false;
@@ -319,6 +331,12 @@ export function VibeLoopTubeHub({
       if (tubeMainVideoRef.current && !tubeAdBreakActiveRef.current) {
         tubeMainVideoRef.current.volume = 1;
         tubeMainVideoRef.current.muted = false;
+      }
+      if (tubeYtIframeRef.current) {
+        sendYouTubePlayerCommand(tubeYtIframeRef.current, 'unMute');
+        if (!tubeAdBreakActiveRef.current) {
+          sendYouTubePlayerCommand(tubeYtIframeRef.current, 'playVideo');
+        }
       }
     };
     window.addEventListener('pointerdown', unlockTubeAudio, { capture: true, passive: true });
@@ -1413,9 +1431,10 @@ export function VibeLoopTubeHub({
     return () => window.clearTimeout(t);
   }, [activeVideo?.id, activeYtId, activeVimeoId, tubeAdBreakActive, hubMode, activePodcast]);
 
-  // Subscribe to real YouTube IFrame telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) so 5m (1 ad), middle (2 ads), closing (3 ads), and auto-advance work cleanly!
+  // Subscribe to real YouTube IFrame telemetry (`YT.Player` + `infoDelivery` + `onStateChange`) so 5m+ adverts, sound unMute, and auto-advance work cleanly!
   useEffect(() => {
     if (!activeVideo?.id || !activeYtId || hubMode !== 'watch') return;
+    let unmuteAttemptsWithoutGesture = 0;
     return attachYouTubeTelemetryListener(
       () => tubeYtIframeRef.current,
       (info) => {
@@ -1431,6 +1450,21 @@ export function VibeLoopTubeHub({
         }
         if (typeof info.duration === 'number' && info.duration > 1) {
           tubeEmbedRealDurRef.current = info.duration;
+        }
+        const ytSilent =
+          info.muted === true || (typeof info.volume === 'number' && info.volume <= 0);
+        if (!tubeAdBreakActiveRef.current && ytSilent && !tubeMutedRef.current) {
+          const hasStickyGesture =
+            tubeUserInteractedRef.current || Boolean((navigator as any)?.userActivation?.hasBeenActive);
+          if (hasStickyGesture) {
+            sendYouTubePlayerCommand(tubeYtIframeRef.current, 'unMute');
+          } else if (unmuteAttemptsWithoutGesture < 1) {
+            unmuteAttemptsWithoutGesture += 1;
+            sendYouTubePlayerCommand(tubeYtIframeRef.current, 'unMute');
+          } else {
+            tubeAutoMutedRef.current = true;
+            setTubeAdMuted(true);
+          }
         }
         if (typeof info.playerState === 'number') {
           if (tubeAdBreakActiveRef.current) {
@@ -1456,7 +1490,7 @@ export function VibeLoopTubeHub({
         }
       }
     );
-  }, [activeVideo?.id, activeYtId, hubMode]);
+  }, [activeVideo?.id, activeYtId, hubMode, Boolean(tubeAdBreakActive && tubeAdBreakKind === 'preroll')]);
 
   // Keep YouTube iframe strictly paused while a VL Tube spotlight break (or opening Pre-Roll) is active!
   const willRunTubePreRoll = Boolean(
@@ -2425,6 +2459,33 @@ export function VibeLoopTubeHub({
                         <span />
                       )}
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          data-vl-tube-mute-toggle="true"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            tubeUserInteractedRef.current = true;
+                            tubeAutoMutedRef.current = false;
+                            const nextMute = !tubeAdMuted;
+                            setTubeAdMuted(nextMute);
+                            sendTubeYtCommand(nextMute ? 'mute' : 'unMute');
+                            if (!nextMute && !tubeAdBreakActive) {
+                              sendTubeYtCommand('playVideo');
+                            }
+                          }}
+                          style={{
+                            padding: '2px 9px',
+                            borderRadius: 999,
+                            border: tubeAdMuted ? '1px solid rgba(251, 191, 36, 0.85)' : '1px solid rgba(52, 211, 153, 0.5)',
+                            background: tubeAdMuted ? 'rgba(245, 158, 11, 0.24)' : 'rgba(16, 185, 129, 0.16)',
+                            color: tubeAdMuted ? '#FEF08A' : '#6EE7B7',
+                            fontSize: 10.5,
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {tubeAdMuted ? '🔇 Tap for Sound' : '🔊 Sound On'}
+                        </button>
                         {isActiveMovieOrShow && smartAdCfg.subscriptionPlan !== 'premium' && (
                           <button
                             type="button"
@@ -2497,10 +2558,12 @@ export function VibeLoopTubeHub({
                     }}
                   >
                   {activeYtId ? (
+                    !(willRunTubePreRoll || (tubeAdBreakActive && tubeAdBreakKind === 'preroll')) ? (
                     <iframe
                       id={`vl-tube-yt-${activeVideo.id}`}
                       key={`yt-${activeVideo.id}`}
                       ref={tubeYtIframeRef}
+                      data-vl-muted={tubeAdMuted ? 'true' : 'false'}
                       src={buildYouTubeEmbedUrl(activeYtId, { autoplay: true })}
                       title={activeVideo.caption || 'VL Tube Video'}
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -2510,9 +2573,10 @@ export function VibeLoopTubeHub({
                         height: '100%',
                         border: 'none',
                         display: 'block',
-                        visibility: tubeAdBreakActive || willRunTubePreRoll ? 'hidden' : 'visible',
+                        visibility: tubeAdBreakActive ? 'hidden' : 'visible',
                       }}
                     />
+                    ) : null
                   ) : activeVimeoId ? (
                     <iframe
                       key={`vm-${activeVideo.id}`}

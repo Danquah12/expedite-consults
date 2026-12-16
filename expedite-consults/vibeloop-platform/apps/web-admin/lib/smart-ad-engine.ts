@@ -509,6 +509,8 @@ export interface YouTubeLiveTelemetry {
   playerState?: number; // -1 = unstarted, 0 = ended, 1 = playing, 2 = paused, 3 = buffering, 5 = cued
   errorCode?: number;
   isLive?: boolean;
+  muted?: boolean;
+  volume?: number;
 }
 
 const ytPlayerMap = new WeakMap<HTMLIFrameElement, any>();
@@ -570,7 +572,7 @@ export function buildYouTubeEmbedUrl(
  */
 export function sendYouTubePlayerCommand(
   iframe: HTMLIFrameElement | null,
-  func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute',
+  func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute' | 'setVolume',
   args: any[] = [],
   exitIframeFullscreen = false
 ): void {
@@ -585,12 +587,23 @@ export function sendYouTubePlayerCommand(
   }
   try {
     const player = ytPlayerMap.get(iframe);
-    if (player && typeof player[func] === 'function') {
-      player[func](...args);
+    if (player) {
+      if (func === 'unMute') {
+        if (typeof player.unMute === 'function') player.unMute();
+        if (typeof player.setVolume === 'function') player.setVolume(100);
+      } else if (typeof player[func] === 'function') {
+        player[func](...args);
+      }
     }
   } catch {}
   try {
     iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+    if (func === 'unMute') {
+      iframe.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }),
+        '*'
+      );
+    }
   } catch {}
 }
 
@@ -706,32 +719,50 @@ export function attachYouTubeTelemetryListener(
               const t = Number(target?.getCurrentTime?.() || 0);
               const st = target?.getPlayerState?.();
               const vd = target?.getVideoData?.();
-              // Ensure auto-advanced YouTube videos start playing immediately when visible, and stay paused if hidden during an Opening/5m Store Spotlight
+              // Ensure auto-advanced YouTube videos start playing with full audio when visible, and stay paused if hidden during a 5m Store Spotlight
+              const wantMuted = iframe.dataset?.vlMuted === 'true';
               if (iframe.style?.visibility === 'hidden') {
                 try {
                   target?.pauseVideo?.();
                 } catch {}
-              } else if (st !== 1 && st !== 3) {
-                try {
-                  target?.playVideo?.();
-                } catch {}
-                // Cross-origin autoplay fallback: if browser blocks unmuted autoplay on next-video transition, mute & start!
-                window.setTimeout(() => {
+              } else {
+                if (!wantMuted) {
                   try {
-                    if (!iframe.isConnected || iframe.style?.visibility === 'hidden') return;
-                    const stAfter = target?.getPlayerState?.();
-                    if (stAfter === -1 || stAfter === 5 || stAfter === 2) {
-                      target?.mute?.();
-                      target?.playVideo?.();
-                    }
+                    target?.unMute?.();
+                    target?.setVolume?.(100);
                   } catch {}
-                }, 900);
+                }
+                if (st !== 1 && st !== 3) {
+                  try {
+                    target?.playVideo?.();
+                  } catch {}
+                  // Cross-origin autoplay fallback: ONLY mute if browser strictly blocked unmuted playback, and report muted=true so UI immediately shows "Tap for Sound"!
+                  window.setTimeout(() => {
+                    try {
+                      if (!iframe.isConnected || iframe.style?.visibility === 'hidden') return;
+                      const stAfter = target?.getPlayerState?.();
+                      if (stAfter === -1 || stAfter === 5 || stAfter === 2) {
+                        target?.mute?.();
+                        target?.playVideo?.();
+                        emitToIframeListeners(iframe, { muted: true, volume: 0 });
+                      } else if (!wantMuted) {
+                        const hasUserAct = Boolean((navigator as any)?.userActivation?.hasBeenActive);
+                        if (hasUserAct) {
+                          target?.unMute?.();
+                          target?.setVolume?.(100);
+                        }
+                      }
+                    } catch {}
+                  }, 900);
+                }
               }
               const out: YouTubeLiveTelemetry = {};
               if (Number.isFinite(d) && d > 1) out.duration = d;
               if (Number.isFinite(t) && t >= 0) out.currentTime = t;
               if (typeof st === 'number') out.playerState = st;
               if (typeof vd?.isLive === 'boolean') out.isLive = vd.isLive;
+              if (typeof target?.isMuted === 'function') out.muted = Boolean(target.isMuted());
+              if (typeof target?.getVolume === 'function') out.volume = Number(target.getVolume());
               if (Object.keys(out).length > 0) emitToIframeListeners(iframe, out);
             } catch {}
           },
@@ -757,6 +788,8 @@ export function attachYouTubeTelemetryListener(
                 if (Number.isFinite(d) && d > 1) out.duration = d;
                 if (Number.isFinite(t) && t >= 0) out.currentTime = t;
                 if (typeof vd?.isLive === 'boolean') out.isLive = vd.isLive;
+                if (typeof target?.isMuted === 'function') out.muted = Boolean(target.isMuted());
+                if (typeof target?.getVolume === 'function') out.volume = Number(target.getVolume());
               } catch {}
               emitToIframeListeners(iframe, out);
             }
@@ -798,6 +831,8 @@ export function attachYouTubeTelemetryListener(
         if (Number.isFinite(t) && t >= 0) out.currentTime = t;
         if (typeof st === 'number') out.playerState = st;
         if (typeof vd?.isLive === 'boolean') out.isLive = vd.isLive;
+        if (typeof boundPlayer.isMuted === 'function') out.muted = Boolean(boundPlayer.isMuted());
+        if (typeof boundPlayer.getVolume === 'function') out.volume = Number(boundPlayer.getVolume());
         if (Object.keys(out).length > 0) onInfo(out);
       } catch {}
     }
@@ -833,13 +868,21 @@ export function attachYouTubeTelemetryListener(
         if (typeof info.videoData?.isLive === 'boolean') {
           out.isLive = info.videoData.isLive;
         }
+        if (typeof info.muted === 'boolean') {
+          out.muted = info.muted;
+        }
+        if (typeof info.volume === 'number' && Number.isFinite(info.volume)) {
+          out.volume = info.volume;
+        }
       }
 
       if (
         out.currentTime !== undefined ||
         out.duration !== undefined ||
         out.playerState !== undefined ||
-        out.isLive !== undefined
+        out.isLive !== undefined ||
+        out.muted !== undefined ||
+        out.volume !== undefined
       ) {
         onInfo(out);
       }

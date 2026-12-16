@@ -140,6 +140,8 @@ export default function VibeLoopWebFeedPage() {
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
   const autoMutedByBrowserRef = useRef(false);
+  const isMutedRef = useRef(false);
+  const userInteractedRef = useRef(false);
   const [ccEnabled, setCcEnabled] = useState(true);
   const [ccTranslated, setCcTranslated] = useState(true);
   const [videoFit, setVideoFit] = useState<'cover' | 'contain'>('contain');
@@ -1390,9 +1392,14 @@ export default function VibeLoopWebFeedPage() {
     return () => window.clearTimeout(t);
   }, [current?.id, current?.videoUrl, tvAdBreakActive, vlView, isPlaying]);
 
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
+
   // Live YouTube IFrame API telemetry (`YT.Player` + `infoDelivery` + `onStateChange`)
   useEffect(() => {
     if (!current?.videoUrl || !extractYouTubeId(current.videoUrl) || vlView !== 'for_you') return;
+    let unmuteAttemptsWithoutGesture = 0;
     return attachYouTubeTelemetryListener(
       () => ytIframeRef.current,
       (info) => {
@@ -1411,6 +1418,22 @@ export default function VibeLoopWebFeedPage() {
           ytLiveRealDurRef.current = info.duration;
           if (Math.abs(info.duration - prevDur) > 0.5) {
             setClipRealDurationSec(info.duration);
+          }
+        }
+        // Auto-heal silent YouTube playback when Sound On is expected, or truthfully flip to "Tap to Unmute" if browser blocked cold autoplay!
+        const ytReportedSilent =
+          info.muted === true || (typeof info.volume === 'number' && info.volume <= 0);
+        if (!tvAdBreakActiveRef.current && ytReportedSilent && !isMutedRef.current) {
+          const hasStickyGesture =
+            userInteractedRef.current || Boolean((navigator as any)?.userActivation?.hasBeenActive);
+          if (hasStickyGesture) {
+            sendYouTubePlayerCommand(ytIframeRef.current, 'unMute');
+          } else if (unmuteAttemptsWithoutGesture < 1) {
+            unmuteAttemptsWithoutGesture += 1;
+            sendYouTubePlayerCommand(ytIframeRef.current, 'unMute');
+          } else {
+            autoMutedByBrowserRef.current = true;
+            setIsMuted(true);
           }
         }
         if (typeof info.playerState === 'number') {
@@ -1435,7 +1458,7 @@ export default function VibeLoopWebFeedPage() {
         }
       }
     );
-  }, [current?.id, current?.videoUrl, vlView, autoAdvanceNext, videos.length, activeIndex]);
+  }, [current?.id, current?.videoUrl, vlView, autoAdvanceNext, videos.length, activeIndex, Boolean(tvAdBreakActive && tvAdBreakKind === 'preroll')]);
 
   const isCurrentYouTube = Boolean(extractYouTubeId(current?.videoUrl));
   const willRunPreRollForCurrent = Boolean(
@@ -2819,13 +2842,19 @@ export default function VibeLoopWebFeedPage() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // Auto-unmute seamlessly on first user gesture if browser autoplay policy forced initial mute (unlocks BOTH adverts & movies!)
+  // Auto-unmute seamlessly on first user gesture if browser autoplay policy forced initial mute (unlocks adverts, MP4s & YouTube embeds!)
   useEffect(() => {
     const unlockAudio = (ev: Event) => {
-      if (!autoMutedByBrowserRef.current) return;
+      userInteractedRef.current = true;
       const targetEl = ev?.target as HTMLElement | null;
       if (targetEl?.closest?.('[data-vl-mute-toggle="true"]')) {
         autoMutedByBrowserRef.current = false;
+        return;
+      }
+      if (!autoMutedByBrowserRef.current) {
+        if (!isMutedRef.current && !tvAdBreakActiveRef.current && ytIframeRef.current) {
+          sendYouTubePlayerCommand(ytIframeRef.current, 'unMute');
+        }
         return;
       }
       autoMutedByBrowserRef.current = false;
@@ -2850,6 +2879,12 @@ export default function VibeLoopWebFeedPage() {
         if (!adEl && !tagEl && el.paused) el.play().catch(() => {});
       }
       if (vo) vo.muted = false;
+      if (ytIframeRef.current) {
+        sendYouTubePlayerCommand(ytIframeRef.current, 'unMute');
+        if (!tvAdBreakActiveRef.current) {
+          sendYouTubePlayerCommand(ytIframeRef.current, 'playVideo');
+        }
+      }
     };
     window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
     window.addEventListener('keydown', unlockAudio, { capture: true, passive: true });
@@ -7683,9 +7718,14 @@ export default function VibeLoopWebFeedPage() {
               <button
                 data-vl-mute-toggle="true"
                 onClick={() => {
+                  userInteractedRef.current = true;
                   autoMutedByBrowserRef.current = false;
                   const nextMute = !isMuted;
                   setIsMuted(nextMute);
+                  sendYtCommand(nextMute ? 'mute' : 'unMute');
+                  if (!nextMute && !tvAdBreakActive) {
+                    sendYtCommand('playVideo');
+                  }
                   if (feedVideoRef.current) {
                     feedVideoRef.current.volume = 1;
                     feedVideoRef.current.muted = nextMute;
@@ -7869,46 +7909,77 @@ export default function VibeLoopWebFeedPage() {
                           <span />
                         )}
 
-                        {/* Official VibeLoop TV Network Logo at the Top-Right */}
-                        <div
-                          data-vl-network-logo="true"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 6,
-                            padding: '3px 10px 3px 5px',
-                            borderRadius: 999,
-                            background: 'rgba(116, 102, 245, 0.18)',
-                            border: '1px solid rgba(116, 102, 245, 0.58)',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <span
+                        {/* Sound Toggle + Official VibeLoop TV Network Logo at the Top-Right */}
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            data-vl-mute-toggle="true"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              userInteractedRef.current = true;
+                              autoMutedByBrowserRef.current = false;
+                              const nextMute = !isMuted;
+                              setIsMuted(nextMute);
+                              sendYtCommand(nextMute ? 'mute' : 'unMute');
+                              if (!nextMute && !tvAdBreakActive) {
+                                sendYtCommand('playVideo');
+                              }
+                            }}
                             style={{
-                              width: 20,
-                              height: 20,
-                              borderRadius: 6,
-                              background: 'linear-gradient(135deg, #7466F5, #21C9B7)',
-                              color: '#FFFFFF',
-                              fontSize: 12,
+                              padding: '2px 9px',
+                              borderRadius: 999,
+                              border: isMuted ? '1px solid rgba(251, 191, 36, 0.85)' : '1px solid rgba(52, 211, 153, 0.5)',
+                              background: isMuted ? 'rgba(245, 158, 11, 0.24)' : 'rgba(16, 185, 129, 0.16)',
+                              color: isMuted ? '#FEF08A' : '#6EE7B7',
+                              fontSize: 10.5,
                               fontWeight: 900,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
+                              cursor: 'pointer',
                             }}
                           >
-                            V
-                          </span>
-                          <span style={{ fontSize: 11.5, fontWeight: 900, color: '#FFFFFF', letterSpacing: '0.02em' }}>
-                            VibeLoop
-                          </span>
+                            {isMuted ? '🔇 Tap for Sound' : '🔊 Sound On'}
+                          </button>
+                          <div
+                            data-vl-network-logo="true"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              padding: '3px 10px 3px 5px',
+                              borderRadius: 999,
+                              background: 'rgba(116, 102, 245, 0.18)',
+                              border: '1px solid rgba(116, 102, 245, 0.58)',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: 20,
+                                height: 20,
+                                borderRadius: 6,
+                                background: 'linear-gradient(135deg, #7466F5, #21C9B7)',
+                                color: '#FFFFFF',
+                                fontSize: 12,
+                                fontWeight: 900,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              V
+                            </span>
+                            <span style={{ fontSize: 11.5, fontWeight: 900, color: '#FFFFFF', letterSpacing: '0.02em' }}>
+                              VibeLoop
+                            </span>
+                          </div>
                         </div>
                       </div>
                     )}
+                    {!(willRunPreRollForCurrent || (tvAdBreakActive && tvAdBreakKind === 'preroll')) && (
                     <iframe
                       id={`vl-home-yt-${current.id}`}
                       key={`yt-${current.id}`}
                       ref={ytIframeRef}
+                      data-vl-muted={isMuted ? 'true' : 'false'}
                       src={buildYouTubeEmbedUrl(extractYouTubeId(current.videoUrl) || '', {
                         autoplay: true,
                         loop: false,
@@ -7928,7 +7999,7 @@ export default function VibeLoopWebFeedPage() {
                               border: '1px solid #2C3144',
                               borderRadius: '0 0 14px 14px',
                               background: '#000000',
-                              visibility: tvAdBreakActive || willRunPreRollForCurrent ? 'hidden' : 'visible',
+                              visibility: tvAdBreakActive ? 'hidden' : 'visible',
                               zIndex: 12,
                             }
                           : {
@@ -7938,11 +8009,12 @@ export default function VibeLoopWebFeedPage() {
                               height: '100%',
                               border: 'none',
                               background: '#000000',
-                              visibility: tvAdBreakActive || willRunPreRollForCurrent ? 'hidden' : 'visible',
+                              visibility: tvAdBreakActive ? 'hidden' : 'visible',
                               zIndex: 12,
                             }
                       }
                     />
+                    )}
                   </>
                 ) : (
                 <video

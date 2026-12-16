@@ -228,10 +228,15 @@ export function WatchPartyHub({
 
   useEffect(() => {
     const unlockPartyAudio = (ev: Event) => {
-      if (!partyAutoMutedRef.current) return;
       const targetEl = ev?.target as HTMLElement | null;
       if (targetEl?.closest?.('[data-vl-party-mute-toggle="true"]')) {
         partyAutoMutedRef.current = false;
+        return;
+      }
+      if (!partyAutoMutedRef.current) {
+        if (!partyAdBreakActiveRef.current && partyYtIframeRef.current) {
+          sendYouTubePlayerCommand(partyYtIframeRef.current, 'unMute');
+        }
         return;
       }
       partyAutoMutedRef.current = false;
@@ -249,6 +254,12 @@ export function WatchPartyHub({
       if (videoRef.current && !partyAdBreakActiveRef.current) {
         videoRef.current.volume = 1;
         videoRef.current.muted = false;
+      }
+      if (partyYtIframeRef.current) {
+        sendYouTubePlayerCommand(partyYtIframeRef.current, 'unMute');
+        if (!partyAdBreakActiveRef.current) {
+          sendYouTubePlayerCommand(partyYtIframeRef.current, 'playVideo');
+        }
       }
     };
     window.addEventListener('pointerdown', unlockPartyAudio, { capture: true, passive: true });
@@ -904,7 +915,7 @@ export function WatchPartyHub({
         }
       }
     );
-  }, [activeVideo?.id, ytId]);
+  }, [activeVideo?.id, ytId, Boolean(partyAdBreakActive && partyAdBreakKind === 'preroll')]);
 
   // Progressive 5m (1 ad) -> Middle (2 ads) -> Closing (3 ads) Scheduler for YouTube Streams in Watch Party
   useEffect(() => {
@@ -1335,10 +1346,12 @@ export function WatchPartyHub({
           >
             {activeVideo &&
               (ytId ? (
+                !(willRunPartyPreRoll || (partyAdBreakActive && partyAdBreakKind === 'preroll')) ? (
                 <iframe
                   id={`vl-party-yt-${activeVideo.id}`}
                   key={`wp-yt-${activeVideo.id}`}
                   ref={partyYtIframeRef}
+                  data-vl-muted={partyAdMuted ? 'true' : 'false'}
                   src={buildYouTubeEmbedUrl(ytId, { autoplay: true })}
                   title="Watch Party Stream"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
@@ -1348,9 +1361,10 @@ export function WatchPartyHub({
                     height: '100%',
                     border: 'none',
                     display: 'block',
-                    visibility: partyAdBreakActive || willRunPartyPreRoll ? 'hidden' : 'visible',
+                    visibility: partyAdBreakActive ? 'hidden' : 'visible',
                   }}
                 />
+                ) : null
               ) : (
                 <>
                   <video
