@@ -46,6 +46,9 @@ import {
 } from "@/components/ui/dialog"
 import { useLanguage } from "@/context/LanguageContext"
 import { translatePostText } from "@/lib/translations/post-translator"
+import { detectNonEnglishLanguageFromText } from "@/lib/video-source-language"
+
+const autoEnglishPostTextCache = new Map<string, string>()
 import { resolveUserProfilePicture, generatePersonalSignatureAvatar, trackUserActivity } from "@/lib/connectin-storage"
 import { buildSharePreviewUrl, useSharePic } from "@/lib/connectin-share"
 import { VideoShareBanner } from "./VideoShareBanner"
@@ -133,12 +136,55 @@ export function FeedPostCard({
     setLocalPoll(post.poll)
   }, [post.poll])
 
-  // Automatic translation support
+  // Automatic translation support (local dictionary + live /api/connectin/translate for foreign PeerTube/YouTube titles & captions)
+  const [autoTranslatedContent, setAutoTranslatedContent] = useState<string | null>(null)
+  const detectedForeignLang = useMemo(
+    () => detectNonEnglishLanguageFromText(`${post.media?.title || ""} ${post.content || ""}`),
+    [post.media?.title, post.content]
+  )
+
+  React.useEffect(() => {
+    const targetLang = (language || "en").toLowerCase().split("-")[0]
+    if (targetLang !== "en" || !detectedForeignLang || !post.content) {
+      setAutoTranslatedContent(null)
+      return
+    }
+    const cacheKey = `en::${post.content}`
+    const cached = autoEnglishPostTextCache.get(cacheKey)
+    if (cached) {
+      setAutoTranslatedContent(cached)
+      return
+    }
+    let cancelled = false
+    fetch("/api/connectin/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: post.content, targetLang: "en" }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const translated = typeof data?.translatedText === "string" ? data.translatedText.trim() : ""
+        if (!cancelled && translated && translated !== post.content.trim()) {
+          autoEnglishPostTextCache.set(cacheKey, translated)
+          setAutoTranslatedContent(translated)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [post.content, detectedForeignLang, language])
+
   const translationResult = useMemo(() => {
     return translatePostText(post.content, language)
   }, [post.content, language])
 
-  const rawActiveContent = (showTranslation && translationResult.isTranslated) ? translationResult.text : post.content
+  const rawActiveContent =
+    showTranslation && autoTranslatedContent
+      ? autoTranslatedContent
+      : showTranslation && translationResult.isTranslated
+        ? translationResult.text
+        : post.content
   // Strip legacy robotic sync tags & syndicated boilerplate so all feed posts read like clean WSJ editorial copy
   const activeContent = useMemo(() => {
     let cleaned = rawActiveContent
@@ -555,7 +601,7 @@ export function FeedPostCard({
               onError={(e) => {
                 e.currentTarget.src = generatePersonalSignatureAvatar({ name: resolvedAuthorName })
               }}
-              className="h-11 w-11 rounded-full object-cover border border-zinc-200 dark:border-zinc-700 transition-opacity group-hover:opacity-90"
+              className="h-11 w-11 rounded-full object-cover object-top border border-zinc-200 dark:border-zinc-700 transition-opacity group-hover:opacity-90"
             />
           </div>
           <div className="min-w-0">
@@ -748,21 +794,39 @@ export function FeedPostCard({
         </div>
       </div>
 
-      {/* Post Text Content — LinkedIn 14px Regular #191919 (hidden when rendering full Keepsake Stationery Card below) */}
-      {!(
-        post.media?.type === "image" &&
-        (post.hashtags?.some((h) => /keepsake/i.test(String(h))) ||
-          post.media?.url?.includes("connectln-cards") ||
-          post.media?.url?.includes("/cards/") ||
-          post.author?.headline?.toLowerCase().includes("keepsake") ||
-          post.content?.includes("#ConnectLnKeepsake"))
-      ) && (
+      {/* Post Text Content — LinkedIn 14px Regular #191919 (hidden when rendering full Keepsake Stationery Card or link-only Desk Note PNG Card below) */}
+      {(() => {
+        const isKeepsakeHidden =
+          post.media?.type === "image" &&
+          (post.hashtags?.some((h) => /keepsake/i.test(String(h))) ||
+            post.media?.url?.includes("connectln-cards") ||
+            post.media?.url?.includes("/cards/") ||
+            post.author?.headline?.toLowerCase().includes("keepsake") ||
+            post.content?.includes("#ConnectLnKeepsake"))
+        if (isKeepsakeHidden) return null
+
+        const isDeskNoteCardPost =
+          post.media?.type === "image" &&
+          Boolean(post.media?.url?.includes("desk-note.app/api/share/card"))
+
+        // For Desk Note PNG cards, strip raw desk-note.app URLs / boilerplate so ONLY the user's own thoughts (if any) appear above the PNG card
+        const cleanedDeskNoteText = isDeskNoteCardPost
+          ? (displayedContent || "")
+              .replace(/Read inside Desk Note My News:\s*https?:\/\/\S+/gi, "")
+              .replace(/https?:\/\/(?:www\.)?desk-note\.app\S*/gi, "")
+              .replace(/\n{3,}/g, "\n\n")
+              .trim()
+          : displayedContent
+
+        if (isDeskNoteCardPost && !cleanedDeskNoteText) return null
+
+        return (
       <div
         style={{ fontWeight: 400 }}
         className="px-4 py-2 text-[14px] leading-[1.42857] text-[#191919] dark:text-zinc-100 whitespace-pre-line"
       >
-        {displayedContent}
-        {isLongText && !isExpanded && (
+        {cleanedDeskNoteText}
+        {!isDeskNoteCardPost && isLongText && !isExpanded && (
           <button
             onClick={() => setIsExpanded(true)}
             style={{ fontWeight: 400 }}
@@ -792,7 +856,8 @@ export function FeedPostCard({
           </div>
         )}
       </div>
-      )}
+        )
+      })()}
 
       {/* Hashtags (Shown cleanly when expanded or on text-only posts so video posts stay clean like WSJ) */}
       {post.hashtags && post.hashtags.length > 0 && (isExpanded || !post.media) && (
@@ -1639,6 +1704,30 @@ export function FeedPostCard({
                 </div>
               </div>
             ) : (() => {
+              const isDeskNoteCard = Boolean(post.media?.url?.includes("desk-note.app/api/share/card"))
+              if (isDeskNoteCard) {
+                const rawImgUrl = String(post.media.url || "")
+                const cardLandingHref = rawImgUrl.replace(/([?&])format=png(&|$)/i, (_, p1, p2) => (p2 === "&" ? p1 : "")).replace(/[?&]$/, "") || "https://desk-note.app/?tab=mynews"
+                return (
+                  <a
+                    href={cardLandingHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="feed-desknote-png-card"
+                    title="Open full story inside Desk Note → My News"
+                    className="block w-full overflow-hidden bg-[#0f1419] border-y border-zinc-200 dark:border-zinc-800 transition-opacity hover:opacity-95"
+                  >
+                    <img
+                      src={rawImgUrl}
+                      alt={post.media.title || "Desk Note Live Summary Card"}
+                      loading="lazy"
+                      decoding="async"
+                      className="block w-full h-auto object-contain"
+                    />
+                  </a>
+                )
+              }
+
               const isKeepsakePhoto = Boolean(
                 post.hashtags?.some((h) => /keepsake/i.test(String(h))) ||
                   post.media?.url?.includes("connectln-cards") ||
