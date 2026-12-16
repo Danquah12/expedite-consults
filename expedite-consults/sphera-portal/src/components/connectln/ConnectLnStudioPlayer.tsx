@@ -1762,9 +1762,13 @@ export function ConnectLnStudioPlayer({
     if (effectiveProvider === "peertube" || raw.includes("/videos/embed/")) {
       try {
         const u = new URL(raw)
-        // PeerTube cross-origin embeds require muted=1 + autoplay=1 to auto-start in view without requiring click
+        const startUnmuted =
+          !initialMuted &&
+          !shouldMuteForTranslation() &&
+          ((!isMobileAutoplayRestricted() && hasSessionAudioActivation()) ||
+            (!isIOSDevice() && isMobileAudioUnlocked()))
         u.searchParams.set("autoplay", effectiveAutoPlay ? "1" : "0")
-        u.searchParams.set("muted", "1")
+        u.searchParams.set("muted", startUnmuted ? "0" : "1")
         u.searchParams.set("warningTitle", "0")
         u.searchParams.set("peertubeLink", "0")
         return u.toString()
