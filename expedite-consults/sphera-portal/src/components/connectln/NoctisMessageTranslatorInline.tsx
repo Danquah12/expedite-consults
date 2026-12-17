@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useRef } from "react"
+import { createPortal } from "react-dom"
 import { Languages, Volume2, Loader2, X } from "lucide-react"
 
 export const CHAT_TRANSLATION_LANGUAGES = [
@@ -16,18 +17,32 @@ export const CHAT_TRANSLATION_LANGUAGES = [
   { code: "ja", label: "日本語 (JA)" },
   { code: "ko", label: "한국어 (KO)" },
   { code: "ru", label: "Русский (RU)" },
+  { code: "ak", label: "Twi / Akan (AK)" },
+  { code: "yo", label: "Yorùbá (YO)" },
+  { code: "ha", label: "Hausa (HA)" },
+  { code: "ig", label: "Igbo (IG)" },
+  { code: "sw", label: "Kiswahili (SW)" },
 ]
 
 const MESSAGE_TRANSLATION_CACHE = new Map<string, string>()
+
+function extractTranslatableChatText(raw: string): string {
+  const str = String(raw || "")
+  const vmMatch = /(?:https?:\/\/[^\s[\]]+?)?(?:\[\[)?VOICE\|(\d+)\|([^|\]]*)/.exec(str)
+  if (vmMatch) {
+    return (vmMatch[2] || "").trim()
+  }
+  return str
+    .replace(/^\[\[REPLY\|[^|\]]*\|[^|\]]*\]\]\s*\n?/, "")
+    .replace(/\|data:audio\/[^\]]*(\]\])?$/, "")
+    .trim()
+}
 
 export async function translateChatText(
   text: string,
   targetLang: string
 ): Promise<string> {
-  const cleaned = String(text || "")
-    .replace(/^\[\[REPLY\|[^|\]]*\|[^|\]]*\]\]\s*\n?/, "")
-    .replace(/\|data:audio\/[^\]]*(\]\])?$/, "")
-    .trim()
+  const cleaned = extractTranslatableChatText(text)
   if (!cleaned) return ""
   const cacheKey = `${targetLang}::${cleaned}`
   const hit = MESSAGE_TRANSLATION_CACHE.get(cacheKey)
@@ -74,15 +89,15 @@ export function NoctisMessageTranslatorInline({
 }: NoctisMessageTranslatorInlineProps) {
   const [selectedLang, setSelectedLang] = useState<string>(autoTargetLang || "")
   const [showPicker, setShowPicker] = useState<boolean>(false)
+  const [pickerPos, setPickerPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null)
   const [translatedText, setTranslatedText] = useState<string>("")
   const [isTranslating, setIsTranslating] = useState<boolean>(false)
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const btnRef = useRef<HTMLButtonElement | null>(null)
+  const pickerRef = useRef<HTMLDivElement | null>(null)
 
-  const cleanText = String(rawText || "")
-    .replace(/^\[\[REPLY\|[^|\]]*\|[^|\]]*\]\]\s*\n?/, "")
-    .replace(/\|data:audio\/[^\]]*(\]\])?$/, "")
-    .trim()
+  const cleanText = extractTranslatableChatText(rawText)
 
   useEffect(() => {
     if (!autoTargetLang) {
@@ -112,6 +127,47 @@ export function NoctisMessageTranslatorInline({
       } catch {}
     }
   }, [])
+
+  useEffect(() => {
+    if (!showPicker) return
+    const updatePosition = () => {
+      const btn = btnRef.current
+      if (!btn) return
+      const rect = btn.getBoundingClientRect()
+      const menuWidth = 192
+      const menuHeight = 224
+      const left = Math.max(12, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12))
+      const spaceBelow = window.innerHeight - rect.bottom
+      if (spaceBelow >= menuHeight + 12 || spaceBelow >= rect.top) {
+        setPickerPos({ top: rect.bottom + 6, left })
+      } else {
+        setPickerPos({ bottom: window.innerHeight - rect.top + 6, left })
+      }
+    }
+    updatePosition()
+
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node | null
+      if (!target) return
+      if (btnRef.current?.contains(target) || pickerRef.current?.contains(target)) return
+      setShowPicker(false)
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowPicker(false)
+    }
+    window.addEventListener("resize", updatePosition)
+    window.addEventListener("scroll", updatePosition, true)
+    document.addEventListener("mousedown", handleOutside)
+    document.addEventListener("touchstart", handleOutside)
+    document.addEventListener("keydown", handleKey)
+    return () => {
+      window.removeEventListener("resize", updatePosition)
+      window.removeEventListener("scroll", updatePosition, true)
+      document.removeEventListener("mousedown", handleOutside)
+      document.removeEventListener("touchstart", handleOutside)
+      document.removeEventListener("keydown", handleKey)
+    }
+  }, [showPicker])
 
   if (!cleanText || cleanText.length < 2) return null
 
@@ -155,6 +211,7 @@ export function NoctisMessageTranslatorInline({
     <div className="inline-flex flex-col items-end">
       <div className="relative inline-flex items-center gap-1.5">
         <button
+          ref={btnRef}
           type="button"
           data-testid={`translate-msg-btn-${messageId}`}
           onClick={() => setShowPicker((prev) => !prev)}
@@ -165,26 +222,38 @@ export function NoctisMessageTranslatorInline({
           <span>{selectedLang ? `🌐 ${selectedLang.toUpperCase()}` : "Translate"}</span>
         </button>
 
-        {showPicker && (
-          <div
-            data-testid="noctis-msg-lang-picker"
-            className="absolute right-0 bottom-5 z-30 w-44 max-w-[calc(100vw-2.5rem)] max-h-52 overflow-y-auto rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 shadow-xl p-1 text-[11px] font-semibold text-slate-800 dark:text-zinc-100"
-          >
-            <div className="px-2 py-1 text-[9.5px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-zinc-800">
-              Noctis Live Translate
-            </div>
-            {CHAT_TRANSLATION_LANGUAGES.map((l) => (
-              <button
-                key={l.code}
-                type="button"
-                onClick={() => void handleChooseLang(l.code)}
-                className="w-full text-left px-2 py-1.5 sm:py-1 rounded-lg hover:bg-sky-50 dark:hover:bg-zinc-800 hover:text-[#0A66C2] cursor-pointer transition-colors"
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
-        )}
+        {showPicker &&
+          pickerPos &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              ref={pickerRef}
+              data-testid="noctis-msg-lang-picker"
+              style={{
+                position: "fixed",
+                top: pickerPos.top !== undefined ? `${pickerPos.top}px` : undefined,
+                bottom: pickerPos.bottom !== undefined ? `${pickerPos.bottom}px` : undefined,
+                left: `${pickerPos.left}px`,
+                zIndex: 9999,
+              }}
+              className="w-48 max-w-[calc(100vw-1.5rem)] max-h-56 overflow-y-auto rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 shadow-2xl p-1 text-[11px] font-semibold text-slate-800 dark:text-zinc-100"
+            >
+              <div className="px-2 py-1 text-[9.5px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-zinc-800">
+                Noctis Live Translate
+              </div>
+              {CHAT_TRANSLATION_LANGUAGES.map((l) => (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => void handleChooseLang(l.code)}
+                  className="w-full text-left px-2 py-1.5 sm:py-1 rounded-lg hover:bg-sky-50 dark:hover:bg-zinc-800 hover:text-[#0A66C2] cursor-pointer transition-colors"
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>,
+            document.body
+          )}
       </div>
 
       {(isTranslating || translatedText) && selectedLang && (
