@@ -518,6 +518,77 @@ const ytListenerMap = new WeakMap<HTMLIFrameElement, Set<(t: YouTubeLiveTelemetr
 let ytApiScriptInjected = false;
 let ytIframeAutoIdSeq = 0;
 
+// Session-level YouTube availability & anti-throttle failover tracker
+const sessionUnavailableVideoIds = new Set<string>();
+const sessionReportedPruneIds = new Set<string>();
+let consecutiveYtEmbedFailures = 0;
+let ytEmbedThrottleUntilMs = 0;
+
+function emitYouTubeHealthUpdated(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent('vl:yt-health-updated', {
+        detail: {
+          consecutiveFailures: consecutiveYtEmbedFailures,
+          throttled: isYouTubeEmbedTemporarilyThrottled(),
+          unavailableCount: sessionUnavailableVideoIds.size,
+        },
+      })
+    );
+  } catch {}
+}
+
+export function isSessionVideoUnavailable(videoId?: string | null): boolean {
+  if (!videoId) return false;
+  return sessionUnavailableVideoIds.has(String(videoId));
+}
+
+export function isYouTubeEmbedTemporarilyThrottled(): boolean {
+  return ytEmbedThrottleUntilMs > Date.now();
+}
+
+export function recordYouTubeEmbedSuccess(): void {
+  const wasThrottled = ytEmbedThrottleUntilMs > 0 || consecutiveYtEmbedFailures > 0;
+  consecutiveYtEmbedFailures = 0;
+  ytEmbedThrottleUntilMs = 0;
+  if (wasThrottled) {
+    emitYouTubeHealthUpdated();
+  }
+}
+
+export function recordYouTubeEmbedFailure(videoId?: string | null): {
+  consecutiveFailures: number;
+  throttled: boolean;
+} {
+  if (videoId) {
+    sessionUnavailableVideoIds.add(String(videoId));
+  }
+  consecutiveYtEmbedFailures += 1;
+  // If 2+ consecutive YouTube embeds fail to play in this browser (e.g. YouTube cookie/IP anti-bot throttle or strict ad-blocker),
+  // seamlessly route active playback to VibeLoop's 350+ Native 1080p HD MP4 Movies & Videos for 8 minutes so zero unavailable screens appear!
+  if (consecutiveYtEmbedFailures >= 2) {
+    ytEmbedThrottleUntilMs = Date.now() + 8 * 60 * 1000;
+  }
+  const throttled = isYouTubeEmbedTemporarilyThrottled();
+  emitYouTubeHealthUpdated();
+  return { consecutiveFailures: consecutiveYtEmbedFailures, throttled };
+}
+
+export function reportUnavailableVideoToServer(videoId?: string | null): void {
+  if (typeof window === 'undefined' || !videoId) return;
+  const cleanId = String(videoId).trim();
+  if (!cleanId || sessionReportedPruneIds.has(cleanId)) return;
+  // Do not spam server prune endpoint when the viewer's own browser/IP is temporarily throttled across all YouTube embeds
+  if (isYouTubeEmbedTemporarilyThrottled()) return;
+  sessionReportedPruneIds.add(cleanId);
+  fetch('/api/v1/feed', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'prune_unavailable_video', videoId: cleanId }),
+  }).catch(() => {});
+}
+
 function ensureYouTubeIframeApiScript(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if ((window as any).YT?.Player || ytApiScriptInjected) return;
@@ -535,8 +606,9 @@ function ensureYouTubeIframeApiScript(): void {
 }
 
 /**
- * Builds a clean YouTube embed URL with `enablejsapi=1` and matching `origin` so YouTube IFrame API
- * `YT.Player` and `postMessage` telemetry (`infoDelivery` + `onStateChange` + `pauseVideo`/`playVideo`) always work.
+ * Builds a clean privacy-enhanced YouTube embed URL (`youtube-nocookie.com`) with `enablejsapi=1` and matching `origin`
+ * so corrupted/rate-flagged signed-in `www.youtube.com` browser cookies never block embedded playback, while
+ * `YT.Player` and `postMessage` telemetry (`infoDelivery` + `onStateChange` + `onError` + `pauseVideo`/`playVideo`) always work.
  */
 export function buildYouTubeEmbedUrl(
   ytId: string,
@@ -553,17 +625,17 @@ export function buildYouTubeEmbedUrl(
     enablejsapi: '1',
     playsinline: '1',
     rel: '0',
-    modestbranding: '1',
     controls,
   });
   if (options?.loop) {
     params.set('loop', '1');
     params.set('playlist', ytId);
   }
-  if (typeof window !== 'undefined' && window.location?.origin) {
+  if (typeof window !== 'undefined' && window.location?.origin && /^https?:\/\//i.test(window.location.origin)) {
     params.set('origin', window.location.origin);
+    params.set('widget_referrer', window.location.origin);
   }
-  return `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?${params.toString()}`;
+  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?${params.toString()}`;
 }
 
 /**
@@ -661,12 +733,30 @@ export function attachYouTubeTelemetryListener(
   ensureYouTubeIframeApiScript();
   let disposed = false;
   let boundIframe: HTMLIFrameElement | null = null;
+  let loadAttachedIframe: HTMLIFrameElement | null = null;
   let boundPlayer: any = null;
   let handshakeAcked = false;
   let handshakeAttempts = 0;
   let ytPlayerReady = false;
+  let everPlayable = false;
+  let visibleUnplayableTicks = 0;
+  let watchdogErrorEmitted = false;
+
+  const markEmbedPlayable = () => {
+    if (!everPlayable) {
+      everPlayable = true;
+      recordYouTubeEmbedSuccess();
+    }
+  };
 
   const emitToIframeListeners = (iframe: HTMLIFrameElement, telemetry: YouTubeLiveTelemetry) => {
+    if (
+      (typeof telemetry.duration === 'number' && telemetry.duration > 1) ||
+      telemetry.playerState === 1 ||
+      (typeof telemetry.currentTime === 'number' && telemetry.currentTime > 0.25)
+    ) {
+      markEmbedPlayable();
+    }
     const set = ytListenerMap.get(iframe);
     if (!set || set.size === 0) return;
     set.forEach((cb) => {
@@ -676,16 +766,32 @@ export function attachYouTubeTelemetryListener(
     });
   };
 
+  const onIframeLoaded = () => {
+    if (disposed) return;
+    handshakeAttempts = 0;
+    tryBindYtPlayer();
+  };
+
   const tryBindYtPlayer = () => {
     if (disposed) return;
     const iframe = getIframe();
     if (!iframe) return;
+    if (loadAttachedIframe !== iframe) {
+      if (loadAttachedIframe) {
+        loadAttachedIframe.removeEventListener('load', onIframeLoaded);
+      }
+      loadAttachedIframe = iframe;
+      iframe.addEventListener('load', onIframeLoaded);
+    }
     if (boundIframe && boundIframe !== iframe) {
       ytListenerMap.get(boundIframe)?.delete(onInfo);
       handshakeAcked = false;
       handshakeAttempts = 0;
       ytPlayerReady = false;
       boundPlayer = null;
+      everPlayable = false;
+      visibleUnplayableTicks = 0;
+      watchdogErrorEmitted = false;
     }
     if (!iframe.id) {
       iframe.id = `vl-yt-embed-${++ytIframeAutoIdSeq}`;
@@ -805,15 +911,19 @@ export function attachYouTubeTelemetryListener(
     tryBindYtPlayer();
     const iframe = getIframe();
     const win = iframe?.contentWindow;
-    // Only send raw postMessage handshake until acknowledged (max 4 attempts) — NEVER spam addEventListener infinitely!
-    if (iframe && win && !handshakeAcked && !ytPlayerReady && handshakeAttempts < 4) {
+    // Only send raw postMessage handshake until acknowledged (max 5 attempts) — NEVER spam addEventListener infinitely!
+    if (iframe && win && !handshakeAcked && !ytPlayerReady && handshakeAttempts < 5) {
       handshakeAttempts += 1;
       try {
         const listenId = iframe.id || 'vl-yt-telemetry';
         win.postMessage(JSON.stringify({ event: 'listening', id: listenId }), '*');
-        if (handshakeAttempts === 1) {
+        if (handshakeAttempts <= 2) {
           win.postMessage(
             JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }),
+            '*'
+          );
+          win.postMessage(
+            JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onError'] }),
             '*'
           );
         }
@@ -833,8 +943,22 @@ export function attachYouTubeTelemetryListener(
         if (typeof vd?.isLive === 'boolean') out.isLive = vd.isLive;
         if (typeof boundPlayer.isMuted === 'function') out.muted = Boolean(boundPlayer.isMuted());
         if (typeof boundPlayer.getVolume === 'function') out.volume = Number(boundPlayer.getVolume());
+        if (out.duration || out.playerState === 1 || (typeof out.currentTime === 'number' && out.currentTime > 0.25)) {
+          markEmbedPlayable();
+        }
         if (Object.keys(out).length > 0) onInfo(out);
       } catch {}
+    }
+    // 4.5-Second Unplayable Embed Watchdog:
+    // When YouTube renders "Video unavailable — This content isn't available, try again later." directly inside the iframe,
+    // YT.Player sometimes stays permanently at playerState = -1 & duration = 0 without firing onError.
+    // Auto-emit errorCode: 150 so VibeLoop immediately skips or fails over to Native HD MP4 cinema!
+    if (iframe && iframe.isConnected && iframe.style?.visibility !== 'hidden' && !everPlayable && !watchdogErrorEmitted) {
+      visibleUnplayableTicks += 1;
+      if (visibleUnplayableTicks >= 5) {
+        watchdogErrorEmitted = true;
+        onInfo({ errorCode: 150 });
+      }
     }
   };
 
@@ -846,6 +970,12 @@ export function attachYouTubeTelemetryListener(
     try {
       const payload = JSON.parse(ev.data);
       handshakeAcked = true;
+      if (payload?.event === 'onError') {
+        const code = typeof payload?.info === 'number' ? payload.info : 150;
+        watchdogErrorEmitted = true;
+        onInfo({ errorCode: code });
+        return;
+      }
       const out: YouTubeLiveTelemetry = {};
 
       // Numeric onStateChange: { event: "onStateChange", info: 1 }
@@ -884,6 +1014,13 @@ export function attachYouTubeTelemetryListener(
         out.muted !== undefined ||
         out.volume !== undefined
       ) {
+        if (
+          (typeof out.duration === 'number' && out.duration > 1) ||
+          out.playerState === 1 ||
+          (typeof out.currentTime === 'number' && out.currentTime > 0.25)
+        ) {
+          markEmbedPlayable();
+        }
         onInfo(out);
       }
     } catch {}
@@ -895,6 +1032,10 @@ export function attachYouTubeTelemetryListener(
 
   return () => {
     disposed = true;
+    if (loadAttachedIframe) {
+      loadAttachedIframe.removeEventListener('load', onIframeLoaded);
+      loadAttachedIframe = null;
+    }
     const targetIframe = boundIframe || getIframe();
     if (targetIframe) {
       const set = ytListenerMap.get(targetIframe);

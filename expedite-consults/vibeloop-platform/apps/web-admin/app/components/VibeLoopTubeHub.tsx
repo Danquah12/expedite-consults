@@ -14,10 +14,14 @@ import {
   detectNaturalSceneTransitionDetailed,
   evaluateMidRollCue,
   isEnteringClosingAdWindow,
+  isSessionVideoUnavailable,
+  isYouTubeEmbedTemporarilyThrottled,
   loadSmartAdConfig,
   pushRecentAdHistory,
   recordSmartAdBreakDiagnostic,
   recordSmartAdEvent,
+  recordYouTubeEmbedFailure,
+  reportUnavailableVideoToServer,
   resolveEffectiveEmbedDurationSec,
   resolveProgressiveAdCount,
   selectDynamicAdPod,
@@ -59,7 +63,7 @@ const TUBE_CATEGORIES = [
 function extractYouTubeId(url?: string | null): string | null {
   if (!url) return null;
   const m = String(url).match(
-    /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
+    /(?:youtube(?:-nocookie)?\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
   );
   return m ? m[1] : null;
 }
@@ -243,6 +247,13 @@ export function VibeLoopTubeHub({
   const [tubeAdMuted, setTubeAdMuted] = useState<boolean>(false);
   const [tubeCornerStep, setTubeCornerStep] = useState<number>(0);
   const [tubePendingNextVideoId, setTubePendingNextVideoId] = useState<string | null>(null);
+  const [ytHealthVersion, setYtHealthVersion] = useState<number>(0);
+
+  useEffect(() => {
+    const onYtHealth = () => setYtHealthVersion((v) => v + 1);
+    window.addEventListener('vl:yt-health-updated', onYtHealth);
+    return () => window.removeEventListener('vl:yt-health-updated', onYtHealth);
+  }, []);
   const tubePendingNextVideoIdRef = useRef<string | null>(null);
   const tubeClosingAdPlayedIdRef = useRef<string>('');
   const tubeAdStateRef = useRef<AdBreakState>('IDLE');
@@ -510,18 +521,27 @@ export function VibeLoopTubeHub({
   }, []);
 
   const playableVideos = useMemo(() => {
-    const base = Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : [];
+    const ytThrottled = isYouTubeEmbedTemporarilyThrottled();
+    const rawBase = Array.isArray(videos)
+      ? videos.filter((v) => v && v.videoUrl && !isSessionVideoUnavailable(v.id))
+      : [];
+    const hasNativeMp4 = rawBase.some((v) => !extractYouTubeId(v.videoUrl));
+    const base =
+      ytThrottled && hasNativeMp4
+        ? rawBase.filter((v) => !extractYouTubeId(v.videoUrl))
+        : rawBase;
     if (importedVideos.length === 0) return base;
     const seen = new Set<string>();
     const merged: any[] = [];
     // Keep per-session uniquely permuted `base` videos FIRST so every logged-in user sees different videos on VL Tube!
     for (const v of [...base, ...importedVideos]) {
-      if (!v?.id || seen.has(v.id)) continue;
+      if (!v?.id || seen.has(v.id) || isSessionVideoUnavailable(v.id)) continue;
+      if (ytThrottled && hasNativeMp4 && extractYouTubeId(v.videoUrl)) continue;
       seen.add(v.id);
       merged.push(v);
     }
     return merged;
-  }, [videos, importedVideos]);
+  }, [videos, importedVideos, ytHealthVersion]);
 
   const attachableProducts = useMemo(() => {
     const map = new Map<string, any>();
@@ -1445,8 +1465,25 @@ export function VibeLoopTubeHub({
           tubeEmbedIsLiveRef.current = info.isLive;
         }
         if (typeof info.errorCode === 'number' && !tubeAdBreakActiveRef.current) {
-          const fallbackNextId = upNextQueueRef.current[0]?.id;
+          const failedId = String(activeVideo.id || '');
+          const health = recordYouTubeEmbedFailure(failedId);
+          if (!health.throttled) {
+            reportUnavailableVideoToServer(failedId);
+          }
+          const candidatePool = upNextQueueRef.current.filter(
+            (v) =>
+              v?.id &&
+              v.id !== failedId &&
+              !isSessionVideoUnavailable(v.id) &&
+              (!health.throttled || !extractYouTubeId(v.videoUrl))
+          );
+          const fallbackNative = health.throttled
+            ? playableVideos.find((v) => v?.id && v.id !== failedId && !extractYouTubeId(v.videoUrl))
+            : null;
+          const fallbackNextId = candidatePool[0]?.id || fallbackNative?.id || upNextQueueRef.current[0]?.id;
           if (fallbackNextId) {
+            // Do not force a second back-to-back 0:00 pre-roll when auto-recovering from an unavailable YouTube stream
+            tubePreRollPlayedIdRef.current = fallbackNextId;
             setSelectedVideoId(fallbackNextId);
           }
           return;
@@ -2569,7 +2606,8 @@ export function VibeLoopTubeHub({
                       data-vl-muted={tubeAdMuted ? 'true' : 'false'}
                       src={buildYouTubeEmbedUrl(activeYtId, { autoplay: true })}
                       title={activeVideo.caption || 'VL Tube Video'}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
                       allowFullScreen
                       style={{
                         width: '100%',

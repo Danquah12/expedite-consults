@@ -53,9 +53,11 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const maxNewVideos = Math.max(4, Math.min(20, Number(body?.maxNewVideos || 14)));
+    const purgeUnavailable = Boolean(body?.purgeUnavailable);
     const status = await runGlobalDailyVideoSync({
       force: true,
       maxNewVideos,
+      purgeUnavailable,
     });
     const syncedFeedVideos = await buildSyncedFeedItems();
     return NextResponse.json({

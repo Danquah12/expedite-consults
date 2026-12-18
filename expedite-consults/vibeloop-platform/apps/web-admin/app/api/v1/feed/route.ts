@@ -39,6 +39,7 @@ import {
   permuteItemsForSession,
   resolveRequestViewerSession,
 } from '@/lib/session-feed-permutation';
+import { verifyYouTubeEmbeddableAndDuration } from '@/lib/global-daily-video-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -897,6 +898,37 @@ export async function POST(req: NextRequest) {
       await writeDbAsync(db).catch(() => {});
     }
     return NextResponse.json({ deleted: true });
+  }
+
+  // Server-verified auto-pruning of dead/unavailable YouTube embeds (safe for guests & signed-in viewers; never deletes healthy videos during client IP/extension blocks)
+  if (action === 'prune_unavailable_video') {
+    const videoId = String(body.videoId || '').trim();
+    if (!videoId) {
+      return NextResponse.json({ pruned: false, reason: 'missing_video_id' }, { status: 400 });
+    }
+    const vid = db.videos.find((v) => v.id === videoId);
+    if (!vid) {
+      return NextResponse.json({ pruned: false, reason: 'not_found' });
+    }
+    const ytMatch = String(vid.videoUrl || '').match(
+      /(?:youtube(?:-nocookie)?\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+    );
+    if (!ytMatch?.[1]) {
+      return NextResponse.json({ pruned: false, reason: 'not_youtube' });
+    }
+    const check = await verifyYouTubeEmbeddableAndDuration(ytMatch[1]);
+    if (check.ok) {
+      return NextResponse.json({ pruned: false, reason: 'healthy_on_server' });
+    }
+    db.videos = db.videos.filter((v) => v.id !== videoId);
+    if (!Array.isArray(db.prunedUnavailableVideoIds)) {
+      db.prunedUnavailableVideoIds = [];
+    }
+    if (!db.prunedUnavailableVideoIds.includes(videoId)) {
+      db.prunedUnavailableVideoIds.push(videoId);
+    }
+    await writeDbAsync(db).catch(() => {});
+    return NextResponse.json({ pruned: true, videoId });
   }
 
   if (!session) {

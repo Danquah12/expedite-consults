@@ -11,8 +11,12 @@ import {
   DEFAULT_SMART_AD_CONFIG,
   evaluateMidRollCue,
   isEnteringClosingAdWindow,
+  isSessionVideoUnavailable,
+  isYouTubeEmbedTemporarilyThrottled,
   loadSmartAdConfig,
   recordSmartAdEvent,
+  recordYouTubeEmbedFailure,
+  reportUnavailableVideoToServer,
   resolveEffectiveEmbedDurationSec,
   resolveProgressiveAdCount,
   selectDynamicAdPod,
@@ -68,7 +72,7 @@ const REACTION_EMOJIS = ['🔥', '😂', '❤️', '👏', '🛍️', '🎉', '�
 function extractYtId(url?: string | null): string | null {
   if (!url) return null;
   const m = String(url).match(
-    /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
+    /(?:youtube(?:-nocookie)?\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
   );
   return m ? m[1] : null;
 }
@@ -183,6 +187,13 @@ export function WatchPartyHub({
   const [partyAdCurrentCommercial, setPartyAdCurrentCommercial] = useState<any | null>(null);
   const [partyAdMuted, setPartyAdMuted] = useState<boolean>(false);
   const [partyCornerStep, setPartyCornerStep] = useState<number>(0);
+  const [ytHealthVersion, setYtHealthVersion] = useState<number>(0);
+
+  useEffect(() => {
+    const onYtHealth = () => setYtHealthVersion((v) => v + 1);
+    window.addEventListener('vl:yt-health-updated', onYtHealth);
+    return () => window.removeEventListener('vl:yt-health-updated', onYtHealth);
+  }, []);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const partyYtIframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -289,10 +300,14 @@ export function WatchPartyHub({
     []
   );
 
-  const playableVideos = useMemo(
-    () => (Array.isArray(videos) ? videos.filter((v) => v && v.videoUrl) : []),
-    [videos]
-  );
+  const playableVideos = useMemo(() => {
+    const ytThrottled = isYouTubeEmbedTemporarilyThrottled();
+    const raw = Array.isArray(videos)
+      ? videos.filter((v) => v && v.videoUrl && !isSessionVideoUnavailable(v.id))
+      : [];
+    const hasNative = raw.some((v) => !extractYtId(v.videoUrl));
+    return ytThrottled && hasNative ? raw.filter((v) => !extractYtId(v.videoUrl)) : raw;
+  }, [videos, ytHealthVersion]);
 
   useEffect(() => {
     let pid = 'peer_' + Math.random().toString(36).slice(2, 9);
@@ -887,7 +902,19 @@ export function WatchPartyHub({
           partyEmbedIsLiveRef.current = info.isLive;
         }
         if (typeof info.errorCode === 'number' && !partyAdBreakActiveRef.current) {
-          handleEndedAutoAdvanceRef.current();
+          const failedId = String(activeVideo?.id || '');
+          const health = recordYouTubeEmbedFailure(failedId);
+          if (!health.throttled) {
+            reportUnavailableVideoToServer(failedId);
+          }
+          const nativeFallback = health.throttled
+            ? playableVideos.find((v) => v?.id && v.id !== failedId && !extractYtId(v.videoUrl))
+            : null;
+          const nextId = nativeFallback?.id || resolveNextPartyVideoIdRef.current();
+          if (nextId) {
+            partyPreRollPlayedIdRef.current = nextId;
+            broadcastVideoChange(roomCode, nextId);
+          }
           return;
         }
         if (typeof info.duration === 'number' && info.duration > 1) {
@@ -1354,7 +1381,8 @@ export function WatchPartyHub({
                   data-vl-muted={partyAdMuted ? 'true' : 'false'}
                   src={buildYouTubeEmbedUrl(ytId, { autoplay: true })}
                   title="Watch Party Stream"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
                   allowFullScreen
                   style={{
                     width: '100%',

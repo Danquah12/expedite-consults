@@ -405,6 +405,7 @@ export interface DevDatabase {
   users: StoredUser[];
   profiles: StoredProfile[];
   videos: StoredVideo[];
+  prunedUnavailableVideoIds?: string[];
   drafts?: StoredDraft[];
   playlists?: StoredPlaylist[];
   podcastEpisodes?: StoredPodcastEpisode[];
@@ -2405,15 +2406,46 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
   }
 
   // Remove legacy static PowerPoint bullet-slide clips (vid-bzr-*), burnt-in blurry text zoom slides (vid-org-w5-*, vid-eats-w4-*),
-  // and synthetic pre-seeded AI-human clips (vid-orig-01..10) so every single video on For You & VL Tube is real, crystal-clear HD!
+  // synthetic pre-seeded AI-human clips (vid-orig-01..10), and unavailable/geo-blocked/grim-news synced YouTube entries
+  // so every single video on For You, VL Tube, and Watch Party is playable, crystal-clear HD entertainment!
+  const KNOWN_UNAVAILABLE_SYNC_IDS = new Set<string>([
+    'vid-gsync-yt-fdCI-diekTk', 'vid-gsync-yt-ghvK_nt2jzY', 'vid-gsync-yt-garcBG_CsvE', 'vid-gsync-yt-uWA0Gj5xWtU',
+    'vid-gsync-yt-Vj0TSNDi8X4', 'vid-gsync-yt-d9D_Xpouijo', 'vid-gsync-yt-_nOWrLOeIn8', 'vid-gsync-yt-WLuAcSSD27o',
+    'vid-gsync-yt-i1KFW4g2B0s', 'vid-gsync-yt-LqYZKaR1wDY', 'vid-gsync-yt-H-GiK4F_xCk', 'vid-gsync-yt-fo2loVjIOo8',
+    'vid-gsync-yt-xdfYZJv9aC8', 'vid-gsync-yt-enMd9UmfgMs', 'vid-gsync-yt-Tgq7N6BQAgc', 'vid-gsync-yt-zA3HRHwvyCs',
+    'vid-gsync-yt-BX4CsQriD5w', 'vid-gsync-yt-gqbJo-s-ACA', 'vid-gsync-yt-SO6UKu0ZHlQ', 'vid-gsync-yt-3A99cGcFqO8',
+    'vid-gsync-yt-gjFqRfWjjgs', 'vid-gsync-yt-kzkwFZHzJXU', 'vid-gsync-yt-Vfk03FtM6hM', 'vid-gsync-yt-oz48cs_qjIo',
+    'vid-gsync-yt-wXUyzbejHGo', 'vid-gsync-yt-mcGvKAnfiQQ', 'vid-gsync-yt-0XYOHuNRMtY', 'vid-gsync-yt-AEInDLBvMrs',
+    'vid-gsync-yt-HwMFWq00I3c', 'vid-gsync-yt-IRXCFa0CD2A', 'vid-gsync-yt-63jcB2kw42M', 'vid-gsync-yt-klWHGH1SJ6U',
+    'vid-gsync-yt-EnEKA6woHDI', 'vid-gsync-yt-gnOz3uwHzr4', 'vid-gsync-yt-wgS0V2onsnM', 'vid-gsync-yt-3tocI4AAtwA',
+    'vid-gsync-yt-Gz9cDznQXMc', 'vid-gsync-yt-_uA1Bq_UzMY', 'vid-gsync-yt-lRu8AAGFZCg', 'vid-gsync-yt-vNmY9LYkXBc',
+    'vid-gsync-yt-nkGKlqKzTew', 'vid-gsync-yt-fNh2P2hizig', 'vid-gsync-yt-d0o6Nw5yyM0', 'vid-gsync-yt-ItpQLkTGUys',
+    'vid-gsync-yt-l_jCyPu8z1c', 'vid-gsync-yt-R19FrlmQu7I', 'vid-gsync-yt-MwE11N1h9ck', 'vid-gsync-yt-iANr1dUTdTs',
+    'vid-gsync-yt-dywz4VdhIzE', 'vid-gsync-yt-JhJzaksfcwU', 'vid-gsync-yt-tJO7awAtQHA', 'vid-gsync-yt-1NlRtQtbwc0',
+    'vid-gsync-yt-DKa_4mCIa5w',
+  ]);
+  const dynamicPrunedIds = new Set<string>(
+    Array.isArray(parsed.prunedUnavailableVideoIds) ? parsed.prunedUnavailableVideoIds : []
+  );
   parsed.videos = parsed.videos.filter((v) => {
     const vid = String(v?.id || '');
-    return (
-      !vid.startsWith('vid-bzr-') &&
-      !vid.startsWith('vid-org-w5-') &&
-      !vid.startsWith('vid-eats-w4-') &&
-      !/^vid-orig-\d{2}-/.test(vid)
-    );
+    if (
+      vid.startsWith('vid-bzr-') ||
+      vid.startsWith('vid-org-w5-') ||
+      vid.startsWith('vid-eats-w4-') ||
+      /^vid-orig-\d{2}-/.test(vid) ||
+      KNOWN_UNAVAILABLE_SYNC_IDS.has(vid) ||
+      dynamicPrunedIds.has(vid)
+    ) {
+      return false;
+    }
+    if (vid.startsWith('vid-gsync-yt-')) {
+      const metaText = `${String((v as any)?.syncChannel || '')} ${String(v?.caption || '')}`;
+      if (/Ani-One Asia|Muse Asia|Arise News|ARISE Global|Channels Television/i.test(metaText)) {
+        return false;
+      }
+    }
+    return true;
   });
 
   // Distribute clean 1080p full-motion Gemini Omni commercials across all 24 real human community creators!

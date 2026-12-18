@@ -58,8 +58,12 @@ import {
   detectNaturalSceneTransition,
   evaluateMidRollCue,
   isEnteringClosingAdWindow,
+  isSessionVideoUnavailable,
+  isYouTubeEmbedTemporarilyThrottled,
   loadSmartAdConfig,
   recordSmartAdEvent,
+  recordYouTubeEmbedFailure,
+  reportUnavailableVideoToServer,
   resolveEffectiveEmbedDurationSec,
   resolveProgressiveAdCount,
   selectDynamicAdPod,
@@ -113,7 +117,7 @@ function extractYouTubeId(url?: string | null): string | null {
   if (!url) return null;
   const s = String(url).trim();
   const m =
-    s.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/) ||
+    s.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/) ||
     s.match(/^youtube:([A-Za-z0-9_-]{11})$/);
   return m ? m[1] : null;
 }
@@ -1407,8 +1411,31 @@ export default function VibeLoopWebFeedPage() {
           ytLiveIsLiveRef.current = info.isLive;
         }
         if (typeof info.errorCode === 'number' && !tvAdBreakActiveRef.current) {
+          const failedId = String(current.id || '');
+          const health = recordYouTubeEmbedFailure(failedId);
+          if (!health.throttled) {
+            reportUnavailableVideoToServer(failedId);
+          }
           if (videos.length > 1) {
-            setActiveIndex((prev) => (prev + 1) % videos.length);
+            // Find next playable video — and if YouTube is temporarily throttled in this browser, jump straight to a Native 1080p HD MP4 stream!
+            let chosenIdx = -1;
+            for (let step = 1; step < videos.length; step++) {
+              const candIdx = (activeIndex + step) % videos.length;
+              const cand = videos[candIdx];
+              if (!cand || isSessionVideoUnavailable(cand.id)) continue;
+              if (health.throttled && extractYouTubeId(cand.videoUrl)) continue;
+              chosenIdx = candIdx;
+              break;
+            }
+            if (chosenIdx < 0) {
+              chosenIdx = (activeIndex + 1) % videos.length;
+            }
+            const nextVid = videos[chosenIdx];
+            if (nextVid?.id) {
+              // Skip back-to-back pre-roll when recovering from an unavailable YouTube video
+              tvPreRollPlayedIdRef.current = nextVid.id;
+            }
+            setActiveIndex(chosenIdx);
             setIsPlaying(true);
           }
           return;
@@ -7989,7 +8016,8 @@ export default function VibeLoopWebFeedPage() {
                         controls: true,
                       })}
                       title={current.caption || 'VibeLoop YouTube Broadcast'}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
                       allowFullScreen
                       style={
                         useTvStage

@@ -71,22 +71,6 @@ export const GLOBAL_YOUTUBE_CHANNEL_SOURCES: GlobalChannelFeedSource[] = [
     category: 'music',
     creatorSlotUsername: 'maya_motion',
   },
-  {
-    id: 'channels-tv-africa',
-    name: 'Channels Television Africa',
-    channelId: 'UCEXGDNclvmg6RW0vipJYsTQ',
-    region: 'Africa & Diaspora',
-    category: 'tech',
-    creatorSlotUsername: 'alex_builds',
-  },
-  {
-    id: 'arise-global-africa',
-    name: 'ARISE Global & Africa',
-    channelId: 'UCyEJX-kSj0kOOCS7Qlq2G7g',
-    region: 'Africa & Diaspora',
-    category: 'movies',
-    creatorSlotUsername: 'studio_nora',
-  },
   // 🌍 Africa & Diaspora — Official Nollywood & Ghana 2026 Full-Length Movie Studios
   {
     id: 'omoni-oboli-tv',
@@ -235,22 +219,6 @@ export const GLOBAL_YOUTUBE_CHANNEL_SOURCES: GlobalChannelFeedSource[] = [
     region: 'Asia-Pacific',
     category: 'movies',
     creatorSlotUsername: 'studio_nora',
-  },
-  {
-    id: 'muse-asia-anime',
-    name: 'Muse Asia Official Anime Cinema',
-    channelId: 'UCGbshtvS9t-8CW11W7TooQg',
-    region: 'Asia-Pacific',
-    category: 'movies',
-    creatorSlotUsername: 'alex_builds',
-  },
-  {
-    id: 'ani-one-asia',
-    name: 'Ani-One Asia Official Anime Cinema',
-    channelId: 'UC0wNSTMWIL3qaorLx0jie6A',
-    region: 'Asia-Pacific',
-    category: 'movies',
-    creatorSlotUsername: 'maya_motion',
   },
 
   // 🎬 2026 Global Cinema, Studio Trailers, Sci-Fi & Animation
@@ -637,39 +605,107 @@ async function fetchChannelRecent2026Candidates(
   }
 }
 
-async function verifyYouTubeEmbeddableAndDuration(
+export async function verifyYouTubeEmbeddableAndDuration(
   ytId: string
 ): Promise<{ ok: boolean; durationSec: number }> {
-  const watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+  const watchUrl = `https://www.youtube.com/watch?v=${ytId}&hl=en`;
   try {
-    const [oeRes, watchRes] = await Promise.all([
-      fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`, {
+    const [oeRes, thumbRes, watchRes] = await Promise.all([
+      fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${ytId}`)}&format=json`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4500),
+      }),
+      fetch(`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`, {
+        method: 'HEAD',
         headers: { 'User-Agent': 'Mozilla/5.0' },
         signal: AbortSignal.timeout(4500),
       }),
       fetch(watchUrl, {
-        headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'en-US,en;q=0.9' },
-        signal: AbortSignal.timeout(5000),
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        signal: AbortSignal.timeout(5500),
       }),
     ]);
 
-    if (!oeRes.ok || !watchRes.ok) return { ok: false, durationSec: 0 };
-    const html = await watchRes.text();
-    if (html.includes('"playableInEmbed":false')) {
+    if (!oeRes.ok || !thumbRes.ok || !watchRes.ok) return { ok: false, durationSec: 0 };
+    const oeJson: any = await oeRes.json().catch(() => null);
+    if (!oeJson || !String(oeJson.title || '').trim()) {
       return { ok: false, durationSec: 0 };
     }
+
+    const html = await watchRes.text();
+    if (
+      html.includes('"playableInEmbed":false') ||
+      html.includes('"isLiveContent":true') ||
+      html.includes('"isUpcoming":true')
+    ) {
+      return { ok: false, durationSec: 0 };
+    }
+
+    const statusMatch = html.match(/"playabilityStatus":\{"status":"([^"]+)"/);
+    if (statusMatch && statusMatch[1] !== 'OK') {
+      return { ok: false, durationSec: 0 };
+    }
+
     const lenMatch = html.match(/"lengthSeconds":"(\d+)"/);
     const approxMatch = !lenMatch ? html.match(/"approxDurationMs":"(\d+)"/) : null;
-    const dur = lenMatch?.[1]
+    let dur = lenMatch?.[1]
       ? Number(lenMatch[1])
       : approxMatch?.[1]
         ? Math.round(Number(approxMatch[1]) / 1000)
-        : 1260;
-    // Skip ultra-short < 65s vertical Shorts disguised as regular uploads
-    if (dur > 0 && dur < 65) {
+        : 0;
+
+    // Fallback when datacenter watch?v= returns a minimal HTML shell without player metadata:
+    // verify videoDetails & non-error playability via YouTube's JSON player metadata endpoint
+    if (dur <= 0 || !statusMatch) {
+      const playerRes = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        },
+        body: JSON.stringify({
+          videoId: ytId,
+          context: {
+            client: {
+              clientName: 'WEB',
+              clientVersion: '2.20260101.00.00',
+              hl: 'en',
+              gl: 'US',
+            },
+          },
+        }),
+        signal: AbortSignal.timeout(4500),
+      }).catch(() => null);
+
+      if (playerRes?.ok) {
+        const pJson: any = await playerRes.json().catch(() => null);
+        const pStatus = String(pJson?.playabilityStatus?.status || '');
+        const pReason = String(pJson?.playabilityStatus?.reason || '');
+        if (
+          pJson?.playabilityStatus?.playableInEmbed === false ||
+          pJson?.videoDetails?.isLiveContent === true ||
+          pStatus === 'ERROR' ||
+          pStatus === 'LIVE_STREAM_OFFLINE' ||
+          pStatus === 'LOGIN_REQUIRED' ||
+          /unavailable|not available|private|removed|processing/i.test(pReason)
+        ) {
+          return { ok: false, durationSec: 0 };
+        }
+        const pLen = Number(pJson?.videoDetails?.lengthSeconds || 0);
+        if (pLen > 0) {
+          dur = pLen;
+        }
+      }
+    }
+
+    // Reject unverified 0-second streams and < 70s vertical Shorts disguised as regular uploads
+    if (dur < 70) {
       return { ok: false, durationSec: dur };
     }
-    return { ok: true, durationSec: Math.max(90, dur || 1260) };
+    return { ok: true, durationSec: dur };
   } catch {
     return { ok: false, durationSec: 0 };
   }
@@ -821,11 +857,52 @@ export async function runGlobalDailyVideoSync(options?: {
   executionId?: string;
   force?: boolean;
   maxNewVideos?: number;
-}): Promise<GlobalVideoSyncStatus & { skippedAsDuplicateRun?: boolean }> {
+  purgeUnavailable?: boolean;
+}): Promise<GlobalVideoSyncStatus & { skippedAsDuplicateRun?: boolean; purgedCount?: number }> {
   const db: any = await readDbAsync();
   const now = new Date();
   const todayUtc = now.toISOString().slice(0, 10); // YYYY-MM-DD
   const maxNew = Math.max(4, Math.min(24, Number(options?.maxNewVideos || 14)));
+
+  // Rolling health sweep: re-verify a batch of existing synced YouTube videos and auto-prune any that uploaders deleted/restricted
+  let purgedCount = 0;
+  if (!Array.isArray(db.prunedUnavailableVideoIds)) {
+    db.prunedUnavailableVideoIds = [];
+  }
+  const syncedYtPool = (Array.isArray(db.videos) ? db.videos : []).filter(
+    (v: any) => String(v?.id || '').startsWith('vid-gsync-yt-') && extractYouTubeIdFromUrl(v?.videoUrl)
+  );
+  if (syncedYtPool.length > 0) {
+    const sweepSize = options?.purgeUnavailable ? Math.min(60, syncedYtPool.length) : Math.min(18, syncedYtPool.length);
+    const sweepOffset = Math.floor(now.getTime() / SHORT_SYNC_CADENCE_MS) * sweepSize;
+    const toSweep: any[] = [];
+    for (let s = 0; s < sweepSize; s++) {
+      toSweep.push(syncedYtPool[(sweepOffset + s) % syncedYtPool.length]);
+    }
+    const badIds = new Set<string>();
+    for (let b = 0; b < toSweep.length; b += 6) {
+      const chunk = toSweep.slice(b, b + 6);
+      await Promise.all(
+        chunk.map(async (v) => {
+          const yid = extractYouTubeIdFromUrl(v.videoUrl);
+          if (!yid) return;
+          const res = await verifyYouTubeEmbeddableAndDuration(yid);
+          if (!res.ok) {
+            badIds.add(String(v.id));
+          }
+        })
+      );
+    }
+    if (badIds.size > 0) {
+      purgedCount = badIds.size;
+      db.videos = db.videos.filter((v: any) => !badIds.has(String(v?.id || '')));
+      for (const bid of badIds) {
+        if (!db.prunedUnavailableVideoIds.includes(bid)) {
+          db.prunedUnavailableVideoIds.push(bid);
+        }
+      }
+    }
+  }
 
   const prevMeta: Partial<GlobalVideoSyncStatus> = db.globalVideoSyncMeta || {};
 
@@ -1038,5 +1115,6 @@ export async function runGlobalDailyVideoSync(options?: {
   };
 
   await writeDbAsync(db);
-  return await getGlobalVideoSyncStatus();
+  const finalStatus = await getGlobalVideoSyncStatus();
+  return { ...finalStatus, purgedCount };
 }

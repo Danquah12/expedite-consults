@@ -699,7 +699,8 @@ export default function EndCardVideo({
               ref={ytIframeRef}
               src={buildYouTubeEmbedUrl(ytId, { autoplay: true })}
               title="VibeLoop VL Video Stream"
-              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowFullScreen
               style={{
                 width: '100%',

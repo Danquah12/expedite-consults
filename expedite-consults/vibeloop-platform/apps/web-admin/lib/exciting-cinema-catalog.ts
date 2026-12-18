@@ -6852,17 +6852,17 @@ export const EXCITING_CINEMA_CATALOG: ExcitingCinemaSpec[] = [
   {
     "id": "vid-ytshop-049",
     "creatorSlot": "maya",
-    "caption": "💖 Oh, Darling! | The Turkey (Lochner Productions) 🍿✨ #2026cinema #comedy #romance #cinema #movies",
+    "caption": "🌲 Spring — Fantasy Mountain Spirit & Shepherd Adventure Film (Blender Studio 4K) 🍿✨ #2026cinema #fantasy #animation #cinema #movies",
     "hashtags": [
       "2026cinema",
-      "comedy",
-      "romance",
+      "fantasy",
+      "animation",
       "cinema",
       "movies"
     ],
-    "videoUrl": "https://www.youtube.com/watch?v=K6aHlQlkyHg",
-    "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-ytshop-posters/vid-ytshop-049.jpg",
-    "duration": 5280,
+    "videoUrl": "https://www.youtube.com/watch?v=WhWc3b3KhnY",
+    "coverUrl": "https://i.ytimg.com/vi/WhWc3b3KhnY/hqdefault.jpg",
+    "duration": 464,
     "hue1": 92,
     "hue2": 233,
     "viewsCount": 88790,
