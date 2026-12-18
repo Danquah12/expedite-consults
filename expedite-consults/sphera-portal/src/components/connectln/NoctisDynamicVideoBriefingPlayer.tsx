@@ -169,6 +169,7 @@ export function NoctisDynamicVideoBriefingPlayer({
 
   const [isPlaying, setIsPlaying] = useState(true)
   const [isMuted, setIsMuted] = useState(false)
+  const [voiceGender, setVoiceGender] = useState<"male" | "female">("male")
   const [elapsedMs, setElapsedMs] = useState(0)
   const [isRecording, setIsRecording] = useState(false)
   const [downloadedOk, setDownloadedOk] = useState(false)
@@ -176,7 +177,10 @@ export function NoctisDynamicVideoBriefingPlayer({
   const elapsedRef = useRef(0)
   const playingRef = useRef(true)
   const mutedRef = useRef(false)
+  const voiceGenderRef = useRef<"male" | "female">("male")
   const lastSpokenSlideRef = useRef<number>(-1)
+  const audioActiveSlideRef = useRef<number | null>(null)
+  const audioCacheRef = useRef<Map<string, Blob>>(new Map())
 
   useEffect(() => {
     playingRef.current = isPlaying
@@ -185,12 +189,14 @@ export function NoctisDynamicVideoBriefingPlayer({
   useEffect(() => {
     mutedRef.current = isMuted
     if (audioRef.current) audioRef.current.muted = isMuted
-    if (isMuted && typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel()
-      } catch {}
+    if (isMuted) {
+      audioActiveSlideRef.current = null
     }
   }, [isMuted])
+
+  useEffect(() => {
+    voiceGenderRef.current = voiceGender
+  }, [voiceGender])
 
   const getActiveSlideInfo = (ms: number) => {
     let acc = 0
@@ -198,64 +204,92 @@ export function NoctisDynamicVideoBriefingPlayer({
       const end = acc + slides[i].durationMs
       if (ms < end || i === slides.length - 1) {
         const localMs = Math.max(0, ms - acc)
-        return { index: i, slide: slides[i], localMs }
+        return { index: i, slide: slides[i], localMs, endMs: end }
       }
       acc = end
     }
-    return { index: 0, slide: slides[0], localMs: 0 }
+    return { index: 0, slide: slides[0], localMs: 0, endMs: slides[0]?.durationMs || 8000 }
+  }
+
+  const fetchSlideAudioBlob = async (slideIndex: number, gender: "male" | "female"): Promise<Blob | null> => {
+    const slide = slides[slideIndex]
+    if (!slide || !ttsEndpoint) return null
+    const cacheKey = `${gender}:${slideIndex}:${slide.body.slice(0, 80)}`
+    const cached = audioCacheRef.current.get(cacheKey)
+    if (cached) return cached
+    try {
+      const res = await fetch(ttsEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: slide.body.slice(0, 850),
+          language: "en",
+          speaker: gender === "male" ? "Noctis Male Studio Anchor" : "Noctis Female Studio Anchor",
+          gender,
+        }),
+      })
+      if (!res.ok) return null
+      const ct = res.headers.get("content-type") || ""
+      if (!ct.includes("audio/")) return null
+      const blob = await res.blob()
+      if (blob.size > 1200) {
+        audioCacheRef.current.set(cacheKey, blob)
+        return blob
+      }
+    } catch {
+      // transient network abort
+    }
+    return null
   }
 
   const speakSlide = async (slideIndex: number) => {
-    if (mutedRef.current || !playingRef.current) return
+    if (mutedRef.current || !playingRef.current) {
+      audioActiveSlideRef.current = null
+      return
+    }
     const slide = slides[slideIndex]
     if (!slide) return
     lastSpokenSlideRef.current = slideIndex
+    audioActiveSlideRef.current = slideIndex
 
     // Stop any previous playback cleanly
     if (audioRef.current) {
       try {
+        audioRef.current.onended = null
+        audioRef.current.onerror = null
         audioRef.current.pause()
         audioRef.current.src = ""
       } catch {}
     }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel()
-      } catch {}
+
+    // Pre-fetch next slide audio in the background so slide transitions are seamless
+    if (slideIndex + 1 < slides.length) {
+      void fetchSlideAudioBlob(slideIndex + 1, voiceGenderRef.current)
     }
 
-    // Play Studio Natural Human Voice via ConnectLn TTS (GET/POST) — never robotic OS speechSynthesis
-    if (ttsEndpoint) {
-      try {
-        const res = await fetch(ttsEndpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text: slide.body.slice(0, 420),
-            language: "en",
-            speaker: "Noctis Studio Anchor",
-            gender: slideIndex % 2 === 0 ? "female" : "male",
-          }),
-        })
-        if (res.ok) {
-          const ct = res.headers.get("content-type") || ""
-          if (ct.includes("audio/")) {
-            const blob = await res.blob()
-            if (blob.size > 1200 && playingRef.current && !mutedRef.current && lastSpokenSlideRef.current === slideIndex) {
-              const url = URL.createObjectURL(blob)
-              const audio = new Audio(url)
-              audio.muted = mutedRef.current
-              audioRef.current = audio
-              audio.onended = () => URL.revokeObjectURL(url)
-              await audio.play().catch(() => {})
-              return
-            }
-          }
-        }
-      } catch {
-        // Skip robotic fallback on transient network abort
+    const blob = await fetchSlideAudioBlob(slideIndex, voiceGenderRef.current)
+    if (!blob || !playingRef.current || mutedRef.current || lastSpokenSlideRef.current !== slideIndex) {
+      if (audioActiveSlideRef.current === slideIndex) {
+        audioActiveSlideRef.current = null
+      }
+      return
+    }
+
+    const url = URL.createObjectURL(blob)
+    const audio = new Audio(url)
+    audio.muted = mutedRef.current
+    audioRef.current = audio
+    const releaseSlideHold = () => {
+      URL.revokeObjectURL(url)
+      if (audioActiveSlideRef.current === slideIndex) {
+        audioActiveSlideRef.current = null
       }
     }
+    audio.onended = releaseSlideHold
+    audio.onerror = releaseSlideHold
+    await audio.play().catch(() => {
+      releaseSlideHold()
+    })
   }
 
   // Cleanup speech/audio on unmount
@@ -283,9 +317,19 @@ export function NoctisDynamicVideoBriefingPlayer({
       const dt = Math.min(100, now - lastTs)
       lastTs = now
 
+      const preInfo = getActiveSlideInfo(elapsedRef.current)
+      if (playingRef.current && lastSpokenSlideRef.current !== preInfo.index) {
+        void speakSlide(preInfo.index)
+      }
+
       if (playingRef.current) {
-        elapsedRef.current = Math.min(totalDurationMs, elapsedRef.current + dt)
-        if (elapsedRef.current >= totalDurationMs) {
+        const holdForAudio =
+          !mutedRef.current && audioActiveSlideRef.current === preInfo.index
+        const maxMs = holdForAudio
+          ? Math.max(elapsedRef.current, preInfo.endMs - 140)
+          : totalDurationMs
+        elapsedRef.current = Math.min(maxMs, elapsedRef.current + dt)
+        if (!holdForAudio && elapsedRef.current >= totalDurationMs) {
           playingRef.current = false
           setIsPlaying(false)
           if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
@@ -296,9 +340,6 @@ export function NoctisDynamicVideoBriefingPlayer({
       }
 
       const { index, slide, localMs } = getActiveSlideInfo(elapsedRef.current)
-      if (playingRef.current && lastSpokenSlideRef.current !== index) {
-        void speakSlide(index)
-      }
 
       const canvas = canvasRef.current
       const ctx = canvas?.getContext("2d")
@@ -461,15 +502,19 @@ export function NoctisDynamicVideoBriefingPlayer({
     setIsPlaying(next)
     if (!next) {
       if (audioRef.current) audioRef.current.pause()
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        try {
-          window.speechSynthesis.cancel()
-        } catch {}
-      }
+      audioActiveSlideRef.current = null
       bgVideoRef.current?.pause()
     } else {
       void bgVideoRef.current?.play().catch(() => {})
-      lastSpokenSlideRef.current = -1
+      if (audioRef.current && audioRef.current.src && audioRef.current.paused && !audioRef.current.ended) {
+        const { index } = getActiveSlideInfo(elapsedRef.current)
+        audioActiveSlideRef.current = index
+        void audioRef.current.play().catch(() => {
+          audioActiveSlideRef.current = null
+        })
+      } else {
+        lastSpokenSlideRef.current = -1
+      }
     }
   }
 
@@ -535,6 +580,23 @@ export function NoctisDynamicVideoBriefingPlayer({
           </span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            data-testid="noctis-voice-gender-toggle"
+            onClick={() => {
+              const next = voiceGender === "male" ? "female" : "male"
+              voiceGenderRef.current = next
+              setVoiceGender(next)
+              if (playingRef.current && !mutedRef.current) {
+                const { index } = getActiveSlideInfo(elapsedRef.current)
+                void speakSlide(index)
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 px-2.5 py-1 text-[11px] font-bold text-emerald-100 cursor-pointer"
+            title="Switch Noctis Studio human voice actor (Male / Female)"
+          >
+            {voiceGender === "male" ? "🎙️ Male Voice" : "🎙️ Female Voice"}
+          </button>
           <button
             type="button"
             onClick={handleExportVideo}
