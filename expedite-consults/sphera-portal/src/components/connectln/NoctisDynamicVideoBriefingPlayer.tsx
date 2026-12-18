@@ -190,6 +190,21 @@ export function NoctisDynamicVideoBriefingPlayer({
   const lastSpokenSlideRef = useRef<number>(-1)
   const audioActiveSlideRef = useRef<number | null>(null)
   const audioCacheRef = useRef<Map<string, Blob>>(new Map())
+  const speakTokenRef = useRef<number>(0)
+
+  const stopActiveBriefingAudio = () => {
+    speakTokenRef.current += 1
+    audioActiveSlideRef.current = null
+    if (audioRef.current) {
+      try {
+        audioRef.current.onended = null
+        audioRef.current.onerror = null
+        audioRef.current.pause()
+        audioRef.current.src = ""
+      } catch {}
+      audioRef.current = null
+    }
+  }
 
   useEffect(() => {
     playingRef.current = isPlaying
@@ -199,6 +214,7 @@ export function NoctisDynamicVideoBriefingPlayer({
     mutedRef.current = isMuted
     if (audioRef.current) audioRef.current.muted = isMuted
     if (isMuted) {
+      speakTokenRef.current += 1
       audioActiveSlideRef.current = null
     }
   }, [isMuted])
@@ -258,18 +274,12 @@ export function NoctisDynamicVideoBriefingPlayer({
     }
     const slide = slides[slideIndex]
     if (!slide) return
+
+    // Stop any previous playback and invalidate any in-flight TTS fetch
+    stopActiveBriefingAudio()
+    const myToken = ++speakTokenRef.current
     lastSpokenSlideRef.current = slideIndex
     audioActiveSlideRef.current = slideIndex
-
-    // Stop any previous playback cleanly
-    if (audioRef.current) {
-      try {
-        audioRef.current.onended = null
-        audioRef.current.onerror = null
-        audioRef.current.pause()
-        audioRef.current.src = ""
-      } catch {}
-    }
 
     // Pre-fetch next slide audio in the background so slide transitions are seamless
     if (slideIndex + 1 < slides.length) {
@@ -277,11 +287,28 @@ export function NoctisDynamicVideoBriefingPlayer({
     }
 
     const blob = await fetchSlideAudioBlob(slideIndex, voiceGenderRef.current)
-    if (!blob || !playingRef.current || mutedRef.current || lastSpokenSlideRef.current !== slideIndex) {
-      if (audioActiveSlideRef.current === slideIndex) {
+    if (
+      !blob ||
+      myToken !== speakTokenRef.current ||
+      !playingRef.current ||
+      mutedRef.current ||
+      lastSpokenSlideRef.current !== slideIndex
+    ) {
+      if (myToken === speakTokenRef.current && audioActiveSlideRef.current === slideIndex) {
         audioActiveSlideRef.current = null
       }
       return
+    }
+
+    // Ensure no other Audio instance is still alive before starting playback
+    if (audioRef.current) {
+      try {
+        audioRef.current.onended = null
+        audioRef.current.onerror = null
+        audioRef.current.pause()
+        audioRef.current.src = ""
+      } catch {}
+      audioRef.current = null
     }
 
     const url = URL.createObjectURL(blob)
@@ -290,7 +317,10 @@ export function NoctisDynamicVideoBriefingPlayer({
     audioRef.current = audio
     const releaseSlideHold = () => {
       URL.revokeObjectURL(url)
-      if (audioActiveSlideRef.current === slideIndex) {
+      if (audioRef.current === audio) {
+        audioRef.current = null
+      }
+      if (myToken === speakTokenRef.current && audioActiveSlideRef.current === slideIndex) {
         audioActiveSlideRef.current = null
       }
     }
@@ -304,11 +334,7 @@ export function NoctisDynamicVideoBriefingPlayer({
   // Cleanup speech/audio on unmount
   useEffect(() => {
     return () => {
-      if (audioRef.current) {
-        try {
-          audioRef.current.pause()
-        } catch {}
-      }
+      stopActiveBriefingAudio()
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         try {
           window.speechSynthesis.cancel()
@@ -490,15 +516,7 @@ export function NoctisDynamicVideoBriefingPlayer({
   }, [slides, totalDurationMs, engineId, engineName, categoryLabel, accentHex])
 
   const handleRestart = () => {
-    if (audioRef.current) {
-      try {
-        audioRef.current.onended = null
-        audioRef.current.onerror = null
-        audioRef.current.pause()
-        audioRef.current.src = ""
-      } catch {}
-    }
-    audioActiveSlideRef.current = null
+    stopActiveBriefingAudio()
     elapsedRef.current = 0
     lastSpokenSlideRef.current = -1
     setElapsedMs(0)
@@ -524,6 +542,7 @@ export function NoctisDynamicVideoBriefingPlayer({
     playingRef.current = next
     setIsPlaying(next)
     if (!next) {
+      speakTokenRef.current += 1
       if (audioRef.current) audioRef.current.pause()
       audioActiveSlideRef.current = null
       bgVideoRef.current?.pause()
