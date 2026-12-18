@@ -4820,7 +4820,7 @@ export default function ConnectLnPage() {
       >
         {/* VIEW 1: HOME FEED */}
         {activeTab === 'home' && (
-          <div className="grid grid-cols-1 md:grid-cols-12 lg:grid-cols-[216px_minmax(0,1fr)] min-[1420px]:grid-cols-[210px_minmax(0,1fr)_minmax(210px,280px)] min-[1600px]:grid-cols-[224px_minmax(0,862px)_minmax(220px,1fr)] gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-12 lg:grid-cols-[216px_minmax(0,1fr)] 2xl:grid-cols-[216px_minmax(0,1fr)_minmax(220px,270px)] gap-4">
             {/* Left Rail (Profile summary & communities — visible on mobile, tablet & desktop) */}
             <div className="block md:col-span-4 lg:col-span-1 min-w-0">
               <LeftSidebarProfile
@@ -5698,7 +5698,7 @@ export default function ConnectLnPage() {
 
                 {/* Responsive Noctis Frontiers Video Channel Bar (visible on phones, tablets & laptops where right sidebar is collapsed) */}
                 {homeDisplayConfig.sections.showNoctisFrontiersCard !== false && (
-                  <div className="min-[1420px]:hidden rounded-xl border border-emerald-500/35 bg-gradient-to-r from-[#061813] via-[#09211a] to-[#05120e] px-3.5 py-2.5 text-emerald-50 shadow-xs flex flex-wrap items-center justify-between gap-2">
+                  <div className="2xl:hidden rounded-xl border border-emerald-500/35 bg-gradient-to-r from-[#061813] via-[#09211a] to-[#05120e] px-3.5 py-2.5 text-emerald-50 shadow-xs flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
                       <span className="text-xs font-extrabold text-white truncate">
@@ -5898,7 +5898,7 @@ export default function ConnectLnPage() {
             </div>
 
             {/* Right Rail (ConnectIn News & Follow Suggestions) */}
-            <div className="hidden min-[1420px]:block min-[1420px]:col-span-1 min-w-0">
+            <div className="hidden 2xl:block 2xl:col-span-1 min-w-0">
               <RightSidebarNews
                 news={trendingNews}
                 suggestedPeople={suggestedPeople}
