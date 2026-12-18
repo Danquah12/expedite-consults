@@ -473,8 +473,11 @@ export function VibeLoopTubeHub({
   const scrollTubePlayerToTop = useCallback(() => {
     if (typeof window === 'undefined') return;
     const doScroll = () => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      playerTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      try {
+        if (document.documentElement) document.documentElement.scrollLeft = 0;
+        if (document.body) document.body.scrollLeft = 0;
+      } catch {}
+      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     };
     requestAnimationFrame(doScroll);
     window.setTimeout(doScroll, 65);

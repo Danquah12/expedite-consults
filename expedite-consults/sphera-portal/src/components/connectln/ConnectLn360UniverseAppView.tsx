@@ -112,7 +112,7 @@ export function ConnectLn360UniverseAppView({
       aria-label={`${app.name} — ConnectLn 360 Universe`}
       className={
         isFullscreen
-          ? "fixed inset-0 z-[80] flex flex-col bg-white dark:bg-zinc-950"
+          ? "fixed inset-0 z-[170] flex flex-col bg-white dark:bg-zinc-950"
           : "w-full rounded-2xl border border-[#E7E2DA] dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-[0_14px_40px_rgba(11,31,58,0.08)] overflow-hidden flex flex-col"
       }
     >

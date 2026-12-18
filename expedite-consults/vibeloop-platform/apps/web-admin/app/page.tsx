@@ -6435,8 +6435,10 @@ export default function VibeLoopWebFeedPage() {
         className="vl-header"
         style={{
           height: 64,
+          width: '100%',
+          boxSizing: 'border-box',
           borderBottom: '1px solid #2C3144',
-          padding: '0 24px',
+          padding: '0 20px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -7101,8 +7103,9 @@ export default function VibeLoopWebFeedPage() {
           flex: 1,
           maxWidth: vlView !== 'for_you' ? 1720 : useTvStage ? 1740 : 1280,
           width: '100%',
+          boxSizing: 'border-box',
           margin: '0 auto',
-          padding: '20px',
+          padding: '16px 18px',
           display: 'grid',
           gridTemplateColumns:
             vlView === 'for_you' &&
