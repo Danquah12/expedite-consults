@@ -45,10 +45,19 @@ function splitBriefingIntoSlides(title: string, rawText: string, engineId: strin
     .map((b) => b.replace(/\n+/g, " ").replace(/\s+/g, " ").trim())
     .filter((b) => b.length >= 20)
 
+  const trimAtWordOrSentence = (str: string, maxLen: number) => {
+    if (str.length <= maxLen) return str
+    const sub = str.slice(0, maxLen)
+    const lastSent = Math.max(sub.lastIndexOf(". "), sub.lastIndexOf("! "), sub.lastIndexOf("? "))
+    if (lastSent >= Math.floor(maxLen * 0.55)) return sub.slice(0, lastSent + 1).trim()
+    const lastSpace = sub.lastIndexOf(" ")
+    return (lastSpace > 40 ? sub.slice(0, lastSpace) : sub).trim()
+  }
+
   const chunks: string[] = []
   if (rawBlocks.length >= 2) {
     for (const b of rawBlocks) {
-      if (chunks.length < 4) chunks.push(b.slice(0, 320))
+      if (chunks.length < 4) chunks.push(trimAtWordOrSentence(b, 270))
     }
   } else {
     const sentences = clean
@@ -481,6 +490,15 @@ export function NoctisDynamicVideoBriefingPlayer({
   }, [slides, totalDurationMs, engineId, engineName, categoryLabel, accentHex])
 
   const handleRestart = () => {
+    if (audioRef.current) {
+      try {
+        audioRef.current.onended = null
+        audioRef.current.onerror = null
+        audioRef.current.pause()
+        audioRef.current.src = ""
+      } catch {}
+    }
+    audioActiveSlideRef.current = null
     elapsedRef.current = 0
     lastSpokenSlideRef.current = -1
     setElapsedMs(0)
@@ -491,6 +509,11 @@ export function NoctisDynamicVideoBriefingPlayer({
       void bgVideoRef.current.play().catch(() => {})
     }
   }
+
+  useEffect(() => {
+    handleRestart()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineId, title, briefingText])
 
   const handleTogglePlay = () => {
     if (elapsedRef.current >= totalDurationMs) {
