@@ -616,7 +616,7 @@ async function synthesizeStudioHumanVoiceAttempt(text: string, voiceName: string
     const timeout = setTimeout(() => {
       req.destroy()
       finish(new Error("WS timeout"))
-    }, 12000)
+    }, 3500)
 
     req.on("response", (res) => {
       const dateHdr = res.headers["date"]
@@ -890,6 +890,128 @@ async function fetchStreamAudioBackup(text: string, tl: string): Promise<ArrayBu
   return null
 }
 
+function wrapPcm16MonoAsWav(pcm: Buffer, sampleRate = 24000): Buffer {
+  if (pcm.length >= 4 && pcm.subarray(0, 4).toString("ascii") === "RIFF") {
+    return pcm
+  }
+  const header = Buffer.alloc(44)
+  header.write("RIFF", 0, "ascii")
+  header.writeUInt32LE(36 + pcm.length, 4)
+  header.write("WAVE", 8, "ascii")
+  header.write("fmt ", 12, "ascii")
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20)
+  header.writeUInt16LE(1, 22)
+  header.writeUInt32LE(sampleRate, 24)
+  header.writeUInt32LE(sampleRate * 2, 28)
+  header.writeUInt16LE(2, 32)
+  header.writeUInt16LE(16, 34)
+  header.write("data", 36, "ascii")
+  header.writeUInt32LE(pcm.length, 40)
+  return Buffer.concat([header, pcm])
+}
+
+async function synthesizeGeminiHumanVoice(
+  text: string,
+  useFemale: boolean
+): Promise<{ buffer: Buffer; actor: string; contentType: string } | null> {
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim()
+  if (!apiKey || !text.trim()) return null
+  const voiceName = useFemale ? "Kore" : "Charon"
+
+  // 1. Gemini 3.8 Flash TTS (Interactions API — returns complete WAV)
+  try {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "gemini-3.8-flash-tts",
+        input: [
+          {
+            type: "user_input",
+            content: [
+              {
+                type: "text",
+                text,
+                annotations: [
+                  {
+                    type: "speech_metadata",
+                    style: "clear, warm, natural broadcast anchor",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        response_format: { type: "audio" },
+        generation_config: {
+          speech_config: [{ voice: voiceName }],
+        },
+      }),
+    })
+    if (res.ok) {
+      const data = await res.json().catch(() => null)
+      const steps = Array.isArray(data?.steps) ? data.steps : []
+      for (let i = steps.length - 1; i >= 0; i--) {
+        if (steps[i]?.type !== "model_output") continue
+        const contents = Array.isArray(steps[i]?.content) ? steps[i].content : []
+        for (let j = contents.length - 1; j >= 0; j--) {
+          if (contents[j]?.type === "audio" && typeof contents[j]?.data === "string" && contents[j].data.length > 200) {
+            const rawBuf = Buffer.from(contents[j].data, "base64")
+            return {
+              buffer: wrapPcm16MonoAsWav(rawBuf, 24000),
+              actor: `gemini-3.8-flash-tts-${voiceName}`,
+              contentType: "audio/wav",
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // Fall through to Gemini 2.5 Flash Preview TTS
+  }
+
+  // 2. Gemini 2.5 Flash Preview TTS (generateContent fallback)
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName },
+              },
+            },
+          },
+        }),
+      }
+    )
+    if (res.ok) {
+      const data = await res.json().catch(() => null)
+      const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData
+      if (inline?.data && typeof inline.data === "string" && inline.data.length > 200) {
+        const rawBuf = Buffer.from(inline.data, "base64")
+        return {
+          buffer: wrapPcm16MonoAsWav(rawBuf, 24000),
+          actor: `gemini-2.5-flash-tts-${voiceName}`,
+          contentType: "audio/wav",
+        }
+      }
+    }
+  } catch {
+    // Fall through
+  }
+  return null
+}
+
 async function handleTtsRequest({
   rawTextParam,
   rawLang,
@@ -936,6 +1058,20 @@ async function handleTtsRequest({
       headers: {
         "Content-Type": "audio/mpeg",
         "X-Voice-Actor": studioHumanResult.actor,
+        "X-Voice-Type": "studio-human-actor",
+        "Cache-Control": "public, max-age=86400, s-maxage=86400",
+      },
+    })
+  }
+
+  // 1b. Gemini Studio Human Voice (Charon Male / Kore Female) when Edge WebSocket is unavailable
+  const geminiHumanResult = await synthesizeGeminiHumanVoice(rawText, useFemale)
+  if (geminiHumanResult && geminiHumanResult.buffer.byteLength > 200) {
+    return new NextResponse(new Uint8Array(geminiHumanResult.buffer), {
+      status: 200,
+      headers: {
+        "Content-Type": geminiHumanResult.contentType,
+        "X-Voice-Actor": geminiHumanResult.actor,
         "X-Voice-Type": "studio-human-actor",
         "Cache-Control": "public, max-age=86400, s-maxage=86400",
       },
