@@ -88,6 +88,7 @@ export function FloatingMessagingDock({
     getEnclaveB2BThreads(enclaveId)
   )
   const [activeChatThread, setActiveChatThread] = useState<B2BConversationThread | null>(null)
+  const [minimizedChatTabs, setMinimizedChatTabs] = useState<B2BConversationThread[]>([])
   const [subjectInput, setSubjectInput] = useState("")
   const [miniMessageInput, setMiniMessageInput] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
@@ -265,6 +266,49 @@ export function FloatingMessagingDock({
     setAttachedFileName(null)
     setShowWhyFreeTooltip(false)
   }, [composeRecipient])
+
+  const openChatThreadInDock = useCallback((thread: B2BConversationThread) => {
+    setIsMelissaOfferOpen(false)
+    setActiveChatThread((prev) => {
+      if (prev && prev.id !== thread.id && normalizeDmName(prev.title) !== normalizeDmName(thread.title)) {
+        setMinimizedChatTabs((tabs) => {
+          const filtered = tabs.filter(
+            (t) =>
+              t.id !== prev.id &&
+              t.id !== thread.id &&
+              normalizeDmName(t.title) !== normalizeDmName(prev.title) &&
+              normalizeDmName(t.title) !== normalizeDmName(thread.title)
+          )
+          return [prev, ...filtered].slice(0, 3)
+        })
+      } else {
+        setMinimizedChatTabs((tabs) =>
+          tabs.filter(
+            (t) =>
+              t.id !== thread.id &&
+              normalizeDmName(t.title) !== normalizeDmName(thread.title)
+          )
+        )
+      }
+      return thread
+    })
+  }, [])
+
+  const minimizeActiveChatToTray = useCallback(() => {
+    setActiveChatThread((prev) => {
+      if (prev) {
+        setMinimizedChatTabs((tabs) => {
+          const filtered = tabs.filter(
+            (t) =>
+              t.id !== prev.id &&
+              normalizeDmName(t.title) !== normalizeDmName(prev.title)
+          )
+          return [prev, ...filtered].slice(0, 3)
+        })
+      }
+      return null
+    })
+  }, [])
 
   const totalUnread = threads.reduce((acc, t) => acc + (t.unreadCount || 0), 0)
 
@@ -720,13 +764,35 @@ export function FloatingMessagingDock({
               : "w-[92vw] sm:w-[410px] h-[535px]"
           }`}
         >
-          {/* Top Header Bar: "New message" + Minimize/Expand + Close */}
+          {/* Top Header Bar: Recipient / "New message" + Minimize + Expand + Close */}
           <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3 shrink-0">
-            <span className="font-semibold text-[15px] text-zinc-900 tracking-tight">
-              New message
-            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <img
+                src={
+                  activeChatThread.avatar ||
+                  `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(activeChatThread.title)}&backgroundColor=0a66c2`
+                }
+                alt={activeChatThread.title}
+                onError={(e) => {
+                  e.currentTarget.src = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(activeChatThread.title)}&backgroundColor=0a66c2`
+                }}
+                className="h-6 w-6 rounded-full object-cover shrink-0"
+              />
+              <span className="font-semibold text-[14px] text-zinc-900 tracking-tight truncate">
+                {activeChatThread.title || "New message"}
+              </span>
+            </div>
 
-            <div className="flex items-center gap-1.5 text-zinc-600">
+            <div className="flex items-center gap-1 text-zinc-600 shrink-0">
+              <button
+                type="button"
+                data-testid="minimize-chat-popout-btn"
+                onClick={minimizeActiveChatToTray}
+                className="rounded-full p-1.5 hover:bg-zinc-100 hover:text-zinc-900 transition-colors cursor-pointer"
+                title="Minimize chat to bottom tray"
+              >
+                <ChevronDown className="h-4 w-4" />
+              </button>
               <button
                 type="button"
                 onClick={() => setIsExpandedBox(!isExpandedBox)}
@@ -745,7 +811,7 @@ export function FloatingMessagingDock({
                 className="rounded-full p-1.5 hover:bg-zinc-100 hover:text-zinc-900 transition-colors cursor-pointer"
                 title="Close message window"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -1065,6 +1131,59 @@ export function FloatingMessagingDock({
         </div>
       )}
 
+      {/* 1b. Minimized Multi-Chat Pill Tray (side-by-side beside the maximized Messaging drawer) */}
+      {minimizedChatTabs.length > 0 && (
+        <div
+          data-testid="minimized-chat-tray"
+          className="hidden lg:flex items-end gap-2 pointer-events-auto"
+        >
+          {minimizedChatTabs.map((tab) => {
+            const latest = threads.find((th) => th.id === tab.id) || tab
+            return (
+              <div
+                key={tab.id}
+                data-testid={`minimized-chat-pill-${tab.id}`}
+                onClick={() => openChatThreadInDock(latest)}
+                className="w-44 rounded-t-lg border border-zinc-300 bg-white shadow-lg px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer hover:bg-zinc-50 transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="relative shrink-0">
+                    <img
+                      src={
+                        latest.avatar ||
+                        `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(latest.title)}&backgroundColor=0a66c2`
+                      }
+                      alt={latest.title}
+                      onError={(e) => {
+                        e.currentTarget.src = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(latest.title)}&backgroundColor=0a66c2`
+                      }}
+                      className="h-6 w-6 rounded-full object-cover"
+                    />
+                    {latest.onlineStatus === "online" && (
+                      <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white" />
+                    )}
+                  </div>
+                  <span className="text-xs font-bold text-zinc-900 truncate">
+                    {latest.title}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setMinimizedChatTabs((prev) => prev.filter((p) => p.id !== tab.id))
+                  }}
+                  aria-label={`Close ${latest.title} chat`}
+                  className="p-0.5 rounded-full text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/70 shrink-0 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       {/* 2. Unified Collapsible Bottom-Right Dock (Messaging + Job Alerts + Ask Noctis in one compact bar) */}
       <div
         data-testid="floating-messaging-dock"
@@ -1149,8 +1268,7 @@ export function FloatingMessagingDock({
               onClick={(e) => {
                 e.stopPropagation()
                 setIsMelissaOfferOpen(false)
-                setIsDockOpen(false)
-                setActiveChatThread(threads[0] || null)
+                if (threads[0]) openChatThreadInDock(threads[0])
               }}
               className="p-1 rounded hover:bg-zinc-100 hover:text-[#0A66C2] cursor-pointer"
               title="New message"
@@ -1247,7 +1365,7 @@ export function FloatingMessagingDock({
                             unreadCount: 0,
                             messages: [],
                           }
-                          setActiveChatThread(newThread)
+                          openChatThreadInDock(newThread)
                           setSearchQuery("")
                         }}
                         className="flex items-center gap-2.5 px-2.5 py-2 hover:bg-blue-50 cursor-pointer transition-colors"
@@ -1279,7 +1397,7 @@ export function FloatingMessagingDock({
                 <div
                   key={t.id}
                   onClick={() => {
-                    setActiveChatThread({ ...t, unreadCount: 0 })
+                    openChatThreadInDock({ ...t, unreadCount: 0 })
                     markLocalBilateralConversationRead(t.title, viewerName)
                     setThreads((prev) =>
                       prev.map((th) =>
