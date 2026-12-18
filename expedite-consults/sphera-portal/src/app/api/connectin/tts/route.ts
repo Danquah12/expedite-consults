@@ -616,7 +616,7 @@ async function synthesizeStudioHumanVoiceAttempt(text: string, voiceName: string
     const timeout = setTimeout(() => {
       req.destroy()
       finish(new Error("WS timeout"))
-    }, 2200)
+    }, 12000)
 
     req.on("response", (res) => {
       const dateHdr = res.headers["date"]
@@ -765,9 +765,10 @@ async function synthesizeStudioHumanVoice(
           // fall through to circuit breaker
         }
       }
-      // Open short 60s circuit breaker so subsequent TTS chunks start in ~250ms instead of hanging 10s+
-      wsCircuitOpenUntilMs = Date.now() + 60_000
-      return null
+      // Open only a brief 5s circuit breaker if all studio voice attempts fail
+      if (consecutiveFailures >= candidates.length) {
+        wsCircuitOpenUntilMs = Date.now() + 5_000
+      }
     }
   }
   return null
