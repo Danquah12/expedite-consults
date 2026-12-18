@@ -889,14 +889,19 @@ async function fetchStreamAudioBackup(text: string, tl: string): Promise<ArrayBu
   return null
 }
 
-export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url)
-  const rawTextParam = (searchParams.get("text") || "").trim().slice(0, 900)
-  const rawLang = (searchParams.get("lang") || "en").trim().toLowerCase()
-  const speaker = (searchParams.get("speaker") || "").trim()
-  const genderParam = (searchParams.get("gender") || "").trim().toLowerCase()
-  const shouldTranslate = searchParams.get("translate") === "1"
-
+async function handleTtsRequest({
+  rawTextParam,
+  rawLang,
+  speaker,
+  genderParam,
+  shouldTranslate,
+}: {
+  rawTextParam: string
+  rawLang: string
+  speaker: string
+  genderParam: string
+  shouldTranslate: boolean
+}): Promise<NextResponse> {
   if (!rawTextParam) {
     return new NextResponse("Missing text", { status: 400 })
   }
@@ -961,4 +966,35 @@ export async function GET(req: NextRequest) {
   }
 
   return new NextResponse("Audio stream unavailable", { status: 502 })
+}
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url)
+  return handleTtsRequest({
+    rawTextParam: (searchParams.get("text") || "").trim().slice(0, 900),
+    rawLang: (searchParams.get("lang") || "en").trim().toLowerCase(),
+    speaker: (searchParams.get("speaker") || "").trim(),
+    genderParam: (searchParams.get("gender") || "").trim().toLowerCase(),
+    shouldTranslate: searchParams.get("translate") === "1",
+  })
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => ({}))
+    const rawTextParam = String(body?.text || "").trim().slice(0, 900)
+    const rawLang = String(body?.lang || body?.language || "en").trim().toLowerCase()
+    const speaker = String(body?.speaker || "").trim()
+    const genderParam = String(body?.gender || "").trim().toLowerCase()
+    const shouldTranslate = body?.translate === true || body?.translate === "1"
+    return handleTtsRequest({
+      rawTextParam,
+      rawLang,
+      speaker,
+      genderParam,
+      shouldTranslate,
+    })
+  } catch {
+    return new NextResponse("Invalid TTS payload", { status: 400 })
+  }
 }

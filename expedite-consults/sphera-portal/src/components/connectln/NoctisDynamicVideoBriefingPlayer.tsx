@@ -224,13 +224,18 @@ export function NoctisDynamicVideoBriefingPlayer({
       } catch {}
     }
 
-    // Try ConnectLn neural TTS endpoint first if available, else crisp browser SpeechSynthesis
+    // Play Studio Natural Human Voice via ConnectLn TTS (GET/POST) — never robotic OS speechSynthesis
     if (ttsEndpoint) {
       try {
         const res = await fetch(ttsEndpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: slide.body.slice(0, 420), language: "en" }),
+          body: JSON.stringify({
+            text: slide.body.slice(0, 420),
+            language: "en",
+            speaker: "Noctis Studio Anchor",
+            gender: slideIndex % 2 === 0 ? "female" : "male",
+          }),
         })
         if (res.ok) {
           const ct = res.headers.get("content-type") || ""
@@ -248,17 +253,8 @@ export function NoctisDynamicVideoBriefingPlayer({
           }
         }
       } catch {
-        // fallback cleanly to browser voice
+        // Skip robotic fallback on transient network abort
       }
-    }
-
-    if (typeof window !== "undefined" && "speechSynthesis" in window && playingRef.current && !mutedRef.current) {
-      try {
-        const utter = new SpeechSynthesisUtterance(slide.body)
-        utter.rate = 0.98
-        utter.pitch = 1.0
-        window.speechSynthesis.speak(utter)
-      } catch {}
     }
   }
 
