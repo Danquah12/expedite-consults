@@ -70,7 +70,9 @@ export function FloatingMessagingDock({
   const viewerEmail = (currentUser as any)?.email || ""
   const viewerFirstName = (currentUser?.name || "Kwesi").split(" ")[0]
 
-  const [isDockOpen, setIsDockOpen] = useState(false)
+  const [isDockOpen, setIsDockOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true
+  )
   const [isMelissaOfferOpen, setIsMelissaOfferOpen] = useState(false)
   const [isMelissaMinimized, setIsMelissaMinimized] = useState(false)
   const [melissaResponseState, setMelissaResponseState] = useState<'pending' | 'get_started' | 'not_today' | 'not_interested'>('pending')
@@ -1065,15 +1067,18 @@ export function FloatingMessagingDock({
 
       {/* 2. Unified Collapsible Bottom-Right Dock (Messaging + Job Alerts + Ask Noctis in one compact bar) */}
       <div
+        data-testid="floating-messaging-dock"
         className={`${
           activeChatThread || (isMelissaOfferOpen && !isMelissaMinimized)
             ? "hidden xl:block"
             : "hidden md:block"
-        } pointer-events-auto w-64 rounded-t-xl border border-zinc-300 bg-white shadow-2xl overflow-hidden`}
+        } pointer-events-auto w-72 lg:w-[300px] rounded-t-xl border border-zinc-300 bg-white shadow-2xl overflow-hidden`}
       >
         {/* Dock Header Bar */}
         <div
+          data-testid="floating-messaging-dock-header"
           onClick={() => setIsDockOpen(!isDockOpen)}
+          title={isDockOpen ? "Minimize Messaging" : "Maximize Messaging"}
           className="flex items-center justify-between px-3 py-2 bg-white cursor-pointer border-b border-zinc-200 hover:bg-zinc-50"
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -1162,7 +1167,10 @@ export function FloatingMessagingDock({
 
         {/* Expanded Drawer Body */}
         {isDockOpen && (
-          <div className="h-80 flex flex-col bg-white animate-in fade-in">
+          <div
+            data-testid="floating-messaging-dock-body"
+            className="h-[440px] max-h-[calc(100vh-120px)] flex flex-col bg-white animate-in fade-in"
+          >
             {/* Search Input */}
             <div className="p-2 border-b border-zinc-100">
               <div className="flex items-center gap-1.5 rounded-md bg-zinc-100 px-2 py-1">
