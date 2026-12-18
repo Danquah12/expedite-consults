@@ -285,14 +285,14 @@ export const VL_TUBE_CURATED_PACK: CuratedTubeVideo[] = [
   },
   {
     "id": "vid-tube-pack-20",
-    "ytId": "5qap5aO4i9A",
-    "title": "lofi hip hop radio - beats to relax/study to",
-    "authorName": "Lofi Girl",
+    "ytId": "p2zMXSXhZ9M",
+    "title": "INTERSTELLAR Soundtrack (Hans Zimmer) | 1 Hour Soft Relaxing Ambient Music",
+    "authorName": "Soothing Sonata",
     "creatorSlot": "kenji",
-    "videoUrl": "https://www.youtube.com/watch?v=5qap5aO4i9A",
-    "coverUrl": "https://i.ytimg.com/vi/5qap5aO4i9A/hqdefault.jpg",
+    "videoUrl": "https://www.youtube.com/watch?v=p2zMXSXhZ9M",
+    "coverUrl": "https://i.ytimg.com/vi/p2zMXSXhZ9M/hqdefault.jpg",
     "category": "music",
-    "duration": 600,
+    "duration": 3600,
     "tags": [
       "music",
       "beats",
@@ -301,19 +301,19 @@ export const VL_TUBE_CURATED_PACK: CuratedTubeVideo[] = [
   },
   {
     "id": "vid-tube-pack-21",
-    "ytId": "DWcJFNfaw9c",
-    "title": "lofi hip hop radio - beats to sleep/chill to",
-    "authorName": "Lofi Girl",
+    "ytId": "UXqq0ZvbOnk",
+    "title": "CHARGE - Official 4K Cyberpunk Sci-Fi Open Movie",
+    "authorName": "Blender Studio",
     "creatorSlot": "nora",
-    "videoUrl": "https://www.youtube.com/watch?v=DWcJFNfaw9c",
-    "coverUrl": "https://i.ytimg.com/vi/DWcJFNfaw9c/hqdefault.jpg",
-    "category": "music",
-    "duration": 3600,
+    "videoUrl": "https://www.youtube.com/watch?v=UXqq0ZvbOnk",
+    "coverUrl": "https://i.ytimg.com/vi/UXqq0ZvbOnk/hqdefault.jpg",
+    "category": "movies",
+    "duration": 263,
     "tags": [
-      "music",
-      "ambient",
-      "sleep",
-      "chill"
+      "movie",
+      "scifi",
+      "action",
+      "4k"
     ]
   },
   {
