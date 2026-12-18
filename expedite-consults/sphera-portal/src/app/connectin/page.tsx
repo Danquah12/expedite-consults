@@ -14,7 +14,7 @@ import {
   getMyLinkedConnectLnPhone,
 } from "@/components/connectln/ConnectLnWhatsAppCallModal"
 import { LeftSidebarProfile } from "@/components/connectln/LeftSidebarProfile"
-import { PostCreator } from "@/components/connectln/PostCreator"
+import { PostCreator, type IncomingShareDraft } from "@/components/connectln/PostCreator"
 import { FeedPostCard } from "@/components/connectln/FeedPostCard"
 import { LinkedInStoriesStrip } from "@/components/connectln/LinkedInStoriesStrip"
 import { RightSidebarNews } from "@/components/connectln/RightSidebarNews"
@@ -598,6 +598,36 @@ export default function ConnectLnPage() {
   })
   const [inspectedMember, setInspectedMember] = useState<UserProfile | null>(null)
   const [composeRecipient, setComposeRecipient] = useState<DirectMessageRecipient | null>(null)
+  const [incomingShareDraft, setIncomingShareDraft] = useState<IncomingShareDraft | null>(() => {
+    if (typeof window === "undefined") return null
+    try {
+      const urlParams = new URLSearchParams(window.location.search)
+      const shareActive = urlParams.get("shareActive") === "true"
+      const shareImage = (urlParams.get("shareImage") || "").trim()
+      const shareTitle = (urlParams.get("shareTitle") || "").trim()
+      const shareUrl = (urlParams.get("shareUrl") || "").trim()
+      const shareOutlet = (urlParams.get("shareOutlet") || "").trim()
+      const shareText = (urlParams.get("shareText") || "").trim()
+      const shareMode = urlParams.get("shareMode") === "png_only" ? "png_only" : "clickable_card"
+      if (shareActive || shareImage || shareUrl || shareTitle) {
+        const draft: IncomingShareDraft = {
+          title: shareTitle || undefined,
+          text: shareText || undefined,
+          imageUrl: shareImage || undefined,
+          linkUrl: shareUrl || undefined,
+          outlet: shareOutlet || undefined,
+          mode: shareMode,
+        }
+        window.localStorage.setItem("connectln_pending_share_draft", JSON.stringify(draft))
+        return draft
+      }
+      const saved = window.localStorage.getItem("connectln_pending_share_draft")
+      if (saved) {
+        return JSON.parse(saved) as IncomingShareDraft
+      }
+    } catch {}
+    return null
+  })
 
   const handleOpenDirectMessage = (personInput?: any) => {
     if (!personInput) {
@@ -1061,7 +1091,7 @@ export default function ConnectLnPage() {
       ) {
         void syncFeedPostsFromCloud()
       }
-    }, 35000)
+    }, 120000)
 
     return () => {
       cancelled = true
@@ -1946,8 +1976,45 @@ export default function ConnectLnPage() {
   useEffect(() => {
     if (typeof window === "undefined") return
     const urlParams = new URLSearchParams(window.location.search)
+    const shareActive = urlParams.get("shareActive") === "true"
+    const shareImage = (urlParams.get("shareImage") || "").trim()
+    const shareTitle = (urlParams.get("shareTitle") || "").trim()
+    const shareUrl = (urlParams.get("shareUrl") || "").trim()
+    const shareOutlet = (urlParams.get("shareOutlet") || "").trim()
+    const shareText = (urlParams.get("shareText") || "").trim()
+    const shareMode = urlParams.get("shareMode") === "png_only" ? "png_only" : "clickable_card"
+
+    if (shareActive || shareImage || shareUrl || shareTitle) {
+      const draft: IncomingShareDraft = {
+        title: shareTitle || undefined,
+        text: shareText || undefined,
+        imageUrl: shareImage || undefined,
+        linkUrl: shareUrl || undefined,
+        outlet: shareOutlet || undefined,
+        mode: shareMode,
+      }
+      setActiveTab("home")
+      setIncomingShareDraft(draft)
+      try {
+        window.localStorage.setItem("connectln_pending_share_draft", JSON.stringify(draft))
+        const cleanUrl = new URL(window.location.href)
+        for (const k of ["shareActive", "shareImage", "shareTitle", "shareUrl", "shareOutlet", "shareText", "shareMode"]) {
+          cleanUrl.searchParams.delete(k)
+        }
+        window.history.replaceState({}, "", cleanUrl.toString())
+      } catch {}
+    } else {
+      try {
+        const saved = window.localStorage.getItem("connectln_pending_share_draft")
+        if (saved) {
+          setActiveTab("home")
+          setIncomingShareDraft(JSON.parse(saved) as IncomingShareDraft)
+        }
+      } catch {}
+    }
+
     const sharedPostId = (urlParams.get("postId") || "").trim()
-    const sharedPostTitle = (urlParams.get("postTitle") || urlParams.get("compose") || "").trim()
+    const sharedPostTitle = shareActive ? "" : (urlParams.get("postTitle") || urlParams.get("compose") || "").trim()
     const sharedPostAuthor = (urlParams.get("postAuthor") || "").trim()
     const sharedVideoId = (urlParams.get("video") || "").trim()
     const sharedImageUrl = (urlParams.get("postImage") || "").trim()
@@ -4713,8 +4780,24 @@ export default function ConnectLnPage() {
         isAdminUser={isSuperAdminUser(userData)}
       />
 
-      {/* Main Content Area (Shifted beside 68px Desktop Rail on lg+; Mobile Phone Responsive Container) */}
-      <div className="lg:pl-[68px] w-full min-w-0 max-w-full overflow-x-clip">
+      {/* Main Content Area (Shifted beside 68px Desktop Rail on lg+, with reserved right margin for the maximized Messaging dock when mounted) */}
+      <div
+        className={`lg:pl-[68px] ${
+          activeTab !== 'messaging' &&
+          activeTab !== 'noctissocial' &&
+          activeTab !== 'noctisclinic' &&
+          activeTab !== 'docs' &&
+          activeTab !== 'sheets' &&
+          activeTab !== 'slides' &&
+          activeTab !== 'sign' &&
+          activeTab !== 'invoice' &&
+          activeTab !== 'boards' &&
+          activeTab !== 'forms' &&
+          activeTab !== 'servicedesk'
+            ? 'lg:pr-[332px]'
+            : ''
+        } w-full min-w-0 max-w-full overflow-x-clip`}
+      >
       <main
         className={
           activeTab === 'home'
@@ -4737,7 +4820,7 @@ export default function ConnectLnPage() {
       >
         {/* VIEW 1: HOME FEED */}
         {activeTab === 'home' && (
-          <div className="grid grid-cols-1 md:grid-cols-12 lg:grid-cols-[216px_minmax(0,862px)] xl:grid-cols-[210px_minmax(0,862px)_minmax(200px,1fr)] min-[1420px]:grid-cols-[224px_862px_minmax(210px,1fr)] gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-12 lg:grid-cols-[216px_minmax(0,1fr)] min-[1420px]:grid-cols-[210px_minmax(0,1fr)_minmax(210px,280px)] min-[1600px]:grid-cols-[224px_minmax(0,862px)_minmax(220px,1fr)] gap-4">
             {/* Left Rail (Profile summary & communities — visible on mobile, tablet & desktop) */}
             <div className="block md:col-span-4 lg:col-span-1 min-w-0">
               <LeftSidebarProfile
@@ -4776,8 +4859,18 @@ export default function ConnectLnPage() {
             {/* Center Rail (Post Creator & Post Feed — 860px Studio Stage; Edge-to-Edge LinkedIn Mobile Flow) */}
             <div style={{ overflowAnchor: "none" }} className="md:col-span-8 lg:col-span-1 min-w-0 space-y-2 sm:space-y-3">
               {/* LinkedIn-Style Top "Start a post" Box (Admin Home Display Controls now live cleanly in Backend) */}
-              {homeDisplayConfig.sections.showPostCreator && (
-                <PostCreator user={userData} onAddPost={handleAddPost} />
+              {(homeDisplayConfig.sections.showPostCreator || incomingShareDraft) && (
+                <PostCreator
+                  user={userData}
+                  onAddPost={handleAddPost}
+                  incomingShareDraft={incomingShareDraft}
+                  onClearIncomingShareDraft={() => {
+                    setIncomingShareDraft(null)
+                    try {
+                      window.localStorage.removeItem("connectln_pending_share_draft")
+                    } catch {}
+                  }}
+                />
               )}
 
               {/* Top Videos Tiered Strictly to the Selected Logged-In Profession */}
@@ -5603,9 +5696,9 @@ export default function ConnectLnPage() {
                 </div>
                 )}
 
-                {/* Responsive Noctis Frontiers Video Channel Bar (visible on phones, tablets & laptops where xl right sidebar is collapsed) */}
+                {/* Responsive Noctis Frontiers Video Channel Bar (visible on phones, tablets & laptops where right sidebar is collapsed) */}
                 {homeDisplayConfig.sections.showNoctisFrontiersCard !== false && (
-                  <div className="xl:hidden rounded-xl border border-emerald-500/35 bg-gradient-to-r from-[#061813] via-[#09211a] to-[#05120e] px-3.5 py-2.5 text-emerald-50 shadow-xs flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-[1420px]:hidden rounded-xl border border-emerald-500/35 bg-gradient-to-r from-[#061813] via-[#09211a] to-[#05120e] px-3.5 py-2.5 text-emerald-50 shadow-xs flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
                       <span className="text-xs font-extrabold text-white truncate">
@@ -5805,7 +5898,7 @@ export default function ConnectLnPage() {
             </div>
 
             {/* Right Rail (ConnectIn News & Follow Suggestions) */}
-            <div className="hidden xl:block xl:col-span-1 min-w-0">
+            <div className="hidden min-[1420px]:block min-[1420px]:col-span-1 min-w-0">
               <RightSidebarNews
                 news={trendingNews}
                 suggestedPeople={suggestedPeople}
