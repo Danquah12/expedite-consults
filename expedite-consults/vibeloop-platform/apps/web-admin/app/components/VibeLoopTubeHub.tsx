@@ -33,6 +33,15 @@ import {
 import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from './VibeLoopThreeProductOutroGrid';
+import { VibeLoopStageShowcaseSpot } from './VibeLoopStageShowcaseSpot';
+import {
+  formatAdCtaLabel,
+  formatAdPriceLabel,
+  pickBalancedContextualAdTrio,
+  resolveAdPillarBadge,
+  routeUniversalAdDestination,
+  useUniversalPlatformAdPool,
+} from '@/lib/universal-platform-ad-catalog';
 import { declusterVideoRegionsAndCreators } from '@/lib/tab-video-diversity';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
@@ -690,11 +699,10 @@ export function VibeLoopTubeHub({
 
   const handleProductCta = (lp: any) => {
     if (!lp) return;
-    if (lp.brand === 'BAZAAR EAT') {
-      onSelectView('bazaar_eat');
-      return;
-    }
-    onOpenProductInMarket?.(lp);
+    routeUniversalAdDestination(lp, {
+      onSelectView,
+      onOpenBazaarProduct: (prod) => onOpenProductInMarket?.(prod),
+    });
   };
 
   const handleImportSubmit = async () => {
@@ -761,42 +769,7 @@ export function VibeLoopTubeHub({
     );
   }, [activeVideo]);
 
-  const tubeCommercialPool = useMemo(() => {
-    const fromVideos = playableVideos.filter((v) => {
-      const lp = v?.linkedProduct;
-      if (!lp || !lp.title || !v.videoUrl) return false;
-      const id = String(v.id || '');
-      // Only crystal-clear, zero-burnt-in-text 1080p full-motion product commercials!
-      return (
-        id.startsWith('vid-kling-prod-') ||
-        id.startsWith('vid-omni-w3-') ||
-        id.startsWith('vid-omni-prod-') ||
-        id.startsWith('vid-omni-w2-')
-      );
-    });
-    const builtIn = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
-      id: wv.id,
-      videoUrl: wv.videoUrl,
-      coverUrl: wv.coverUrl,
-      duration: 10,
-      linkedProduct: {
-        id: wv.productId,
-        title: wv.title,
-        priceUsd: wv.priceUsd,
-        imageUrl: wv.productImageUrl || wv.coverUrl,
-        ctaText: 'Quick Buy',
-        brand: wv.brand || 'VibeLoop · Sphera Bazaar',
-        sku: String(wv.productId || wv.id).toUpperCase(),
-      },
-    }));
-    const map = new Map<string, any>();
-    for (const item of [...builtIn, ...fromVideos]) {
-      if (item?.id && item?.videoUrl && !map.has(item.id)) {
-        map.set(item.id, item);
-      }
-    }
-    return Array.from(map.values());
-  }, [playableVideos]);
+  const tubeCommercialPool = useUniversalPlatformAdPool(playableVideos);
 
   const activeCornerCommercial = useMemo(() => {
     if (tubeCommercialPool.length === 0) return null;
@@ -1137,7 +1110,9 @@ export function VibeLoopTubeHub({
 
       let readyPod = [...pod];
       let fallbackUsed = false;
-      let loadRes = await warmLoadVideoElement(tubeAdVideoRef.current, pod[0].videoUrl, timeoutMs, sessionToken);
+      let loadRes: { ok: boolean; reason?: 'timeout' | 'failed' | 'aborted' } = pod[0]?.videoUrl
+        ? await warmLoadVideoElement(tubeAdVideoRef.current, pod[0].videoUrl, timeoutMs, sessionToken)
+        : { ok: true };
 
       if (loadRes.reason === 'aborted') {
         setTubeAdPreloading(false);
@@ -2501,13 +2476,13 @@ export function VibeLoopTubeHub({
                             />
                           )}
                           <span style={{ color: '#6EE7B7', fontWeight: 900, fontSize: 9.5, flexShrink: 0 }}>
-                            🛍️ VIBELOOP · BAZAAR
+                            {resolveAdPillarBadge(activeCornerProduct)}
                           </span>
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {activeCornerProduct.title}
                           </span>
                           <span style={{ color: '#FEF08A', fontWeight: 900, flexShrink: 0 }}>
-                            ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)} →
+                            {formatAdPriceLabel(activeCornerProduct)} →
                           </span>
                         </button>
                       ) : (
@@ -2793,7 +2768,7 @@ export function VibeLoopTubeHub({
                           <span style={{ color: '#6EE7B7', fontSize: 10, display: 'block' }}>
                             PAUSED · AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR
                           </span>
-                          {activeCornerProduct.title} — ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)}
+                          {activeCornerProduct.title} — {formatAdPriceLabel(activeCornerProduct)}
                         </div>
                         <button
                           type="button"
@@ -3138,14 +3113,35 @@ export function VibeLoopTubeHub({
                             height: '100%',
                             objectFit: 'contain',
                             background: '#050814',
-                            display: tubeAdPhase === 'outro_tag' ? 'none' : 'block',
+                            display: tubeAdPhase === 'outro_tag' || !adClip?.videoUrl ? 'none' : 'block',
                           }}
                         />
+
+                        {isOverlayVisible && tubeAdPhase === 'video' && adClip && !adClip.videoUrl && (
+                          <VibeLoopStageShowcaseSpot
+                            key={`tube-showcase-${adClip.id}-${tubeAdPodIndexRef.current}`}
+                            adClip={adClip}
+                            muted={!isOverlayVisible || tubeAdMuted}
+                            active={isOverlayVisible && tubeAdPhase === 'video'}
+                            onTimeTick={(elapsedMs, totalBodyMs) => {
+                              setTubeAdTotalMs(totalBodyMs + 4800);
+                              setTubeAdRemainingMs(Math.max(4800, totalBodyMs - elapsedMs + 4800));
+                            }}
+                            onEnded={() => {
+                              if (tubeAdBreakActiveRef.current && tubeAdPhaseRef.current === 'video') {
+                                beginTubeAdOutroTag();
+                              }
+                            }}
+                          />
+                        )}
 
                         {isOverlayVisible && tubeAdPhase === 'outro_tag' && activeTvAdProduct && (
                           <VibeLoopThreeProductOutroGrid
                             podItems={tubeAdPodQueueRef.current}
                             fallbackProduct={activeTvAdProduct}
+                            supplementalPool={tubeCommercialPool}
+                            contextText={`${activeVideo?.caption || ''} ${(activeVideo?.hashtags || []).join(' ')}`}
+                            stepOffset={tubeCornerStep}
                             onSelectProduct={(prod) => handleProductCta(prod)}
                           />
                         )}
@@ -3286,7 +3282,7 @@ export function VibeLoopTubeHub({
                                 )}
                                 <div style={{ minWidth: 0 }}>
                                   <div className="vl-ad-break-subtext" style={{ fontSize: 10, fontWeight: 800, color: '#6EE7B7', letterSpacing: '0.04em' }}>
-                                    VIBELOOP &amp; SPHERA BAZAAR
+                                    {resolveAdPillarBadge(activeTvAdProduct)}
                                   </div>
                                   <div className="vl-ad-break-title" style={{ fontSize: 13, fontWeight: 800, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                     {activeTvAdProduct.title}
@@ -3314,7 +3310,7 @@ export function VibeLoopTubeHub({
                                   flexShrink: 0,
                                 }}
                               >
-                                ⚡ <span className="vl-ad-break-verbose">Shop · </span>${Number(activeTvAdProduct.priceUsd || 29.99).toFixed(2)} →
+                                ⚡ <span className="vl-ad-break-verbose">{formatAdCtaLabel(activeTvAdProduct).replace(/\s*→$/, '')} · </span>{formatAdPriceLabel(activeTvAdProduct)} →
                               </button>
                             </div>
                             )}
@@ -3578,16 +3574,12 @@ export function VibeLoopTubeHub({
 
               {/* Full-Height Right Advert Rail beside VL Tube Theater Player (Zero Video Overlap) */}
               {showTubeSideAdRail && (() => {
-                const sideAds: any[] = [];
-                const seenP = new Set<string>();
-                for (let k = 0; k < tubeCommercialPool.length && sideAds.length < 3; k++) {
-                  const cand = tubeCommercialPool[(tubeCornerStep + k) % tubeCommercialPool.length];
-                  const pKey = String(cand?.linkedProduct?.id || cand?.id || '');
-                  if (cand?.linkedProduct?.title && !seenP.has(pKey)) {
-                    seenP.add(pKey);
-                    sideAds.push(cand);
-                  }
-                }
+                const sideAds = pickBalancedContextualAdTrio({
+                  pool: tubeCommercialPool,
+                  contextText: `${activeVideo?.caption || ''} ${(activeVideo?.hashtags || []).join(' ')}`,
+                  stepOffset: tubeCornerStep,
+                  excludeIds: [String(activeVideo?.id || '')],
+                });
                 if (sideAds.length === 0) return null;
                 return (
                   <VibeLoopSideAdRail

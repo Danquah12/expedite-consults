@@ -10,6 +10,12 @@ import {
 import VideoEffectsLayer from '@/app/components/VideoEffectsLayer';
 import { VibeLoopSideAdRail } from '@/app/components/VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from '@/app/components/VibeLoopThreeProductOutroGrid';
+import { VibeLoopStageShowcaseSpot } from '@/app/components/VibeLoopStageShowcaseSpot';
+import {
+  pickBalancedContextualAdTrio,
+  routeUniversalAdDestination,
+  useUniversalPlatformAdPool,
+} from '@/lib/universal-platform-ad-catalog';
 import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import {
@@ -43,23 +49,24 @@ function extractYouTubeId(url?: string | null): string | null {
 function openBazaarOrMarketCheckout(prod: any) {
   if (!prod) return;
   if (typeof window !== 'undefined') {
-    if (prod.brand === 'BAZAAR EAT') {
-      window.location.href = '/?view=bazaar_eat';
-      return;
-    }
-    const focusPayload = {
-      productId: String(prod.id || ''),
-      productTitle: String(prod.title || ''),
-      query: String(prod.title || ''),
-      priceUsd: Number(prod.priceUsd || 29.99),
-      imageUrl: String(prod.imageUrl || ''),
-      brand: String(prod.brand || 'SPHERA-BAZAAR'),
-      sku: String(prod.sku || prod.id || 'BZR-LIVE'),
-    };
-    try {
-      sessionStorage.setItem('vl_pending_market_focus', JSON.stringify(focusPayload));
-    } catch {}
-    window.location.href = `https://bazaar-standalone.vercel.app/p/${encodeURIComponent(String(prod.id || ''))}?utm_source=vibeloop_vlvideo`;
+    const routed = routeUniversalAdDestination(prod, {
+      onOpenBazaarProduct: (lp) => {
+        const focusPayload = {
+          productId: String(lp.id || ''),
+          productTitle: String(lp.title || ''),
+          query: String(lp.title || ''),
+          priceUsd: Number(lp.priceUsd || 29.99),
+          imageUrl: String(lp.imageUrl || ''),
+          brand: String(lp.brand || 'SPHERA-BAZAAR'),
+          sku: String(lp.sku || lp.id || 'BZR-LIVE'),
+        };
+        try {
+          sessionStorage.setItem('vl_pending_market_focus', JSON.stringify(focusPayload));
+        } catch {}
+        window.location.href = `https://bazaar-standalone.vercel.app/p/${encodeURIComponent(String(lp.id || ''))}?utm_source=vibeloop_vlvideo`;
+      },
+    });
+    if (routed) return;
   }
 }
 
@@ -144,24 +151,7 @@ export default function EndCardVideo({
     String(videoId || '')
   );
 
-  const commercialPool = useMemo(() => {
-    return [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
-      id: wv.id,
-      videoUrl: wv.videoUrl,
-      coverUrl: wv.coverUrl,
-      duration: 10,
-      caption: wv.title,
-      linkedProduct: {
-        id: wv.productId,
-        title: wv.title,
-        priceUsd: wv.priceUsd,
-        imageUrl: wv.productImageUrl || wv.coverUrl,
-        ctaText: 'Quick Buy',
-        brand: wv.brand || 'VibeLoop · Sphera Bazaar',
-        sku: String(wv.productId || wv.id).toUpperCase(),
-      },
-    }));
-  }, []);
+  const commercialPool = useUniversalPlatformAdPool();
 
   const currentMovieMeta = useMemo(
     () => ({ id: videoId, caption: caption || '', hashtags: hashtags || [] }),
@@ -1022,30 +1012,49 @@ export default function EndCardVideo({
               <audio ref={adTagAudioRef} src={VIBELOOP_SPHERA_TAG_AUDIO_URL} preload="auto" />
 
               {adPhase === 'video' ? (
-                <video
-                  key={`shared-ad-${adCurrentCommercial.id}-${adPodIndexRef.current}`}
-                  ref={adVideoRef}
-                  src={adCurrentCommercial.videoUrl}
-                  poster={adCurrentCommercial.coverUrl || activeAdProduct.imageUrl || undefined}
-                  autoPlay
-                  muted={adMuted}
-                  playsInline
-                  onEnded={beginAdOutroTag}
-                  onError={beginAdOutroTag}
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'contain',
-                    background: '#000',
-                  }}
-                />
+                adCurrentCommercial.videoUrl ? (
+                  <video
+                    key={`shared-ad-${adCurrentCommercial.id}-${adPodIndexRef.current}`}
+                    ref={adVideoRef}
+                    src={adCurrentCommercial.videoUrl}
+                    poster={adCurrentCommercial.coverUrl || activeAdProduct.imageUrl || undefined}
+                    autoPlay
+                    muted={adMuted}
+                    playsInline
+                    onEnded={beginAdOutroTag}
+                    onError={beginAdOutroTag}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'contain',
+                      background: '#000',
+                    }}
+                  />
+                ) : (
+                  <div style={{ position: 'absolute', inset: 0 }}>
+                    <VibeLoopStageShowcaseSpot
+                      key={`shared-showcase-${adCurrentCommercial.id}-${adPodIndexRef.current}`}
+                      adClip={adCurrentCommercial}
+                      muted={adMuted}
+                      active={adPhase === 'video'}
+                      onTimeTick={(elapsedMs, totalBodyMs) => {
+                        setAdTotalMs(totalBodyMs + 4800);
+                        setAdRemainingMs(Math.max(4800, totalBodyMs - elapsedMs + 4800));
+                      }}
+                      onEnded={beginAdOutroTag}
+                    />
+                  </div>
+                )
               ) : (
                 <div style={{ position: 'absolute', inset: 0 }}>
                   <VibeLoopThreeProductOutroGrid
                     podItems={adPodQueueRef.current}
                     fallbackProduct={activeAdProduct}
+                    supplementalPool={commercialPool}
+                    contextText={`${caption || ''} ${(hashtags || []).join(' ')}`}
+                    stepOffset={cornerStep}
                     onSelectProduct={(prod) => {
                       recordSmartAdEvent('click', { cfg: smartAdCfg });
                       openBazaarOrMarketCheckout(prod);
@@ -1281,16 +1290,12 @@ export default function EndCardVideo({
       {/* Eye-Level Right-Side 3-Product Live Video Advert Rail beside YouTube Videos on /v/[id] */}
       {showSideRail &&
         (() => {
-          const sideAds: any[] = [];
-          const seenP = new Set<string>();
-          for (let k = 0; k < commercialPool.length && sideAds.length < 3; k++) {
-            const cand = commercialPool[(cornerStep + k) % commercialPool.length];
-            const pKey = String(cand?.linkedProduct?.id || cand?.id || '');
-            if (cand?.linkedProduct?.title && !seenP.has(pKey)) {
-              seenP.add(pKey);
-              sideAds.push(cand);
-            }
-          }
+          const sideAds = pickBalancedContextualAdTrio({
+            pool: commercialPool,
+            contextText: `${caption || ''} ${(hashtags || []).join(' ')}`,
+            stepOffset: cornerStep,
+            excludeIds: [String(videoId || '')],
+          });
           if (sideAds.length === 0) return null;
           return (
             <VibeLoopSideAdRail

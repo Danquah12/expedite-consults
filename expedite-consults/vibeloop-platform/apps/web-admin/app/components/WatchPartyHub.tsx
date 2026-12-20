@@ -26,6 +26,15 @@ import {
 import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from './VibeLoopThreeProductOutroGrid';
+import { VibeLoopStageShowcaseSpot } from './VibeLoopStageShowcaseSpot';
+import {
+  formatAdCtaLabel,
+  formatAdPriceLabel,
+  pickBalancedContextualAdTrio,
+  resolveAdPillarBadge,
+  routeUniversalAdDestination,
+  useUniversalPlatformAdPool,
+} from '@/lib/universal-platform-ad-catalog';
 import {
   classifyVideoRegionBucket,
   declusterVideoRegionsAndCreators,
@@ -591,41 +600,7 @@ export function WatchPartyHub({
     );
   }, [activeVideo]);
 
-  const partyCommercialPool = useMemo(() => {
-    const fromVideos = playableVideos.filter((v) => {
-      const p = v?.linkedProduct;
-      if (!p || !p.title || !v.videoUrl) return false;
-      const id = String(v.id || '');
-      return (
-        id.startsWith('vid-kling-prod-') ||
-        id.startsWith('vid-omni-w3-') ||
-        id.startsWith('vid-omni-prod-') ||
-        id.startsWith('vid-omni-w2-')
-      );
-    });
-    const builtIn = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
-      id: wv.id,
-      videoUrl: wv.videoUrl,
-      coverUrl: wv.coverUrl,
-      duration: 10,
-      linkedProduct: {
-        id: wv.productId,
-        title: wv.title,
-        priceUsd: wv.priceUsd,
-        imageUrl: wv.productImageUrl || wv.coverUrl,
-        ctaText: 'Quick Buy',
-        brand: wv.brand || 'VibeLoop · Sphera Bazaar',
-        sku: String(wv.productId || wv.id).toUpperCase(),
-      },
-    }));
-    const map = new Map<string, any>();
-    for (const item of [...builtIn, ...fromVideos]) {
-      if (item?.id && item?.videoUrl && !map.has(item.id)) {
-        map.set(item.id, item);
-      }
-    }
-    return Array.from(map.values());
-  }, [playableVideos]);
+  const partyCommercialPool = useUniversalPlatformAdPool(playableVideos);
 
   const activeCornerCommercial = useMemo(() => {
     if (partyCommercialPool.length === 0) return null;
@@ -642,11 +617,10 @@ export function WatchPartyHub({
   const openPartyProduct = useCallback(
     (prod: any) => {
       if (!prod) return;
-      if (prod.brand === 'BAZAAR EAT') {
-        onSelectView('bazaar_eat');
-        return;
-      }
-      onOpenProductInMarket?.(prod);
+      routeUniversalAdDestination(prod, {
+        onSelectView,
+        onOpenBazaarProduct: (p) => onOpenProductInMarket?.(p),
+      });
     },
     [onSelectView, onOpenProductInMarket]
   );
@@ -1352,7 +1326,7 @@ export function WatchPartyHub({
                 }}
               >
                 <span style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7', flexShrink: 0 }}>
-                  🛍️ VIBELOOP · BAZAAR
+                  {resolveAdPillarBadge(activeCornerProduct)}
                 </span>
                 <span
                   style={{
@@ -1366,7 +1340,7 @@ export function WatchPartyHub({
                   {activeCornerProduct.title}
                 </span>
                 <span style={{ fontSize: 12, fontWeight: 900, color: '#FDE047', flexShrink: 0 }}>
-                  ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)} →
+                  {formatAdPriceLabel(activeCornerProduct)} →
                 </span>
               </button>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -1617,7 +1591,7 @@ export function WatchPartyHub({
                       {activeCornerProduct.title}
                     </div>
                     <div style={{ fontSize: 11.5, fontWeight: 900, color: '#FDE047', marginTop: 2 }}>
-                      ⚡ Shop Deal · ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)} →
+                      ⚡ {formatAdCtaLabel(activeCornerProduct).replace(/\s*→$/, '')} · {formatAdPriceLabel(activeCornerProduct)} →
                     </div>
                   </div>
                 </div>
@@ -1662,7 +1636,7 @@ export function WatchPartyHub({
                     }}
                   >
                     <span className="vl-corner-ad-brand" style={{ color: '#ECFDF5', fontSize: 9.5, fontWeight: 900, letterSpacing: '0.04em' }}>
-                      {activeCornerProduct.brand === 'BAZAAR EAT' ? '🍽️ BAZAAR EAT' : '🛍️ VIBELOOP & BAZAAR'}
+                      {resolveAdPillarBadge(activeCornerProduct)}
                     </span>
                     <span
                       className="vl-corner-ad-price"
@@ -1676,54 +1650,60 @@ export function WatchPartyHub({
                         fontWeight: 900,
                       }}
                     >
-                      ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)}
+                      {formatAdPriceLabel(activeCornerProduct)}
                     </span>
                   </div>
                   <div className="vl-corner-ad-media" style={{ position: 'relative', width: '100%', height: 112, background: '#050814' }}>
-                    <video
-                      key={activeCornerCommercial.id}
-                      src={activeCornerCommercial.videoUrl}
-                      poster={activeCornerCommercial.coverUrl || activeCornerProduct.imageUrl || undefined}
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      preload="auto"
-                      onLoadedData={(e) => {
-                        e.currentTarget.muted = true;
-                        e.currentTarget.play().catch(() => {});
-                      }}
-                      onCanPlay={(e) => {
-                        e.currentTarget.muted = true;
-                        e.currentTarget.play().catch(() => {});
-                      }}
-                      onPause={(e) => {
-                        if (!document.hidden && !e.currentTarget.ended) {
-                          e.currentTarget.play().catch(() => {});
-                        }
-                      }}
-                      onError={() => setPartyCornerStep((s) => s + 1)}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                    />
-                    {activeCornerProduct.imageUrl && (
-                      <img
-                        className="vl-corner-ad-cutout"
-                        src={activeCornerProduct.imageUrl}
-                        alt={activeCornerProduct.title}
-                        style={{
-                          position: 'absolute',
-                          left: 8,
-                          bottom: 8,
-                          width: 48,
-                          height: 48,
-                          borderRadius: 10,
-                          objectFit: 'contain',
-                          background: '#FFFFFF',
-                          padding: 2,
-                          border: '2px solid #34D399',
-                          boxShadow: '0 6px 16px rgba(0,0,0,0.75)',
-                        }}
-                      />
+                    {activeCornerCommercial.videoUrl ? (
+                      <>
+                        <video
+                          key={activeCornerCommercial.id}
+                          src={activeCornerCommercial.videoUrl}
+                          poster={activeCornerCommercial.coverUrl || activeCornerProduct.imageUrl || undefined}
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
+                          preload="auto"
+                          onLoadedData={(e) => {
+                            e.currentTarget.muted = true;
+                            e.currentTarget.play().catch(() => {});
+                          }}
+                          onCanPlay={(e) => {
+                            e.currentTarget.muted = true;
+                            e.currentTarget.play().catch(() => {});
+                          }}
+                          onPause={(e) => {
+                            if (!document.hidden && !e.currentTarget.ended) {
+                              e.currentTarget.play().catch(() => {});
+                            }
+                          }}
+                          onError={() => setPartyCornerStep((s) => s + 1)}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                        {activeCornerProduct.imageUrl && (
+                          <img
+                            className="vl-corner-ad-cutout"
+                            src={activeCornerProduct.imageUrl}
+                            alt={activeCornerProduct.title}
+                            style={{
+                              position: 'absolute',
+                              left: 8,
+                              bottom: 8,
+                              width: 48,
+                              height: 48,
+                              borderRadius: 10,
+                              objectFit: 'contain',
+                              background: '#FFFFFF',
+                              padding: 2,
+                              border: '2px solid #34D399',
+                              boxShadow: '0 6px 16px rgba(0,0,0,0.75)',
+                            }}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <VibeLoopStageShowcaseSpot adClip={activeCornerCommercial} compact active muted />
                     )}
                   </div>
                   <div className="vl-corner-ad-copy" style={{ padding: '7px 10px 8px', display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -1752,7 +1732,7 @@ export function WatchPartyHub({
                         textAlign: 'center',
                       }}
                     >
-                      ⚡ Tap to Shop · ${Number(activeCornerProduct.priceUsd || 29.99).toFixed(2)} →
+                      ⚡ Tap to {formatAdCtaLabel(activeCornerProduct).replace(/\s*→$/, '')} · {formatAdPriceLabel(activeCornerProduct)} →
                     </div>
                   </div>
                 </div>
@@ -1775,30 +1755,49 @@ export function WatchPartyHub({
                 <audio ref={partyAdTagAudioRef} src={VIBELOOP_SPHERA_TAG_AUDIO_URL} preload="auto" />
 
                 {partyAdPhase === 'video' ? (
-                  <video
-                    key={`wp-ad-${partyAdCurrentCommercial.id}-${partyAdPodIndexRef.current}`}
-                    ref={partyAdVideoRef}
-                    src={partyAdCurrentCommercial.videoUrl}
-                    poster={partyAdCurrentCommercial.coverUrl || activePartyAdProduct.imageUrl || undefined}
-                    autoPlay
-                    muted={partyAdMuted}
-                    playsInline
-                    onEnded={beginPartyAdOutroTag}
-                    onError={beginPartyAdOutroTag}
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'contain',
-                      background: '#000',
-                    }}
-                  />
+                  partyAdCurrentCommercial.videoUrl ? (
+                    <video
+                      key={`wp-ad-${partyAdCurrentCommercial.id}-${partyAdPodIndexRef.current}`}
+                      ref={partyAdVideoRef}
+                      src={partyAdCurrentCommercial.videoUrl}
+                      poster={partyAdCurrentCommercial.coverUrl || activePartyAdProduct.imageUrl || undefined}
+                      autoPlay
+                      muted={partyAdMuted}
+                      playsInline
+                      onEnded={beginPartyAdOutroTag}
+                      onError={beginPartyAdOutroTag}
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'contain',
+                        background: '#000',
+                      }}
+                    />
+                  ) : (
+                    <div style={{ position: 'absolute', inset: 0 }}>
+                      <VibeLoopStageShowcaseSpot
+                        key={`wp-showcase-${partyAdCurrentCommercial.id}-${partyAdPodIndexRef.current}`}
+                        adClip={partyAdCurrentCommercial}
+                        muted={partyAdMuted}
+                        active={partyAdPhase === 'video'}
+                        onTimeTick={(elapsedMs, totalBodyMs) => {
+                          setPartyAdTotalMs(totalBodyMs + 4800);
+                          setPartyAdRemainingMs(Math.max(4800, totalBodyMs - elapsedMs + 4800));
+                        }}
+                        onEnded={beginPartyAdOutroTag}
+                      />
+                    </div>
+                  )
                 ) : (
                   <div style={{ position: 'absolute', inset: 0 }}>
                     <VibeLoopThreeProductOutroGrid
                       podItems={partyAdPodQueueRef.current}
                       fallbackProduct={activePartyAdProduct}
+                      supplementalPool={partyCommercialPool}
+                      contextText={`${roomCode} ${activeVideo?.caption || ''} ${(activeVideo?.hashtags || []).join(' ')}`}
+                      stepOffset={partyCornerStep}
                       onSelectProduct={(prod) => {
                         recordSmartAdEvent('click', { cfg: smartAdCfg });
                         openPartyProduct(prod);
@@ -1932,7 +1931,7 @@ export function WatchPartyHub({
                     )}
                     <div style={{ minWidth: 0 }}>
                       <div className="vl-ad-break-subtext" style={{ fontSize: 10, fontWeight: 800, color: '#6EE7B7' }}>
-                        VIBELOOP &amp; SPHERA BAZAAR
+                        {resolveAdPillarBadge(activePartyAdProduct)}
                       </div>
                       <div
                         className="vl-ad-break-title"
@@ -1969,7 +1968,7 @@ export function WatchPartyHub({
                       flexShrink: 0,
                     }}
                   >
-                    ⚡ <span className="vl-ad-break-verbose">Shop · </span>${Number(activePartyAdProduct.priceUsd || 29.99).toFixed(2)} →
+                    ⚡ <span className="vl-ad-break-verbose">{formatAdCtaLabel(activePartyAdProduct).replace(/\s*→$/, '')} · </span>{formatAdPriceLabel(activePartyAdProduct)} →
                   </button>
                 </div>
                 )}
@@ -2204,16 +2203,12 @@ export function WatchPartyHub({
         smartAdCfg.subscriptionPlan !== 'premium' &&
         partyCommercialPool.length > 0 &&
         (() => {
-          const sideAds: any[] = [];
-          const seenP = new Set<string>();
-          for (let k = 0; k < partyCommercialPool.length && sideAds.length < 3; k++) {
-            const cand = partyCommercialPool[(partyCornerStep + k) % partyCommercialPool.length];
-            const pKey = String(cand?.linkedProduct?.id || cand?.id || '');
-            if (cand?.linkedProduct?.title && !seenP.has(pKey)) {
-              seenP.add(pKey);
-              sideAds.push(cand);
-            }
-          }
+          const sideAds = pickBalancedContextualAdTrio({
+            pool: partyCommercialPool,
+            contextText: `${roomCode} ${activeVideo?.caption || ''} ${(activeVideo?.hashtags || []).join(' ')}`,
+            stepOffset: partyCornerStep,
+            excludeIds: [String(activeVideo?.id || '')],
+          });
           if (sideAds.length === 0) return null;
           return (
             <VibeLoopSideAdRail

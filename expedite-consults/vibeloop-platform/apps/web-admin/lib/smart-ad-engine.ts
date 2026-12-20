@@ -1254,7 +1254,7 @@ export function getRecentAdHistory(): string[] {
   }
 }
 
-export function pushRecentAdHistory(adIds: string[], maxKeep = 18): void {
+export function pushRecentAdHistory(adIds: string[], maxKeep = 260): void {
   if (typeof window === 'undefined') return;
   try {
     const prev = getRecentAdHistory();
@@ -1264,10 +1264,11 @@ export function pushRecentAdHistory(adIds: string[], maxKeep = 18): void {
 }
 
 /**
- * Dynamic Ad Insertion + Frequency-Capped Pod Builder:
- * - Picks 1..maxAds commercials whose total duration stays <= maxSeconds
- * - Scores relevance against movie hashtags/caption & user preferences
- * - Enforces frequency capping so viewers don't see the same ad repeatedly
+ * Dynamic Ad Insertion + Full-Catalog Frequency-Capped Pod Builder:
+ * - Rotates across ALL 700+ platform offerings (Bazaar, Certified Organic, Bazaar Dept, 55 Companies,
+ *   Bazaar Eat restaurant dishes, and Music & Books tracks/audiobooks/books/podcasts)
+ * - Scores contextual relevance against video/audio topic ("spread across where appropriate")
+ * - Enforces deep session frequency capping (up to 240 recent ads) + multi-pillar pod diversity
  */
 export function selectDynamicAdPod(params: {
   pool: any[];
@@ -1291,7 +1292,20 @@ export function selectDynamicAdPod(params: {
 
   const curId = String(currentMovie?.id || '');
   const movieText = `${currentMovie?.caption || ''} ${(currentMovie?.hashtags || []).join(' ')}`.toLowerCase();
-  const recent = getRecentAdHistory().slice(0, Math.max(1, cfg.frequencyCapCooldown || 6));
+
+  const candidates = pool.filter(
+    (v) =>
+      v?.id !== curId &&
+      v?.linkedProduct?.title &&
+      Boolean(v?.videoUrl || v?.linkedProduct?.imageUrl || v?.coverUrl)
+  );
+  if (candidates.length === 0) return [];
+
+  const dynamicCapWindow = Math.min(
+    240,
+    Math.max(12, cfg.frequencyCapCooldown || 6, Math.floor(candidates.length * 0.65))
+  );
+  const recent = getRecentAdHistory().slice(0, dynamicCapWindow);
   const recentSet = new Set(recent);
 
   const maxCount =
@@ -1303,51 +1317,70 @@ export function selectDynamicAdPod(params: {
       ? Math.max(maxCount * 24, cfg.preRollMaxSeconds || 45)
       : Math.max(maxCount * 24, cfg.maxBreakSeconds || 60);
 
-  const candidates = pool.filter((v) => v?.videoUrl && v?.id !== curId && v?.linkedProduct?.title);
-  if (candidates.length === 0) return [];
+  const isFoodOrLifestyle = /food|cook|chef|street|eat|coffee|comedy|family|animation|kitchen|lifestyle|dinner/.test(movieText);
+  const isSciFiOrTech = /scifi|tech|cyber|space|2026|ai|robot|superhero|code|gadget/.test(movieText);
+  const isActionOrTravel = /action|martial|kungfu|spy|thriller|cars|western|adventure|sports/.test(movieText);
+  const isMusicOrAudio = /music|concert|jazz|musical|dance|afro|amapiano|song|podcast/.test(movieText);
+  const isStoryOrDrama = /romance|drama|mystery|horror|classic|history|documentary|book|interview|business/.test(movieText);
 
-  // Score each commercial for contextual affinity + frequency cap freshness
+  // Score each offering with wide deterministic session rotation (0..38 pts) + deep unseen boost (+75 pts) + contextual fit (+14 pts)
   const scored = candidates.map((ad, idx) => {
-    let score = ((idx * 17 + seedOffset * 13) % 29) * 0.1;
-    if (!recentSet.has(ad.id)) score += 50; // Strong boost for fresh unseen adverts
-    const adText = `${ad.caption || ''} ${ad.linkedProduct?.title || ''} ${ad.linkedProduct?.brand || ''}`.toLowerCase();
-    if (/food|cook|chef|street|eat|coffee|comedy|family|animation/.test(movieText) && /eat|organic|honey|chai|kitchen|food|pasta|chips|juice|flour|masienda|cornucopia/.test(adText)) {
-      score += 16;
-    }
-    if (/scifi|tech|cyber|space|2026|ai|robot|superhero/.test(movieText) && /wireless|charger|sharge|headset|pro|bundle|tech|keyboard|gmmk/.test(adText)) {
-      score += 16;
-    }
-    if (/action|martial|kungfu|spy|thriller|cars|western|adventure/.test(movieText) && /porsche|travel|mous|adidas|pullover|bottle|sharge|wireless/.test(adText)) {
+    const rotHash = (((idx + 1) * 2654435761 + (seedOffset + 1) * 2246822519) >>> 0) % 380;
+    let score = rotHash * 0.1; // 0..38.0 smooth rotation across entire 700+ catalog!
+    if (!recentSet.has(ad.id)) score += 75;
+
+    const lp = ad.linkedProduct || {};
+    const pillar = String(ad.pillar || lp.adPillar || (lp.brand === 'BAZAAR EAT' ? 'bazaar_eat' : 'bazaar'));
+    const adText = `${ad.caption || ''} ${lp.title || ''} ${lp.brand || ''} ${ad.subCategory || ''}`.toLowerCase();
+
+    if (isFoodOrLifestyle && (pillar === 'bazaar_eat' || /eat|organic|honey|chai|kitchen|food|pasta|chips|juice|flour|dinner|culinary/.test(adText))) {
       score += 15;
     }
-    if (/music|concert|jazz|musical|dance/.test(movieText) && /skullcandy|session|slyr|headset|wireless|audio/.test(adText)) {
-      score += 18;
+    if (isSciFiOrTech && /wireless|charger|sharge|headset|pro|tech|keyboard|gmmk|camera|mic|scifi|science|podcast/.test(adText)) {
+      score += 14;
     }
-    if (/romance|drama|mystery|horror|classic/.test(movieText) && /silk|pillowcase|brooklinen|ceramic|garland|chai|luxury/.test(adText)) {
-      score += 15;
+    if (isActionOrTravel && /porsche|travel|mous|adidas|pullover|bottle|sharge|wireless|duffle|jacket|adventure/.test(adText)) {
+      score += 13;
     }
-    if (String(ad.id || '').startsWith('vid-org-w5-') || String(ad.id || '').startsWith('vid-omni-w3-')) {
-      score += 8;
+    if (isMusicOrAudio && (pillar === 'music_books' || /skullcandy|session|slyr|headset|wireless|audio|music|audiobook|podcast/.test(adText))) {
+      score += 16;
     }
-    return { ad, score };
+    if (isStoryOrDrama && (pillar === 'music_books' || /book|classic|audiobook|silk|pillowcase|brooklinen|ceramic|sweater|dept_|world_regional|chai/.test(adText))) {
+      score += 14;
+    }
+
+    return { ad, score, pillar, subCat: String(ad.subCategory || lp.category || pillar) };
   });
 
   scored.sort((a, b) => b.score - a.score);
 
   const pod: any[] = [];
   const usedProdIds = new Set<string>();
+  const usedSubCats = new Set<string>();
+  const usedPillars = new Map<string, number>();
   let totalSec = 0;
 
-  for (const { ad } of scored) {
-    if (pod.length >= maxCount) break;
-    const prodKey = String(ad.linkedProduct?.id || ad.id);
-    if (usedProdIds.has(prodKey)) continue;
-    const dur = Math.max(8, Math.min(30, Number(ad.duration || 12)));
-    // Always allow at least 1 full commercial even if its natural length slightly exceeds target
-    if (pod.length > 0 && totalSec + dur + 4 > maxPodSeconds) continue;
-    pod.push(ad);
-    usedProdIds.add(prodKey);
-    totalSec += dur;
+  // Pass 0 prioritizes spreading across distinct subcategories & pillars inside multi-ad pods
+  for (let pass = 0; pass < 2 && pod.length < maxCount; pass++) {
+    for (const { ad, pillar, subCat } of scored) {
+      if (pod.length >= maxCount) break;
+      const prodKey = String(ad.linkedProduct?.id || ad.id);
+      if (usedProdIds.has(prodKey)) continue;
+      if (pass === 0) {
+        if (usedSubCats.has(subCat)) continue;
+        // In a 2- or 3-ad pod, cap any single non-bazaar pillar to 1 spot and bazaar to 2 spots so pods mix Bazaar + Eat + Music/Books!
+        const pCount = usedPillars.get(pillar) || 0;
+        if (pillar !== 'bazaar' && pCount >= 1) continue;
+        if (pillar === 'bazaar' && maxCount >= 2 && pCount >= Math.max(1, maxCount - 1)) continue;
+      }
+      const dur = Math.max(8, Math.min(30, Number(ad.duration || (ad.videoUrl ? 11 : 9))));
+      if (pod.length > 0 && totalSec + dur + 4 > maxPodSeconds) continue;
+      pod.push(ad);
+      usedProdIds.add(prodKey);
+      usedSubCats.add(subCat);
+      usedPillars.set(pillar, (usedPillars.get(pillar) || 0) + 1);
+      totalSec += dur;
+    }
   }
 
   if (recordHistory && pod.length > 0) {

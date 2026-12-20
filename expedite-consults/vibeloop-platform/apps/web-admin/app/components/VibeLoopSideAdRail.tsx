@@ -1,20 +1,36 @@
 'use client';
 
 import React from 'react';
+import {
+  formatAdCtaLabel,
+  formatAdPriceLabel,
+  resolveAdPillar,
+  resolveAdPillarBadge,
+} from '@/lib/universal-platform-ad-catalog';
 
 export interface SideAdRailCommercial {
   id: string;
   videoUrl: string;
   coverUrl?: string | null;
+  hasDedicatedMotionVideo?: boolean;
+  pillar?: 'bazaar' | 'bazaar_eat' | 'music_books';
   linkedProduct?: {
     id?: string | number;
     title?: string;
     priceUsd?: number | string;
+    priceDisplay?: string;
+    isFreeMedia?: boolean;
     imageUrl?: string;
     brand?: string;
+    pillarBadge?: string;
     sku?: string;
     category?: string;
     ctaText?: string;
+    adPillar?: 'bazaar' | 'bazaar_eat' | 'music_books';
+    musicBooksTab?: 'music' | 'audiobooks' | 'books' | 'podcasts';
+    musicBooksItemId?: string;
+    musicBooksQuery?: string;
+    eatKitchenName?: string;
   } | null;
 }
 
@@ -34,11 +50,6 @@ interface VibeLoopSideAdRailProps {
   onSelectAd: (adItem: SideAdRailCommercial) => void;
 }
 
-/**
- * Persistent Live-Motion Video Slot:
- * Reuses the exact same <video> DOM node across product rotations (zero Chromium decoder churn)
- * while running a continuous auto-resume watchdog so ALL 3 side-rail product videos stay in motion 100% of the time.
- */
 function SideRailAdVideo({
   videoUrl,
   poster,
@@ -61,7 +72,6 @@ function SideRailAdVideo({
     }
   }, []);
 
-  // Swap source smoothly on the persistent <video> element and immediately start playback
   React.useEffect(() => {
     const el = vidRef.current;
     if (!el || !videoUrl) return;
@@ -71,7 +81,6 @@ function SideRailAdVideo({
     ensurePlaying();
     const kick1 = window.setTimeout(ensurePlaying, 160);
     const kick2 = window.setTimeout(ensurePlaying, 700);
-    // Watchdog: keep all 3 cards actively playing even if browser background-power-saver tries to pause an off-center video
     const watchdog = window.setInterval(() => {
       const v = vidRef.current;
       if (!v || document.hidden) return;
@@ -98,7 +107,6 @@ function SideRailAdVideo({
     };
   }, [videoUrl, ensurePlaying]);
 
-  // Explicit buffer release ONLY when the entire side rail unmounts
   React.useEffect(() => {
     return () => {
       const el = vidRef.current;
@@ -157,6 +165,66 @@ function SideRailAdVideo({
   );
 }
 
+/**
+ * Animated High-Resolution Studio Showcase Card for Bazaar SKUs, Bazaar Eat Dishes & Music/Books
+ */
+function SideRailStudioShowcase({
+  imageUrl,
+  title,
+  pillar,
+}: {
+  imageUrl: string;
+  title: string;
+  pillar: 'bazaar' | 'bazaar_eat' | 'music_books';
+}) {
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        overflow: 'hidden',
+        background: '#080C18',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <img
+        src={imageUrl}
+        alt=""
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: -10,
+          width: 'calc(100% + 20px)',
+          height: 'calc(100% + 20px)',
+          objectFit: 'cover',
+          filter: 'blur(16px) saturate(1.25) brightness(0.42)',
+          transform: 'scale(1.1)',
+          pointerEvents: 'none',
+        }}
+      />
+      <img
+        src={imageUrl}
+        alt={title}
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          width: pillar === 'bazaar_eat' ? '100%' : '86%',
+          height: pillar === 'bazaar_eat' ? '100%' : '86%',
+          objectFit: pillar === 'bazaar_eat' ? 'cover' : 'contain',
+          borderRadius: pillar === 'bazaar_eat' ? 0 : 9,
+          background: pillar === 'bazaar' ? '#FFFFFF' : 'transparent',
+          padding: pillar === 'bazaar' ? 5 : 0,
+          boxShadow: pillar === 'bazaar_eat' ? undefined : '0 8px 20px rgba(0, 0, 0, 0.58)',
+          animation: 'vlSideRailFloat 7.5s ease-in-out infinite',
+        }}
+      />
+    </div>
+  );
+}
+
 export function VibeLoopSideAdRail({
   ads,
   minHeight,
@@ -170,7 +238,7 @@ export function VibeLoopSideAdRail({
   const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
   const adsKey = ads.map((a) => a.id).join('|');
 
-  // Rotate all 3 playing product commercials to the next 3 platform deals every 22 seconds
+  // Rotate all 3 platform spotlights every 22 seconds across Bazaar, Bazaar Eat, and Music & Books
   React.useEffect(() => {
     if (!ads || ads.length === 0) return;
     const t = window.setInterval(() => {
@@ -210,6 +278,14 @@ export function VibeLoopSideAdRail({
         boxSizing: 'border-box',
       }}
     >
+      <style>{`
+        @keyframes vlSideRailFloat {
+          0% { transform: scale(1); }
+          50% { transform: scale(1.045); }
+          100% { transform: scale(1); }
+        }
+      `}</style>
+
       {/* Clean Minimal Rail Header */}
       <div
         style={{
@@ -234,16 +310,16 @@ export function VibeLoopSideAdRail({
           />
           <span
             style={{
-              fontSize: 11.5,
+              fontSize: 11,
               fontWeight: 800,
               color: '#CBD5E1',
-              letterSpacing: '0.03em',
+              letterSpacing: '0.02em',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
             }}
           >
-            VibeLoop &amp; Bazaar
+            Bazaar · Eat · Music &amp; Books
           </span>
         </div>
         <button
@@ -265,7 +341,7 @@ export function VibeLoopSideAdRail({
         </button>
       </div>
 
-      {/* Sleek Dark-Glass 3-Product Stack — ALL 3 Cards Fit Above the Fold & Play Live Video Continuously */}
+      {/* Sleek Dark-Glass 3-Item Stack Spreading Bazaar, Bazaar Eat & Music/Books */}
       <div
         className="vl-side-ad-rail-cards"
         style={{
@@ -279,31 +355,61 @@ export function VibeLoopSideAdRail({
         {ads.map((adItem, idx) => {
           const lp = adItem.linkedProduct;
           if (!lp?.title) return null;
-          const priceLabel = `$${Number(lp.priceUsd || 29.99).toFixed(2)}`;
-          const isBazaarEat = String(lp.brand || '').toUpperCase() === 'BAZAAR EAT';
+          const pillar = resolveAdPillar(lp);
+          const pillarBadge = resolveAdPillarBadge(lp);
+          const priceLabel = formatAdPriceLabel(lp);
+          const ctaLabel = formatAdCtaLabel(lp);
           const isHovered = hoveredIdx === idx;
+          const hasMotionVideo = Boolean(adItem.videoUrl);
+          const heroImg = String(lp.imageUrl || adItem.coverUrl || '');
+
+          const borderIdle =
+            pillar === 'bazaar_eat'
+              ? '1px solid rgba(249, 115, 22, 0.42)'
+              : pillar === 'music_books'
+                ? '1px solid rgba(192, 132, 252, 0.42)'
+                : '1px solid rgba(52, 211, 153, 0.34)';
+          const borderHover =
+            pillar === 'bazaar_eat'
+              ? '1.5px solid rgba(251, 146, 60, 0.92)'
+              : pillar === 'music_books'
+                ? '1.5px solid rgba(216, 180, 254, 0.92)'
+                : '1.5px solid rgba(52, 211, 153, 0.88)';
+          const pillBg =
+            pillar === 'bazaar_eat'
+              ? '#EA580C'
+              : pillar === 'music_books'
+                ? '#9333EA'
+                : '#10B981';
+          const pillColor = pillar === 'bazaar' ? '#022C22' : '#FFFFFF';
+          const priceColor =
+            pillar === 'bazaar_eat'
+              ? '#FDBA74'
+              : pillar === 'music_books'
+                ? '#E9D5FF'
+                : '#34D399';
 
           return (
             <div
-              key={`rail-slot-${idx}`}
+              key={`rail-slot-${idx}-${adItem.id}`}
               className="vl-side-ad-card"
+              data-vl-ad-pillar={pillar}
               onClick={() => onSelectAd(adItem)}
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx((cur) => (cur === idx ? null : cur))}
-              title={`Shop on VibeLoop & Sphera Bazaar: ${lp.title} (${priceLabel})`}
+              title={`${pillarBadge}: ${lp.title} (${priceLabel})`}
               style={{
                 flex: minHeight ? '1 1 0' : undefined,
                 borderRadius: 12,
                 overflow: 'hidden',
                 background: '#0B0F1B',
-                border: isHovered ? '1.5px solid rgba(52, 211, 153, 0.85)' : '1px solid rgba(52, 211, 153, 0.32)',
+                border: isHovered ? borderHover : borderIdle,
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
                 transition: 'border-color 150ms ease, transform 150ms ease',
               }}
             >
-              {/* Crisp Full-Bleed HD Live-Motion Product Video + High-Res Studio Product Cutout */}
               <div
                 className="vl-side-ad-media"
                 style={{
@@ -316,34 +422,64 @@ export function VibeLoopSideAdRail({
                   overflow: 'hidden',
                 }}
               >
-                <SideRailAdVideo
-                  videoUrl={adItem.videoUrl}
-                  poster={adItem.coverUrl || lp.imageUrl || undefined}
-                  onPlaybackFailed={onNextBatch}
-                />
-                {lp.imageUrl && lp.imageUrl !== adItem.coverUrl && (
-                  <img
-                    className="vl-side-ad-cutout"
-                    src={lp.imageUrl}
-                    alt={lp.title}
-                    style={{
-                      position: 'absolute',
-                      right: 6,
-                      bottom: 6,
-                      width: 44,
-                      height: 44,
-                      borderRadius: 9,
-                      objectFit: 'contain',
-                      background: '#FFFFFF',
-                      padding: 3,
-                      border: '1.5px solid rgba(52, 211, 153, 0.92)',
-                      boxShadow: '0 6px 16px rgba(0, 0, 0, 0.78)',
-                    }}
-                  />
+                {hasMotionVideo ? (
+                  <>
+                    <SideRailAdVideo
+                      videoUrl={adItem.videoUrl}
+                      poster={adItem.coverUrl || heroImg || undefined}
+                      onPlaybackFailed={onNextBatch}
+                    />
+                    {heroImg && heroImg !== adItem.coverUrl && (
+                      <img
+                        className="vl-side-ad-cutout"
+                        src={heroImg}
+                        alt={lp.title}
+                        style={{
+                          position: 'absolute',
+                          right: 6,
+                          bottom: 6,
+                          width: 44,
+                          height: 44,
+                          borderRadius: 9,
+                          objectFit: 'contain',
+                          background: '#FFFFFF',
+                          padding: 3,
+                          border: '1.5px solid rgba(52, 211, 153, 0.92)',
+                          boxShadow: '0 6px 16px rgba(0, 0, 0, 0.78)',
+                        }}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <SideRailStudioShowcase imageUrl={heroImg} title={lp.title} pillar={pillar} />
                 )}
+
+                {/* Top-Left Pillar Tag (Small & Clean — Never Obscures Product) */}
+                <span
+                  style={{
+                    position: 'absolute',
+                    left: 6,
+                    top: 6,
+                    zIndex: 2,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    background: 'rgba(8, 12, 24, 0.82)',
+                    border: '1px solid rgba(148, 163, 184, 0.32)',
+                    color: '#F1F5F9',
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    maxWidth: '82%',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  {pillarBadge}
+                </span>
               </div>
 
-              {/* Compact High-Contrast Title + Single-Row Price & Shop Pill */}
+              {/* Compact High-Contrast Title + Single-Row Price & Action Pill */}
               <div
                 style={{
                   padding: '6px 10px 7px',
@@ -375,20 +511,20 @@ export function VibeLoopSideAdRail({
                     gap: 8,
                   }}
                 >
-                  <span style={{ fontSize: 13.5, fontWeight: 900, color: '#34D399' }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 900, color: priceColor }}>
                     {priceLabel}
                   </span>
                   <span
                     style={{
                       padding: '3.5px 10px',
                       borderRadius: 999,
-                      background: isBazaarEat ? '#EA580C' : '#10B981',
-                      color: isBazaarEat ? '#FFFFFF' : '#022C22',
+                      background: pillBg,
+                      color: pillColor,
                       fontSize: 10.5,
                       fontWeight: 900,
                     }}
                   >
-                    {isBazaarEat ? 'Order →' : 'Shop →'}
+                    {ctaLabel}
                   </span>
                 </div>
               </div>

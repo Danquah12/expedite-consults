@@ -13,6 +13,16 @@ import {
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
 import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
+import { VibeLoopStageShowcaseSpot } from './VibeLoopStageShowcaseSpot';
+import {
+  formatAdCtaLabel,
+  formatAdPriceLabel,
+  pickBalancedContextualAdTrio,
+  resolveAdPillar,
+  resolveAdPillarBadge,
+  routeUniversalAdDestination,
+  useUniversalPlatformAdPool,
+} from '@/lib/universal-platform-ad-catalog';
 import {
   BOOK_CATEGORIES,
   CURATED_BOOKS_LIBRARY,
@@ -171,49 +181,14 @@ export function MusicBooksAudioHub({
     };
   }, []);
 
-  // Build crystal-clear HD product commercial pool (excludes static vid-bzr-* slides)
-  const hubCommercialPool = useMemo(() => {
-    const fromVideos = (Array.isArray(videos) ? videos : []).filter((v) => {
-      const p = v?.linkedProduct;
-      if (!p || !p.title || !v.videoUrl) return false;
-      const id = String(v.id || '');
-      return (
-        id.startsWith('vid-kling-prod-') ||
-        id.startsWith('vid-omni-w3-') ||
-        id.startsWith('vid-omni-prod-') ||
-        id.startsWith('vid-omni-w2-')
-      );
-    });
-    const builtIn = [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
-      id: wv.id,
-      videoUrl: wv.videoUrl,
-      coverUrl: wv.coverUrl,
-      duration: 10,
-      caption: wv.title,
-      linkedProduct: {
-        id: wv.productId,
-        title: wv.title,
-        priceUsd: wv.priceUsd,
-        imageUrl: wv.productImageUrl || wv.coverUrl,
-        ctaText: 'Quick Buy',
-        brand: wv.brand || 'VibeLoop · Sphera Bazaar',
-        sku: String(wv.productId || wv.id).toUpperCase(),
-      },
-    }));
-    const map = new Map<string, any>();
-    for (const item of [...builtIn, ...fromVideos]) {
-      if (item?.id && item?.videoUrl && !map.has(item.id)) {
-        map.set(item.id, item);
-      }
-    }
-    return Array.from(map.values());
-  }, [videos]);
+  // Full-platform ad pool: ALL 700+ Bazaar products, Bazaar Dept, Certified Organic, Bazaar Eat & Music/Books
+  const hubCommercialPool = useUniversalPlatformAdPool(videos);
 
   // Contextual sub-pools for Music/Podcasts vs Books/Audiobooks
   const musicContextualPool = useMemo(() => {
     const audioGear = hubCommercialPool.filter((c) =>
-      /skullcandy|slyr|session|headset|wireless|audio|charger|sharge|keyboard|gmmk|bundle|studio|pro/i.test(
-        `${c.linkedProduct?.title || ''} ${c.caption || ''}`
+      /skullcandy|slyr|session|headset|wireless|audio|charger|sharge|keyboard|gmmk|bundle|studio|pro|bazaar_eat|book_|audiobook/i.test(
+        `${c.linkedProduct?.title || ''} ${c.caption || ''} ${c.subCategory || ''} ${c.pillar || ''}`
       )
     );
     return [...audioGear, ...hubCommercialPool.filter((c) => !audioGear.includes(c))];
@@ -221,8 +196,8 @@ export function MusicBooksAudioHub({
 
   const booksContextualPool = useMemo(() => {
     const cozyGear = hubCommercialPool.filter((c) =>
-      /silk|pillow|brooklinen|chai|honey|kombucha|tea|ceramic|mous|sleeve|organic|matcha|garland/i.test(
-        `${c.linkedProduct?.title || ''} ${c.caption || ''}`
+      /silk|pillow|brooklinen|chai|honey|kombucha|tea|ceramic|mous|sleeve|organic|matcha|garland|dept_|bazaar_eat|music_/i.test(
+        `${c.linkedProduct?.title || ''} ${c.caption || ''} ${c.subCategory || ''} ${c.pillar || ''}`
       )
     );
     return [...cozyGear, ...hubCommercialPool.filter((c) => !cozyGear.includes(c))];
@@ -230,20 +205,15 @@ export function MusicBooksAudioHub({
 
   const activeCompanionTrio = useMemo(() => {
     const pool = tab === 'books' || tab === 'audiobooks' ? booksContextualPool : musicContextualPool;
-    if (pool.length === 0) return [];
-    const trio: any[] = [];
-    const seen = new Set<string>();
-    const startIdx = (dealStep * 3) % pool.length;
-    for (let i = 0; i < pool.length && trio.length < 3; i++) {
-      const cand = pool[(startIdx + i) % pool.length];
-      const pKey = String(cand?.linkedProduct?.id || cand?.id || '');
-      if (cand?.linkedProduct?.title && pKey && !seen.has(pKey)) {
-        seen.add(pKey);
-        trio.push(cand);
-      }
-    }
-    return trio.length > 0 ? trio : [pool[0]];
-  }, [tab, booksContextualPool, musicContextualPool, dealStep]);
+    return pickBalancedContextualAdTrio({
+      pool,
+      contextText:
+        tab === 'books' || tab === 'audiobooks'
+          ? `book reading lifestyle tea organic dinner ${activeBookCategory}`
+          : `music podcast audio tech concert`,
+      stepOffset: dealStep * 3,
+    });
+  }, [tab, activeBookCategory, booksContextualPool, musicContextualPool, dealStep]);
 
   const activeCompanionCommercial = activeCompanionTrio[0] || null;
   const activeCompanionProduct = activeCompanionCommercial?.linkedProduct || null;
@@ -255,21 +225,105 @@ export function MusicBooksAudioHub({
     return () => window.clearInterval(t);
   }, [adBreakActive, hubCommercialPool.length]);
 
+  const applyMusicBooksFocus = useCallback(
+    (focus: { tab?: string; itemId?: string; query?: string } | null) => {
+      if (!focus) return;
+      const targetTab = (focus.tab || 'books') as 'music' | 'audiobooks' | 'books' | 'podcasts';
+      if (['music', 'audiobooks', 'books', 'podcasts'].includes(targetTab)) {
+        setTab(targetTab);
+      }
+      if (targetTab === 'books') {
+        const matchedBook = CURATED_BOOKS_LIBRARY.find(
+          (b) =>
+            b.id === focus.itemId ||
+            `mb-book-${b.id}` === focus.itemId ||
+            (focus.query && b.title.toLowerCase() === focus.query.toLowerCase())
+        );
+        if (matchedBook) {
+          setActiveBookCategory('all');
+          setSearchQuery('');
+          setReadingBook(matchedBook);
+          window.setTimeout(() => {
+            readingPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 120);
+          return;
+        }
+        if (focus.query) {
+          setActiveBookCategory('all');
+          setSearchQuery(focus.query.replace(/^📚\s*"?|"?\s*by\s+.*$/g, '').trim());
+        }
+      } else if (targetTab === 'music') {
+        const fullTrack = FULL_LENGTH_FEATURED_TRACKS.find(
+          (t) => t.id === focus.itemId || `mb-track-${t.id}` === focus.itemId
+        );
+        if (fullTrack) {
+          setNowPlaying({ ...fullTrack, mediaSourceKind: 'music' });
+          setIsPlayingAudio(true);
+          scrollHubPlayerToTop();
+          return;
+        }
+        const matchedGenre = EXPANDED_MUSIC_GENRES.find(
+          (g) => g.id === focus.itemId || `mb-mgenre-${g.id}` === focus.itemId
+        );
+        if (matchedGenre) {
+          setActiveMusicGenreId(matchedGenre.id);
+          setSearchQuery('');
+        }
+      } else if (targetTab === 'audiobooks') {
+        const matchedAudioGenre = EXPANDED_AUDIOBOOK_GENRES.find(
+          (g) => g.id === focus.itemId || `mb-agenre-${g.id}` === focus.itemId
+        );
+        if (matchedAudioGenre) {
+          setActiveAudiobookGenreId(matchedAudioGenre.id);
+          setSearchQuery('');
+        }
+      }
+      scrollHubPlayerToTop();
+    },
+    [scrollHubPlayerToTop]
+  );
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('vl_music_books_focus');
+      if (raw) {
+        sessionStorage.removeItem('vl_music_books_focus');
+        applyMusicBooksFocus(JSON.parse(raw));
+      }
+    } catch {}
+    const onFocusEvt = (ev: any) => {
+      if (ev?.detail) {
+        try {
+          sessionStorage.removeItem('vl_music_books_focus');
+        } catch {}
+        applyMusicBooksFocus(ev.detail);
+      }
+    };
+    window.addEventListener('vl:music-books-focus', onFocusEvt);
+    return () => window.removeEventListener('vl:music-books-focus', onFocusEvt);
+  }, [applyMusicBooksFocus]);
+
   const openDealProduct = useCallback(
     (prod: any) => {
       if (!prod) return;
       recordSmartAdEvent('click', { cfg: smartAdCfg });
-      if (prod.brand === 'BAZAAR EAT') {
-        onSelectView('bazaar_eat');
+      if (resolveAdPillar(prod) === 'music_books') {
+        applyMusicBooksFocus({
+          tab: prod.musicBooksTab,
+          itemId: prod.musicBooksItemId || prod.id,
+          query: prod.musicBooksQuery || prod.title,
+        });
         return;
       }
-      if (onOpenProductInMarket) {
-        onOpenProductInMarket(prod);
-        return;
-      }
-      onSelectView('market');
+      routeUniversalAdDestination(prod, {
+        onSelectView,
+        onOpenBazaarProduct: (p) => {
+          if (onOpenProductInMarket) onOpenProductInMarket(p);
+          else onSelectView('market');
+        },
+      });
     },
-    [smartAdCfg, onSelectView, onOpenProductInMarket]
+    [smartAdCfg, applyMusicBooksFocus, onSelectView, onOpenProductInMarket]
   );
 
   // ── Ad Break Engine (Between-Songs Radio Ads + Pre-Roll & 10m Mid-Roll on Audiobooks/Podcasts) ──
@@ -826,7 +880,9 @@ export function MusicBooksAudioHub({
     const adItem = pool[(slotIdx + dealStep) % pool.length];
     const p = adItem?.linkedProduct;
     if (!adItem || !p?.title) return null;
-    const priceLabel = `$${Number(p.priceUsd || 29.99).toFixed(2)}`;
+    const priceLabel = formatAdPriceLabel(p);
+    const ctaVerb = formatAdCtaLabel(p).replace(/\s*→$/, '');
+    const pillarBadge = resolveAdPillarBadge(p);
 
     return (
       <div
@@ -873,34 +929,40 @@ export function MusicBooksAudioHub({
         </div>
 
         <div style={{ position: 'relative', width: '100%', height: 156, background: '#050814' }}>
-          <video
-            src={adItem.videoUrl}
-            poster={adItem.coverUrl || p.imageUrl || undefined}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-          />
-          {p.imageUrl && (
-            <img
-              src={p.imageUrl}
-              alt={p.title}
-              style={{
-                position: 'absolute',
-                left: 8,
-                bottom: 8,
-                width: 48,
-                height: 48,
-                borderRadius: 10,
-                objectFit: 'contain',
-                background: '#FFFFFF',
-                padding: 2,
-                border: '2px solid #34D399',
-                boxShadow: '0 6px 16px rgba(0,0,0,0.75)',
-              }}
-            />
+          {adItem.videoUrl ? (
+            <>
+              <video
+                src={adItem.videoUrl}
+                poster={adItem.coverUrl || p.imageUrl || undefined}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              />
+              {p.imageUrl && (
+                <img
+                  src={p.imageUrl}
+                  alt={p.title}
+                  style={{
+                    position: 'absolute',
+                    left: 8,
+                    bottom: 8,
+                    width: 48,
+                    height: 48,
+                    borderRadius: 10,
+                    objectFit: 'contain',
+                    background: '#FFFFFF',
+                    padding: 2,
+                    border: '2px solid #34D399',
+                    boxShadow: '0 6px 16px rgba(0,0,0,0.75)',
+                  }}
+                />
+              )}
+            </>
+          ) : (
+            <VibeLoopStageShowcaseSpot adClip={adItem} compact active muted />
           )}
           <span
             style={{
@@ -930,7 +992,7 @@ export function MusicBooksAudioHub({
           }}
         >
           <div style={{ fontSize: 10, fontWeight: 900, color: '#6EE7B7' }}>
-            🛍️ VIBELOOP &amp; SPHERA BAZAAR
+            {pillarBadge}
           </div>
           <div
             style={{
@@ -958,7 +1020,7 @@ export function MusicBooksAudioHub({
               textAlign: 'center',
             }}
           >
-            ⚡ Tap to Shop · {priceLabel} →
+            ⚡ Tap to {ctaVerb} · {priceLabel} →
           </div>
         </div>
       </div>
@@ -1103,18 +1165,32 @@ export function MusicBooksAudioHub({
                 }}
               >
                 {adPhase === 'video' ? (
-                  <video
-                    key={`mb-ad-${adCurrentCommercial.id}-${adPodIndexRef.current}`}
-                    ref={adVideoRef}
-                    src={adCurrentCommercial.videoUrl}
-                    poster={adCurrentCommercial.coverUrl || activeAdProduct.imageUrl || undefined}
-                    autoPlay
-                    muted={adMuted}
-                    playsInline
-                    onEnded={beginAdOutroTag}
-                    onError={beginAdOutroTag}
-                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', background: '#050814' }}
-                  />
+                  adCurrentCommercial.videoUrl ? (
+                    <video
+                      key={`mb-ad-${adCurrentCommercial.id}-${adPodIndexRef.current}`}
+                      ref={adVideoRef}
+                      src={adCurrentCommercial.videoUrl}
+                      poster={adCurrentCommercial.coverUrl || activeAdProduct.imageUrl || undefined}
+                      autoPlay
+                      muted={adMuted}
+                      playsInline
+                      onEnded={beginAdOutroTag}
+                      onError={beginAdOutroTag}
+                      style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', background: '#050814' }}
+                    />
+                  ) : (
+                    <VibeLoopStageShowcaseSpot
+                      key={`mb-showcase-${adCurrentCommercial.id}-${adPodIndexRef.current}`}
+                      adClip={adCurrentCommercial}
+                      muted={adMuted}
+                      active={adPhase === 'video'}
+                      onTimeTick={(elapsedMs, totalBodyMs) => {
+                        setAdTotalMs(totalBodyMs + 4800);
+                        setAdRemainingMs(Math.max(4800, totalBodyMs - elapsedMs + 4800));
+                      }}
+                      onEnded={beginAdOutroTag}
+                    />
+                  )
                 ) : (
                   <div
                     style={{
@@ -1220,7 +1296,7 @@ export function MusicBooksAudioHub({
                 <div style={{ fontSize: 16, fontWeight: 900, color: '#FFFFFF' }}>
                   {activeAdProduct.title} ·{' '}
                   <span style={{ color: '#FDE047' }}>
-                    ${Number(activeAdProduct.priceUsd || 29.99).toFixed(2)}
+                    {formatAdPriceLabel(activeAdProduct)}
                   </span>
                 </div>
 
@@ -1239,7 +1315,7 @@ export function MusicBooksAudioHub({
                       cursor: 'pointer',
                     }}
                   >
-                    ⚡ Get on VibeLoop &amp; Sphera Bazaar →
+                    ⚡ {formatAdCtaLabel(activeAdProduct).replace(/\s*→$/, '')} · {resolveAdPillarBadge(activeAdProduct)} →
                   </button>
                   {(pendingTrackAfterAdRef.current || nowPlaying) && (
                     <span style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
@@ -1291,7 +1367,7 @@ export function MusicBooksAudioHub({
                             {sp.title}
                           </span>
                           <span style={{ color: '#FDE047', fontWeight: 900, flexShrink: 0 }}>
-                            ${Number(sp.priceUsd || 29.99).toFixed(2)}
+                            {formatAdPriceLabel(sp)}
                           </span>
                         </button>
                       );
@@ -1395,7 +1471,7 @@ export function MusicBooksAudioHub({
                             {cp.title}
                           </span>
                           <span style={{ fontSize: 11, fontWeight: 900, color: '#FDE047', flexShrink: 0 }}>
-                            ${Number(cp.priceUsd || 29.99).toFixed(2)}
+                            {formatAdPriceLabel(cp)}
                           </span>
                         </button>
                       );
@@ -2238,34 +2314,40 @@ export function MusicBooksAudioHub({
                                 background: '#050814',
                               }}
                             >
-                              <video
-                                key={cItem.id}
-                                src={cItem.videoUrl}
-                                poster={cItem.coverUrl || rp.imageUrl || undefined}
-                                autoPlay
-                                muted
-                                loop
-                                playsInline
-                                preload="metadata"
-                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                              />
-                              {rp.imageUrl && (
-                                <img
-                                  src={rp.imageUrl}
-                                  alt={rp.title}
-                                  style={{
-                                    position: 'absolute',
-                                    left: 6,
-                                    bottom: 6,
-                                    width: 40,
-                                    height: 40,
-                                    borderRadius: 8,
-                                    objectFit: 'contain',
-                                    background: '#FFFFFF',
-                                    padding: 2,
-                                    border: '1.5px solid #34D399',
-                                  }}
-                                />
+                              {cItem.videoUrl ? (
+                                <>
+                                  <video
+                                    key={cItem.id}
+                                    src={cItem.videoUrl}
+                                    poster={cItem.coverUrl || rp.imageUrl || undefined}
+                                    autoPlay
+                                    muted
+                                    loop
+                                    playsInline
+                                    preload="metadata"
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                  />
+                                  {rp.imageUrl && (
+                                    <img
+                                      src={rp.imageUrl}
+                                      alt={rp.title}
+                                      style={{
+                                        position: 'absolute',
+                                        left: 6,
+                                        bottom: 6,
+                                        width: 40,
+                                        height: 40,
+                                        borderRadius: 8,
+                                        objectFit: 'contain',
+                                        background: '#FFFFFF',
+                                        padding: 2,
+                                        border: '1.5px solid #34D399',
+                                      }}
+                                    />
+                                  )}
+                                </>
+                              ) : (
+                                <VibeLoopStageShowcaseSpot adClip={cItem} compact active muted />
                               )}
                             </div>
                           ) : (

@@ -2,6 +2,14 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import type { VlViewMode } from './VibeLoopWorkspace';
+import {
+  formatAdCtaLabel,
+  formatAdPriceLabel,
+  resolveAdPillar,
+  resolveAdPillarBadge,
+  routeUniversalAdDestination,
+  useUniversalPlatformAdPool,
+} from '@/lib/universal-platform-ad-catalog';
 
 const EARN_STATS_KEY = 'vl_earn_share_stats_v1';
 
@@ -21,7 +29,11 @@ export function FlashDealsEarnHub({
   onOpenProductInMarket?: (prod: any) => void;
 }) {
   const [subTab, setSubTab] = useState<'deals' | 'earn'>('deals');
-  const [dealFilter, setDealFilter] = useState<'all' | 'under_60' | 'bundles' | 'flagship'>('all');
+  const [dealFilter, setDealFilter] = useState<
+    'all' | 'bazaar' | 'bazaar_eat' | 'music_books' | 'organic' | 'under_60' | 'bundles' | 'flagship'
+  >('all');
+  const [visibleCount, setVisibleCount] = useState<number>(36);
+  const universalPool = useUniversalPlatformAdPool(videos);
   const [countdownSec, setCountdownSec] = useState<number>(19420);
   const [refHandle, setRefHandle] = useState<string>(
     (currentUserHandle || 'creator').replace(/^@/, '')
@@ -46,28 +58,38 @@ export function FlashDealsEarnHub({
 
   const dealItems = useMemo(() => {
     const seen = new Set<string>();
-    const list: Array<{ video: any; prod: any; isFlagship: boolean; isBundle: boolean }> = [];
-    for (const v of Array.isArray(videos) ? videos : []) {
-      const lp = v?.linkedProduct;
-      if (!lp || !lp.title || !v.videoUrl) continue;
+    const list: Array<{
+      video: any;
+      prod: any;
+      pillar: 'bazaar' | 'bazaar_eat' | 'music_books';
+      isOrganic: boolean;
+      isFlagship: boolean;
+      isBundle: boolean;
+    }> = [];
+    for (const item of universalPool) {
+      const lp = item?.linkedProduct;
+      if (!lp || !lp.title) continue;
       const key = String(lp.id || lp.title).toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      const id = String(v.id || '');
-      const isFlagship =
-        id.startsWith('vid-kling-prod-') ||
-        id.startsWith('vid-omni-w3-') ||
-        id.startsWith('vid-omni-prod-') ||
-        id.startsWith('vid-omni-w2-');
+      const pillar = resolveAdPillar(lp);
+      const isOrganic =
+        item.subCategory === 'organic_market' ||
+        String(lp.brand || '').toLowerCase().includes('organic');
+      const isFlagship = Boolean(item.hasDedicatedMotionVideo && item.videoUrl);
       const isBundle = /bundle|kit|set|pack/i.test(String(lp.title));
-      list.push({ video: v, prod: lp, isFlagship, isBundle });
+      list.push({ video: item, prod: lp, pillar, isOrganic, isFlagship, isBundle });
     }
     return list;
-  }, [videos]);
+  }, [universalPool]);
 
   const filteredDeals = useMemo(() => {
     return dealItems.filter((item) => {
       const price = Number(item.prod?.priceUsd || 0);
+      if (dealFilter === 'bazaar') return item.pillar === 'bazaar';
+      if (dealFilter === 'bazaar_eat') return item.pillar === 'bazaar_eat';
+      if (dealFilter === 'music_books') return item.pillar === 'music_books';
+      if (dealFilter === 'organic') return item.isOrganic;
       if (dealFilter === 'under_60') return price > 0 && price <= 60;
       if (dealFilter === 'bundles') return item.isBundle;
       if (dealFilter === 'flagship') return item.isFlagship;
@@ -77,10 +99,28 @@ export function FlashDealsEarnHub({
 
   const cleanRef = (refHandle.trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'creator').slice(0, 24);
 
+  const handleOpenOffering = (prod: any) => {
+    routeUniversalAdDestination(prod, {
+      onSelectView,
+      onOpenBazaarProduct: (p) => {
+        if (onOpenProductInMarket) onOpenProductInMarket(p);
+        else onSelectView('market');
+      },
+    });
+  };
+
   const copyPromoLink = (video: any, prod: any) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://noctis.social';
-    const url = `${origin}/v/${encodeURIComponent(video.id)}?ref=${encodeURIComponent(cleanRef)}`;
-    const caption = `🔥 Check out ${prod.title} ($${Number(prod.priceUsd || 0).toFixed(2)}) — Watch & Shop live: ${url}`;
+    const pillar = resolveAdPillar(prod);
+    const url =
+      pillar === 'bazaar_eat'
+        ? `${origin}/?view=bazaar_eat&ref=${encodeURIComponent(cleanRef)}`
+        : pillar === 'music_books'
+          ? `${origin}/?view=music_books&ref=${encodeURIComponent(cleanRef)}`
+          : video.videoUrl
+            ? `${origin}/v/${encodeURIComponent(video.id)}?ref=${encodeURIComponent(cleanRef)}`
+            : `${origin}/?view=market&ref=${encodeURIComponent(cleanRef)}`;
+    const caption = `🔥 Check out ${prod.title} (${formatAdPriceLabel(prod)}) on VibeLoop — ${url}`;
     navigator.clipboard?.writeText(caption).catch(() => {});
     setCopiedId(video.id);
     setSharesCount((prev) => {
@@ -236,7 +276,11 @@ export function FlashDealsEarnHub({
         {subTab === 'deals' && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {[
-              { id: 'all' as const, label: 'All Drops' },
+              { id: 'all' as const, label: 'All Offerings' },
+              { id: 'bazaar' as const, label: '🛍️ Bazaar Store' },
+              { id: 'bazaar_eat' as const, label: '🍽️ Bazaar Eat' },
+              { id: 'music_books' as const, label: '🎧 Music & Books' },
+              { id: 'organic' as const, label: '🌿 Organic Market' },
               { id: 'flagship' as const, label: '🎬 Video Commercials' },
               { id: 'under_60' as const, label: '⚡ Under $60' },
               { id: 'bundles' as const, label: '🎁 Bundles & Kits' },
@@ -244,7 +288,10 @@ export function FlashDealsEarnHub({
               <button
                 key={f.id}
                 type="button"
-                onClick={() => setDealFilter(f.id)}
+                onClick={() => {
+                  setDealFilter(f.id);
+                  setVisibleCount(36);
+                }}
                 style={{
                   padding: '6px 11px',
                   borderRadius: 999,
@@ -354,10 +401,13 @@ export function FlashDealsEarnHub({
           gap: 14,
         }}
       >
-        {filteredDeals.slice(0, 36).map(({ video, prod, isFlagship }) => {
+        {filteredDeals.slice(0, visibleCount).map(({ video, prod, pillar, isFlagship }) => {
           const price = Number(prod.priceUsd || 0);
+          const priceLabel = formatAdPriceLabel(prod);
+          const ctaLabel = formatAdCtaLabel(prod);
+          const pillarBadge = resolveAdPillarBadge(prod);
           const compareAt = price > 0 ? +(price * 1.24).toFixed(2) : 0;
-          const estCommission = +(price * 0.1).toFixed(2);
+          const estCommission = price > 0 ? +(price * 0.1).toFixed(2) : 0.5;
           const isCopied = copiedId === video.id;
 
           return (
@@ -373,29 +423,31 @@ export function FlashDealsEarnHub({
               }}
             >
               <div
-                onClick={() => (onPlayInTube ? onPlayInTube(video.id) : onOpenProductInMarket?.(prod))}
-                style={{ position: 'relative', aspectRatio: '16 / 9', background: '#000', cursor: 'pointer' }}
+                onClick={() =>
+                  video.videoUrl && onPlayInTube
+                    ? onPlayInTube(video.id)
+                    : handleOpenOffering(prod)
+                }
+                style={{ position: 'relative', aspectRatio: '16 / 9', background: '#070B16', cursor: 'pointer' }}
               >
-                {video.coverUrl || prod.imageUrl ? (
-                  <img
-                    src={video.coverUrl || prod.imageUrl}
-                    alt={prod.title}
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&q=80';
-                    }}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  />
-                ) : (
-                  <video
-                    src={video.videoUrl}
-                    muted
-                    playsInline
-                    preload="metadata"
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  />
-                )}
+                <img
+                  src={prod.imageUrl || video.coverUrl}
+                  alt={prod.title}
+                  loading="lazy"
+                  onError={(e) => {
+                    e.currentTarget.src =
+                      'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&q=80';
+                  }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: pillar === 'bazaar_eat' ? 'cover' : 'contain',
+                    background: pillar === 'bazaar' && !video.videoUrl ? '#FFFFFF' : '#070B16',
+                    padding: pillar === 'bazaar' && !video.videoUrl ? 8 : 0,
+                    boxSizing: 'border-box',
+                    display: 'block',
+                  }}
+                />
                 <span
                   style={{
                     position: 'absolute',
@@ -403,13 +455,14 @@ export function FlashDealsEarnHub({
                     left: 8,
                     padding: '2px 8px',
                     borderRadius: 999,
-                    background: subTab === 'earn' ? 'rgba(16, 185, 129, 0.92)' : 'rgba(249, 115, 22, 0.92)',
-                    color: subTab === 'earn' ? '#042F2E' : '#FFFFFF',
+                    background: subTab === 'earn' ? 'rgba(16, 185, 129, 0.92)' : 'rgba(15, 23, 42, 0.88)',
+                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                    color: subTab === 'earn' ? '#042F2E' : '#F8FAFC',
                     fontSize: 10,
                     fontWeight: 900,
                   }}
                 >
-                  {subTab === 'earn' ? `💰 Earn $${estCommission.toFixed(2)}` : '🔥 SAVE 19%'}
+                  {subTab === 'earn' ? `💰 Earn $${estCommission.toFixed(2)}` : pillarBadge}
                 </span>
               </div>
 
@@ -430,10 +483,10 @@ export function FlashDealsEarnHub({
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontSize: 16, fontWeight: 900, color: '#6EE7B7' }}>
-                    ${price.toFixed(2)}
+                  <span style={{ fontSize: 15.5, fontWeight: 900, color: '#6EE7B7' }}>
+                    {priceLabel}
                   </span>
-                  {compareAt > price && (
+                  {compareAt > price && price > 0 && (
                     <span style={{ fontSize: 11.5, color: '#64748B', textDecoration: 'line-through' }}>
                       ${compareAt.toFixed(2)}
                     </span>
@@ -465,7 +518,7 @@ export function FlashDealsEarnHub({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onOpenProductInMarket?.(prod)}
+                        onClick={() => handleOpenOffering(prod)}
                         style={{
                           padding: '8px 10px',
                           borderRadius: 9,
@@ -484,37 +537,44 @@ export function FlashDealsEarnHub({
                     <>
                       <button
                         type="button"
-                        onClick={() => onOpenProductInMarket?.(prod)}
+                        onClick={() => handleOpenOffering(prod)}
                         style={{
                           flex: 1,
                           padding: '8px 10px',
                           borderRadius: 9,
                           border: 'none',
-                          background: 'linear-gradient(90deg, #10B981, #059669)',
-                          color: '#042F2E',
+                          background:
+                            pillar === 'bazaar_eat'
+                              ? 'linear-gradient(90deg, #F97316, #EA580C)'
+                              : pillar === 'music_books'
+                                ? 'linear-gradient(90deg, #A855F7, #7E22CE)'
+                                : 'linear-gradient(90deg, #10B981, #059669)',
+                          color: pillar === 'bazaar' ? '#042F2E' : '#FFFFFF',
                           fontSize: 12,
                           fontWeight: 900,
                           cursor: 'pointer',
                         }}
                       >
-                        ⚡ Buy Now (${price.toFixed(2)})
+                        ⚡ {ctaLabel.replace(/\s*→$/, '')} ({priceLabel})
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => (onPlayInTube ? onPlayInTube(video.id) : onSelectView('vl_tube'))}
-                        style={{
-                          padding: '8px 10px',
-                          borderRadius: 9,
-                          border: '1px solid #334155',
-                          background: '#1A2238',
-                          color: '#E2E8F0',
-                          fontSize: 11.5,
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        ▶ Video
-                      </button>
+                      {video.videoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => (onPlayInTube ? onPlayInTube(video.id) : onSelectView('vl_tube'))}
+                          style={{
+                            padding: '8px 10px',
+                            borderRadius: 9,
+                            border: '1px solid #334155',
+                            background: '#1A2238',
+                            color: '#E2E8F0',
+                            fontSize: 11.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ▶ Video
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
@@ -523,6 +583,27 @@ export function FlashDealsEarnHub({
           );
         })}
       </div>
+
+      {filteredDeals.length > visibleCount && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 6 }}>
+          <button
+            type="button"
+            onClick={() => setVisibleCount((c) => c + 36)}
+            style={{
+              padding: '10px 22px',
+              borderRadius: 999,
+              border: '1px solid rgba(52, 211, 153, 0.5)',
+              background: 'rgba(16, 185, 129, 0.16)',
+              color: '#6EE7B7',
+              fontSize: 13,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            Load More Offerings ({filteredDeals.length - visibleCount} remaining) →
+          </button>
+        </div>
+      )}
     </div>
   );
 }

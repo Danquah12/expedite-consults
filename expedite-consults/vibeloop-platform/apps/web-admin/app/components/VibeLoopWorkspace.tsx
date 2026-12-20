@@ -11,6 +11,15 @@ import {
   classifyVideoRegionBucket,
   type VideoRegionBucket,
 } from '@/lib/tab-video-diversity';
+import {
+  formatAdCtaLabel,
+  formatAdPriceLabel,
+  pickBalancedContextualAdTrio,
+  resolveAdPillar,
+  resolveAdPillarBadge,
+  routeUniversalAdDestination,
+  useUniversalPlatformAdPool,
+} from '@/lib/universal-platform-ad-catalog';
 
 const VibeLoopImageStudio = dynamic(
   () => import('./VibeLoopImageStudio').then((m) => m.VibeLoopImageStudio),
@@ -3345,10 +3354,17 @@ export function VibeLoopCenterHubView({
   const [liveStageMuted, setLiveStageMuted] = useState<boolean>(false);
   const liveHubStageRef = useRef<HTMLDivElement | null>(null);
   const [tubeInitialVideoId, setTubeInitialVideoId] = useState<string | null>(null);
+  const universalAdPool = useUniversalPlatformAdPool(videos);
+  const [exploreAdStep, setExploreAdStep] = useState<number>(0);
 
   const openHubProductInMarket = useCallback(
     (prod: any) => {
       if (!prod) return;
+      const pillar = resolveAdPillar(prod);
+      if (pillar === 'bazaar_eat' || pillar === 'music_books') {
+        routeUniversalAdDestination(prod, { onSelectView });
+        return;
+      }
       const focusPayload = {
         productId: prod.id || '',
         productTitle: prod.title || '',
@@ -11429,6 +11445,149 @@ export function VibeLoopCenterHubView({
             </button>
           )}
         </div>
+
+        {/* Contextual 3-Card Platform Spotlight Strip on Explore (Spreads Bazaar, Bazaar Eat & Music/Books by Topic!) */}
+        {universalAdPool.length > 0 && (() => {
+          const exploreContext =
+            exploreCategory === 'Culinary'
+              ? 'food culinary chef restaurant kitchen organic jollof'
+              : exploreCategory === 'Music & Audio'
+                ? 'music audio concert podcast audiobook'
+                : exploreCategory === 'Business' || exploreCategory === 'Education'
+                  ? 'business book wealth mindset education podcast'
+                  : exploreCategory === 'Tech & AI'
+                    ? 'tech ai scifi gadget wireless keyboard'
+                    : exploreCategory === 'Design & UX'
+                      ? 'design fashion style luxury home'
+                      : exploreCategory;
+          const exploreSpotlights = pickBalancedContextualAdTrio({
+            pool: universalAdPool,
+            contextText: exploreContext,
+            stepOffset: exploreAdStep * 3,
+          });
+          if (exploreSpotlights.length === 0) return null;
+          return (
+            <div
+              data-vl-explore-spotlight-strip="true"
+              style={{
+                padding: '11px 13px',
+                borderRadius: 15,
+                background: 'rgba(15, 22, 38, 0.92)',
+                border: '1px solid rgba(52, 211, 153, 0.32)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 9,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.03em' }}>
+                  ✨ FEATURED FOR {exploreCategory.toUpperCase()} · BAZAAR · BAZAAR EAT · MUSIC &amp; BOOKS
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setExploreAdStep((s) => s + 1)}
+                  style={{
+                    padding: '3px 10px',
+                    borderRadius: 999,
+                    border: '1px solid #2E3A59',
+                    background: '#192136',
+                    color: '#CBD5E1',
+                    fontSize: 10.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ↻ Next 3
+                </button>
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                  gap: 10,
+                }}
+              >
+                {exploreSpotlights.map((item) => {
+                  const lp = item.linkedProduct;
+                  const pillar = resolveAdPillar(lp);
+                  const badge = resolveAdPillarBadge(lp);
+                  const priceLabel = formatAdPriceLabel(lp);
+                  const ctaLabel = formatAdCtaLabel(lp);
+                  return (
+                    <div
+                      key={`exp-spot-${item.id}`}
+                      onClick={() => openHubProductInMarket(lp)}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 12,
+                        background: '#0B101E',
+                        border:
+                          pillar === 'bazaar_eat'
+                            ? '1px solid rgba(249, 115, 22, 0.45)'
+                            : pillar === 'music_books'
+                              ? '1px solid rgba(192, 132, 252, 0.45)'
+                              : '1px solid rgba(52, 211, 153, 0.38)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <img
+                        src={lp.imageUrl || item.coverUrl}
+                        alt={lp.title}
+                        style={{
+                          width: 52,
+                          height: 52,
+                          borderRadius: 9,
+                          objectFit: pillar === 'bazaar_eat' ? 'cover' : 'contain',
+                          background: pillar === 'bazaar' ? '#FFFFFF' : '#111827',
+                          padding: pillar === 'bazaar' ? 3 : 0,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 9.5, fontWeight: 900, color: '#94A3B8' }}>{badge}</div>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 800,
+                            color: '#F8FAFC',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {lp.title}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 3 }}>
+                          <span style={{ fontSize: 11.5, fontWeight: 900, color: '#34D399' }}>{priceLabel}</span>
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              background:
+                                pillar === 'bazaar_eat'
+                                  ? '#EA580C'
+                                  : pillar === 'music_books'
+                                    ? '#9333EA'
+                                    : '#10B981',
+                              color: pillar === 'bazaar' ? '#022C22' : '#FFFFFF',
+                              fontSize: 10,
+                              fontWeight: 900,
+                            }}
+                          >
+                            {ctaLabel}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
 
         <div
           style={{
