@@ -33,6 +33,7 @@ import {
 import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from './VibeLoopThreeProductOutroGrid';
+import { declusterVideoRegionsAndCreators } from '@/lib/tab-video-diversity';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -587,7 +588,21 @@ export function VibeLoopTubeHub({
     const tierYouTubeFeatures = matched.filter((v) => isVerifiedYouTubeFeature(v) && !isVintageOrPodiumArchive(v));
     const tierModernHd = matched.filter((v) => !isVerifiedYouTubeFeature(v) && !isVintageOrPodiumArchive(v));
     const tierVintage = matched.filter((v) => isVintageOrPodiumArchive(v));
-    return [...tierYouTubeFeatures, ...tierModernHd, ...tierVintage];
+    // On mixed global tabs ('all', 'full_movies_2026', 'global_sync', 'new_2026', 'movies'), de-cluster regions
+    // so Bollywood, Asian Sci-Fi, Hollywood, Nollywood, Music & Tech mix evenly without clustering one region!
+    const isRegionDedicatedTab =
+      effCat === 'bollywood_india' ||
+      effCat === 'nollywood_africa' ||
+      effCat === 'hollywood_cinema' ||
+      effCat === 'asian_cinema';
+    if (isRegionDedicatedTab) {
+      return [...tierYouTubeFeatures, ...tierModernHd, ...tierVintage];
+    }
+    return [
+      ...declusterVideoRegionsAndCreators(tierYouTubeFeatures),
+      ...declusterVideoRegionsAndCreators(tierModernHd),
+      ...tierVintage,
+    ];
   }, [playableVideos, category, hubMode, searchQuery, watchLaterSet]);
 
   const activeVideo = useMemo(() => {

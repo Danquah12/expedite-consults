@@ -26,6 +26,10 @@ import {
 import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from './VibeLoopThreeProductOutroGrid';
+import {
+  classifyVideoRegionBucket,
+  declusterVideoRegionsAndCreators,
+} from '@/lib/tab-video-diversity';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -138,17 +142,44 @@ function matchesRoomTheme(v: any, roomCode: string): boolean {
 
 function pickStarterForRoom(roomCode: string, list: any[]): any | null {
   if (!list.length) return null;
-  // `list` is already uniquely permuted for this user's unique sessionId; prefer current 2026 global full-color movies first!
-  const currentGlobal = list.filter(
-    (v) =>
-      matchesRoomTheme(v, roomCode) &&
-      (String(v?.id || '').startsWith('vid-gmov-') || String(v?.id || '').startsWith('vid-gsync-'))
+  // Compute a deterministic room-specific offset so every Watch Party room & tab opens on its own distinct movie!
+  let roomHash = 2166136261;
+  const key = `wp-room-starter::${roomCode}`;
+  for (let i = 0; i < key.length; i++) {
+    roomHash ^= key.charCodeAt(i);
+    roomHash = Math.imul(roomHash, 16777619);
+  }
+  const offsetSeed = roomHash >>> 0;
+
+  if (roomCode === 'NOLLY-PARTY') {
+    const nolly = list.filter((v) => matchesRoomTheme(v, roomCode));
+    return nolly.length > 0 ? nolly[offsetSeed % nolly.length] : list[0];
+  }
+
+  const currentGlobal = declusterVideoRegionsAndCreators(
+    list.filter(
+      (v) =>
+        matchesRoomTheme(v, roomCode) &&
+        (String(v?.id || '').startsWith('vid-gmov-') || String(v?.id || '').startsWith('vid-gsync-'))
+    )
   );
-  if (currentGlobal.length > 0) return currentGlobal[0];
-  const themed = list.filter((v) => matchesRoomTheme(v, roomCode) && Number(v?.duration || 60) >= 30);
-  if (themed.length > 0) return themed[0];
+  // Prefer mainstream global cinema, Nollywood, concerts & open cinema for default Watch Party rooms (never unsolicited niche dubs)
+  const mainstreamLeads = currentGlobal.filter((v) => {
+    const b = classifyVideoRegionBucket(v);
+    return b !== 'bollywood_india' && b !== 'asian_cinema';
+  });
+  if (mainstreamLeads.length > 0) {
+    return mainstreamLeads[offsetSeed % mainstreamLeads.length];
+  }
+  if (currentGlobal.length > 0) {
+    return currentGlobal[offsetSeed % currentGlobal.length];
+  }
+  const themed = declusterVideoRegionsAndCreators(
+    list.filter((v) => matchesRoomTheme(v, roomCode) && Number(v?.duration || 60) >= 30)
+  );
+  if (themed.length > 0) return themed[offsetSeed % themed.length];
   const anyThemed = list.filter((v) => matchesRoomTheme(v, roomCode));
-  return anyThemed[0] || list[0];
+  return anyThemed.length > 0 ? anyThemed[offsetSeed % anyThemed.length] : list[0];
 }
 
 export function WatchPartyHub({
@@ -306,7 +337,8 @@ export function WatchPartyHub({
       ? videos.filter((v) => v && v.videoUrl && !isSessionVideoUnavailable(v.id))
       : [];
     const hasNative = raw.some((v) => !extractYtId(v.videoUrl));
-    return ytThrottled && hasNative ? raw.filter((v) => !extractYtId(v.videoUrl)) : raw;
+    const filtered = ytThrottled && hasNative ? raw.filter((v) => !extractYtId(v.videoUrl)) : raw;
+    return declusterVideoRegionsAndCreators(filtered);
   }, [videos, ytHealthVersion]);
 
   useEffect(() => {

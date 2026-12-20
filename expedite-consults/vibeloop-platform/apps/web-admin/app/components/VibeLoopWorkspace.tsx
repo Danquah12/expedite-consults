@@ -6,6 +6,11 @@ import dynamic from 'next/dynamic';
 import { BazaarEatPanel } from './BazaarEatPanel';
 import { DescribeAndSellPanel } from './DescribeAndSellPanel';
 import { GLOBAL_COUNTRIES, GLOBAL_LANGUAGES, GLOBAL_I18N, GLOBAL_REGIONS, formatGlobalPrice } from '@/lib/global-locales';
+import {
+  buildDistinctTabVideoList,
+  classifyVideoRegionBucket,
+  type VideoRegionBucket,
+} from '@/lib/tab-video-diversity';
 
 const VibeLoopImageStudio = dynamic(
   () => import('./VibeLoopImageStudio').then((m) => m.VibeLoopImageStudio),
@@ -2250,6 +2255,28 @@ export function VibeLoopLeftRailAndBlades({
                 >
                   ❓ Help Center &amp; Keyboard Shortcuts
                 </Link>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '6px 10px',
+                    padding: '6px 10px',
+                    fontSize: 11,
+                    color: '#94A3B8',
+                  }}
+                >
+                  <Link href="/privacy-policy" style={{ color: '#94A3B8', textDecoration: 'none' }}>
+                    Privacy
+                  </Link>
+                  <span>·</span>
+                  <Link href="/terms" style={{ color: '#94A3B8', textDecoration: 'none' }}>
+                    Terms
+                  </Link>
+                  <span>·</span>
+                  <Link href="/contact" style={{ color: '#94A3B8', textDecoration: 'none' }}>
+                    Contact (Expedite Consults LLC)
+                  </Link>
+                </div>
                 {session?.sessionId && (
                   <div
                     title={String(session.sessionId)}
@@ -2515,8 +2542,10 @@ export function VibeLoopBottomPlayerBar({
 export function VibeLoopCenterHubView({
   view,
   onSelectView,
-  videos,
-  onPlayVideoIndex,
+  videos: rawParentVideos,
+  forYouLeadVideo,
+  sessionSeed,
+  onPlayVideoIndex: rawOnPlayVideoIndex,
   activeLiveRooms,
   onNotify,
   onOpenCreate,
@@ -2524,11 +2553,49 @@ export function VibeLoopCenterHubView({
   view: Exclude<VlViewMode, 'for_you'>;
   onSelectView: (v: VlViewMode) => void;
   videos: any[];
+  forYouLeadVideo?: any | null;
+  sessionSeed?: string;
   onPlayVideoIndex: (idx: number) => void;
   activeLiveRooms: any[];
   onNotify: (msg: string) => void;
   onOpenCreate: () => void;
 }) {
+  // Per-tab video diversification: every video-showing tab gets its own deterministic offset, coprime stride,
+  // and regional de-clustering so tabs never all open on the same video or cluster on one region!
+  const videos = useMemo(() => {
+    if (!Array.isArray(rawParentVideos) || rawParentVideos.length <= 1) {
+      return Array.isArray(rawParentVideos) ? rawParentVideos : [];
+    }
+    const excludeIds = new Set<string>();
+    const excludeBuckets = new Set<VideoRegionBucket>();
+    if (forYouLeadVideo?.id) {
+      excludeIds.add(String(forYouLeadVideo.id));
+      const b = classifyVideoRegionBucket(forYouLeadVideo);
+      if (b !== 'commerce_spot') excludeBuckets.add(b);
+    } else if (rawParentVideos[0]?.id) {
+      excludeIds.add(String(rawParentVideos[0].id));
+      const b = classifyVideoRegionBucket(rawParentVideos[0]);
+      if (b !== 'commerce_spot') excludeBuckets.add(b);
+    }
+    return buildDistinctTabVideoList(
+      rawParentVideos,
+      `hub_tab_${view}`,
+      sessionSeed || 'vl_default_seed',
+      excludeIds,
+      excludeBuckets
+    );
+  }, [rawParentVideos, view, sessionSeed, forYouLeadVideo?.id]);
+
+  const onPlayVideoIndex = useCallback(
+    (tabIdx: number) => {
+      const picked = videos[tabIdx];
+      const trueParentIdx = picked?.id
+        ? rawParentVideos.findIndex((pv) => pv?.id === picked.id)
+        : -1;
+      rawOnPlayVideoIndex(trueParentIdx >= 0 ? trueParentIdx : tabIdx);
+    },
+    [videos, rawParentVideos, rawOnPlayVideoIndex]
+  );
   // Market state
   const [marketSearch, setMarketSearch] = useState('');
   const [marketSearchOpen, setMarketSearchOpen] = useState(false);
@@ -11572,8 +11639,20 @@ export function VibeLoopCenterHubView({
           }}
         >
           {CURATED_NETWORK_CREATORS.map((c, idx) => {
-            const matchingVideoIdx = videos.findIndex((v) => v.creatorUsername === c.username);
-            const sampleVideo = matchingVideoIdx >= 0 ? videos[matchingVideoIdx] : videos[idx % Math.max(1, videos.length)];
+            const isMp4Clip = (u?: string | null) =>
+              Boolean(u && !/(?:youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com)/i.test(String(u)));
+            const mp4CreatorIdx = videos.findIndex((v) => v.creatorUsername === c.username && isMp4Clip(v.videoUrl));
+            const matchingVideoIdx =
+              mp4CreatorIdx >= 0 ? mp4CreatorIdx : videos.findIndex((v) => v.creatorUsername === c.username);
+            const fallbackMp4 = videos.filter((v) => isMp4Clip(v?.videoUrl));
+            const sampleVideo =
+              mp4CreatorIdx >= 0
+                ? videos[mp4CreatorIdx]
+                : fallbackMp4.length > 0
+                  ? fallbackMp4[idx % fallbackMp4.length]
+                  : matchingVideoIdx >= 0
+                    ? videos[matchingVideoIdx]
+                    : videos[idx % Math.max(1, videos.length)];
             const isFollowed = Boolean(followedMap[c.username]);
 
             return (

@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { NextRequest, NextResponse } from 'next/server';
+import { declusterVideoRegionsAndCreators } from './tab-video-diversity';
 
 export const VISITOR_SESSION_COOKIE_NAME = 'vibeloop_visitor_sid';
 
@@ -178,23 +179,7 @@ export function permuteItemsForSession<T>(
  * Spreads out consecutive items from the same creator so no single avatar clusters back-to-back in feeds.
  */
 export function declusterAdjacentCreators<T>(items: readonly T[]): T[] {
-  const out = [...items];
-  const getKey = (item: any): string =>
-    String(item?.creatorUsername || item?.creatorId || '').toLowerCase();
-  for (let i = 1; i < out.length; i++) {
-    const prevKey = getKey(out[i - 1]);
-    if (!prevKey || getKey(out[i]) !== prevKey) continue;
-    for (let j = i + 1; j < out.length; j++) {
-      const candKey = getKey(out[j]);
-      if (candKey && candKey !== prevKey) {
-        const picked = out[j];
-        out.splice(j, 1);
-        out.splice(i, 0, picked);
-        break;
-      }
-    }
-  }
-  return out;
+  return declusterVideoRegionsAndCreators(items);
 }
 
 export function composePersonalizedSessionFeed<T>(

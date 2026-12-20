@@ -71,6 +71,9 @@ import {
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
 import { AdIntervalQuickControl, SmartAdEngineConsole } from './components/SmartAdEngineConsole';
+import {
+  declusterVideoRegionsAndCreators,
+} from '@/lib/tab-video-diversity';
 import { VibeLoopSideAdRail } from './components/VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from './components/VibeLoopThreeProductOutroGrid';
 import {
@@ -137,6 +140,7 @@ export default function VibeLoopWebFeedPage() {
   const [globalMarketItems, setGlobalMarketItems] = useState<any[]>(CURATED_MARKET_STUDIO_PRODUCTS);
   const [globalMarketCompanies, setGlobalMarketCompanies] = useState<any[]>([]);
   const [videos, setVideos] = useState<any[]>([]);
+  const [fullCatalogVideos, setFullCatalogVideos] = useState<any[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const deepLinkAppliedRef = useRef<string | null>(null);
 
@@ -745,13 +749,15 @@ export default function VibeLoopWebFeedPage() {
         const watchedIds = new Set<string>(watchedRaw ? JSON.parse(watchedRaw) : []);
         const affRaw = localStorage.getItem('vl_session_affinity_v1');
         const affinity: Record<string, number> = affRaw ? JSON.parse(affRaw) : {};
-        const hasAffinity = Object.keys(affinity).length > 0;
+        const noisyRegionAffinityWords = new Set(['chai', 'india', 'indian', 'diaspora', 'loka', 'masala']);
+        const hasAffinity = Object.keys(affinity).some((k) => !noisyRegionAffinityWords.has(k));
         if (watchedIds.size > 0 || hasAffinity) {
           const scoreBoost = (v: any) => {
             if (!hasAffinity) return 0;
             const hay = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${(v as any)?.linkedProduct?.title || ''} ${(v as any)?.linkedProduct?.brand || ''}`.toLowerCase();
             let s = 0;
             for (const [kw, w] of Object.entries(affinity)) {
+              if (noisyRegionAffinityWords.has(kw)) continue;
               if (kw.length >= 3 && hay.includes(kw)) s += Number(w || 0);
             }
             return s;
@@ -760,9 +766,9 @@ export default function VibeLoopWebFeedPage() {
             /^(vid-omni-|vid-kling-prod-|vid-eats-w4-|vid-org-w5-|vid-bzr-|vid-new-arrival-)/.test(String(v?.id || ''));
           const entPool = loadedVideos.filter((v: any) => !isStandaloneShortAd(v));
           const adOnlyPool = loadedVideos.filter((v: any) => isStandaloneShortAd(v));
-          const unwatched = entPool.filter((v: any) => !watchedIds.has(v.id));
-          const watched = entPool.filter((v: any) => watchedIds.has(v.id));
-          // Keep Movies & Entertainment headlining "For You" while surfacing fresh unwatched movies/shows first
+          const unwatched = declusterVideoRegionsAndCreators(entPool.filter((v: any) => !watchedIds.has(v.id)));
+          const watched = declusterVideoRegionsAndCreators(entPool.filter((v: any) => watchedIds.has(v.id)));
+          // Keep Movies & Entertainment headlining "For You" while surfacing fresh unwatched movies/shows first with balanced global regions
           if (unwatched.length >= 4) {
             if (hasAffinity) {
               const hero = unwatched[0];
@@ -774,11 +780,15 @@ export default function VibeLoopWebFeedPage() {
                   boost: scoreBoost(v),
                 }));
               rest.sort((a, b) => {
-                const aScore = a.idx - Math.min(6, a.boost * 2);
-                const bScore = b.idx - Math.min(6, b.boost * 2);
+                const aScore = a.idx - Math.min(4, a.boost * 1.5);
+                const bScore = b.idx - Math.min(4, b.boost * 1.5);
                 return aScore - bScore;
               });
-              loadedVideos = [hero, ...rest.map((r) => r.v), ...watched, ...adOnlyPool];
+              loadedVideos = [
+                ...declusterVideoRegionsAndCreators([hero, ...rest.map((r) => r.v)]),
+                ...watched,
+                ...adOnlyPool,
+              ];
             } else {
               loadedVideos = [...unwatched, ...watched, ...adOnlyPool];
             }
@@ -788,6 +798,9 @@ export default function VibeLoopWebFeedPage() {
     }
 
     setVideos(loadedVideos);
+    if (mode === 'for_you' && !search && loadedVideos.length > 0) {
+      setFullCatalogVideos(loadedVideos);
+    }
     if (mode === 'for_you' && !search && loadedVideos.length > 0 && feedSid) {
       try {
         localStorage.setItem(
@@ -1944,7 +1957,7 @@ export default function VibeLoopWebFeedPage() {
 
       const affRaw = localStorage.getItem('vl_session_affinity_v1');
       const aff: Record<string, number> = affRaw ? JSON.parse(affRaw) : {};
-      const stopWords = new Set(['the', 'and', 'for', 'with', 'from', 'pack', 'set', 'bazaar', 'sphera']);
+      const stopWords = new Set(['the', 'and', 'for', 'with', 'from', 'pack', 'set', 'bazaar', 'sphera', 'chai', 'india', 'indian', 'diaspora', 'loka', 'masala']);
       const tokens = `${prod.title || ''} ${prod.brand || ''}`
         .toLowerCase()
         .replace(/[^a-z0-9\s]/g, ' ')
@@ -7180,8 +7193,14 @@ export default function VibeLoopWebFeedPage() {
               if (v === 'for_you') setMode('for_you');
               if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            videos={videos}
+            videos={search.trim().startsWith('#') && fullCatalogVideos.length > 0 ? fullCatalogVideos : videos}
+            forYouLeadVideo={current}
+            sessionSeed={session?.sessionId || guestClientId || 'vl'}
             onPlayVideoIndex={(idx) => {
+              if (search.trim().startsWith('#') && fullCatalogVideos.length > 0) {
+                setSearch('');
+                setVideos(fullCatalogVideos);
+              }
               setActiveIndex(idx);
               if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
