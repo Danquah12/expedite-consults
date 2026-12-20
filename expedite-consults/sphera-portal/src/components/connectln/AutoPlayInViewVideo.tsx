@@ -338,7 +338,7 @@ export function AutoPlayInViewVideo({
   const silenceOtherMedia = (currentEl: HTMLVideoElement | null, preserveTranslatedDub = false) => {
     if (typeof document !== "undefined") {
       document.querySelectorAll("video").forEach((v) => {
-        if (v !== currentEl && !v.paused) {
+        if (v !== currentEl && !v.paused && v.dataset.sponsoredInview !== "true") {
           try {
             v.pause()
           } catch {}

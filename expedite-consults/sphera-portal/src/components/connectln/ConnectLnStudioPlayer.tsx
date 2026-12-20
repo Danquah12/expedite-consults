@@ -78,9 +78,13 @@ export function notifyExclusiveVideoPlay(activePlayerId: string) {
   )
   // Also pause & mute any other HTML5 <video>/<audio> elements AND YouTube/Vimeo <iframe> players on the page
   try {
+    const forceStopAll =
+      activePlayerId === CONNECTLN_STOP_ALL_PLAYER_ID ||
+      activePlayerId === "__connectln_call_silence__"
     const videos = document.querySelectorAll("video")
     videos.forEach((v) => {
       if (!v.srcObject && v.dataset.connectlnPlayerId !== activePlayerId) {
+        if (!forceStopAll && v.dataset.sponsoredInview === "true") return
         if (!v.paused) v.pause()
         v.muted = true
       }

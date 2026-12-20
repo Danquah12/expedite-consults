@@ -97,6 +97,8 @@ export function VibeLoopSponsoredCard({
       } else {
         const vid = videoRef.current
         if (!vid) return
+        vid.dataset.sponsoredVideo = "true"
+        vid.dataset.sponsoredInview = "true"
         prepareVideoForMobileAutoplay(vid, userManuallyMutedRef.current)
         safeAutoPlayVideo(vid, {
           wantMuted: userManuallyMutedRef.current,
@@ -128,6 +130,7 @@ export function VibeLoopSponsoredCard({
         releaseSharedMobileVideo(ownerId)
         videoRef.current = null
       } else if (videoRef.current) {
+        videoRef.current.dataset.sponsoredInview = "false"
         videoRef.current.pause()
       }
       setIsPlaying(false)
@@ -409,6 +412,7 @@ export function VibeLoopSponsoredCard({
             key={item.videoUrl}
             src={item.videoUrl}
             poster={item.posterUrl}
+            data-sponsored-video="true"
             autoPlay
             muted={isMuted}
             loop
