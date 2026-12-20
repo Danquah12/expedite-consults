@@ -18,6 +18,18 @@ import {
   parsePptxFileToSlides,
   STARTER_EDUCATION_TEMPLATES,
 } from '@/lib/presentation-engine';
+import {
+  buildYouTubeEmbedUrl,
+  sendYouTubePlayerCommand,
+} from '@/lib/smart-ad-engine';
+
+function extractMonitorYouTubeId(url?: string | null): string | null {
+  if (!url) return null;
+  const m = String(url).match(
+    /(?:youtube(?:-nocookie)?\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
+  );
+  return m ? m[1] : null;
+}
 
 export default function LiveTvHubPage() {
   const router = useRouter();
@@ -27,6 +39,8 @@ export default function LiveTvHubPage() {
   const [selectedMonitorClip, setSelectedMonitorClip] = useState<any | null>(null);
   const liveMonitorRef = useRef<HTMLDivElement | null>(null);
   const liveMonitorVideoRef = useRef<HTMLVideoElement | null>(null);
+  const liveMonitorYtRef = useRef<HTMLIFrameElement | null>(null);
+  const [monitorMuted, setMonitorMuted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -1294,22 +1308,72 @@ export default function LiveTvHubPage() {
                     border: '1px solid #2C3144',
                   }}
                 >
-                  <video
-                    key={`monitor-${selectedMonitorClip.id}`}
-                    ref={liveMonitorVideoRef}
-                    src={selectedMonitorClip.shareMp4Url || selectedMonitorClip.videoUrl}
-                    poster={selectedMonitorClip.coverUrl || undefined}
-                    controls
-                    autoPlay
-                    playsInline
-                    style={{
-                      width: '100%',
-                      height: 310,
-                      display: 'block',
-                      background: '#05070B',
-                      objectFit: 'contain',
-                    }}
-                  />
+                  {(() => {
+                    const monitorUrl = String(selectedMonitorClip.shareMp4Url || selectedMonitorClip.videoUrl || '');
+                    const monitorYtId = extractMonitorYouTubeId(monitorUrl);
+                    return monitorYtId ? (
+                      <iframe
+                        key={`monitor-yt-${selectedMonitorClip.id}`}
+                        ref={liveMonitorYtRef}
+                        data-vl-muted={monitorMuted ? 'true' : 'false'}
+                        src={buildYouTubeEmbedUrl(monitorYtId, { autoplay: true })}
+                        title={String(selectedMonitorClip.caption || 'Live Monitor')}
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                        allowFullScreen
+                        onLoad={() => {
+                          if (!monitorMuted) {
+                            window.setTimeout(() => {
+                              sendYouTubePlayerCommand(liveMonitorYtRef.current, 'unMute');
+                              sendYouTubePlayerCommand(liveMonitorYtRef.current, 'setVolume', [100]);
+                              sendYouTubePlayerCommand(liveMonitorYtRef.current, 'playVideo');
+                            }, 350);
+                          }
+                        }}
+                        style={{
+                          width: '100%',
+                          height: 310,
+                          border: 'none',
+                          display: 'block',
+                          background: '#05070B',
+                        }}
+                      />
+                    ) : (
+                      <video
+                        key={`monitor-${selectedMonitorClip.id}`}
+                        ref={liveMonitorVideoRef}
+                        src={monitorUrl}
+                        poster={selectedMonitorClip.coverUrl || undefined}
+                        controls
+                        autoPlay
+                        muted={monitorMuted}
+                        playsInline
+                        onLoadedMetadata={(e) => {
+                          const v = e.currentTarget;
+                          v.volume = 1;
+                          v.muted = monitorMuted;
+                          v.play().catch((err: any) => {
+                            if (err?.name === 'NotAllowedError') {
+                              v.muted = true;
+                              setMonitorMuted(true);
+                              v.play().catch(() => {});
+                            }
+                          });
+                        }}
+                        onVolumeChange={(e) => {
+                          const v = e.currentTarget;
+                          setMonitorMuted(Boolean(v.muted || v.volume === 0));
+                        }}
+                        style={{
+                          width: '100%',
+                          height: 310,
+                          display: 'block',
+                          background: '#05070B',
+                          objectFit: 'contain',
+                        }}
+                      />
+                    );
+                  })()}
                 </div>
                 <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <div style={{ flex: 1, minWidth: 200 }}>
@@ -1320,6 +1384,37 @@ export default function LiveTvHubPage() {
                       Click any broadcast below to switch the Live Video Screen immediately
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !monitorMuted;
+                      setMonitorMuted(next);
+                      if (liveMonitorVideoRef.current) {
+                        liveMonitorVideoRef.current.volume = 1;
+                        liveMonitorVideoRef.current.muted = next;
+                        if (!next) liveMonitorVideoRef.current.play().catch(() => {});
+                      }
+                      if (liveMonitorYtRef.current) {
+                        sendYouTubePlayerCommand(liveMonitorYtRef.current, next ? 'mute' : 'unMute');
+                        if (!next) {
+                          sendYouTubePlayerCommand(liveMonitorYtRef.current, 'setVolume', [100]);
+                          sendYouTubePlayerCommand(liveMonitorYtRef.current, 'playVideo');
+                        }
+                      }
+                    }}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 10,
+                      border: monitorMuted ? '1.5px solid #FDE047' : '1px solid #34D399',
+                      background: monitorMuted ? '#F59E0B' : 'rgba(16, 185, 129, 0.18)',
+                      color: monitorMuted ? '#0F172A' : '#6EE7B7',
+                      fontSize: 12,
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {monitorMuted ? '🔇 Tap to Unmute' : '🔊 Sound On'}
+                  </button>
                   <Link
                     href={`/live/tv-${selectedMonitorClip.id}?role=host&title=${encodeURIComponent(
                       String(selectedMonitorClip.caption || 'Live TV Broadcast').slice(0, 70)
@@ -1571,14 +1666,21 @@ export default function LiveTvHubPage() {
                       onTouchStart={() => prewarmBroadcastMp4(b)}
                       onClick={() => {
                         setSelectedMonitorClip(b);
+                        setMonitorMuted(false);
                         liveMonitorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                         setTimeout(() => {
                           if (liveMonitorVideoRef.current) {
+                            liveMonitorVideoRef.current.volume = 1;
                             liveMonitorVideoRef.current.muted = false;
                             liveMonitorVideoRef.current.play().catch(() => {});
                           }
-                        }, 80);
-                        notify(`📺 Now displaying @${b.creatorUsername}'s broadcast on the Live Video Screen!`);
+                          if (liveMonitorYtRef.current) {
+                            sendYouTubePlayerCommand(liveMonitorYtRef.current, 'unMute');
+                            sendYouTubePlayerCommand(liveMonitorYtRef.current, 'setVolume', [100]);
+                            sendYouTubePlayerCommand(liveMonitorYtRef.current, 'playVideo');
+                          }
+                        }, 120);
+                        notify(`📺 Now displaying @${b.creatorUsername}'s broadcast with sound on the Live Video Screen!`);
                       }}
                       style={{
                         padding: 13,
@@ -1610,24 +1712,43 @@ export default function LiveTvHubPage() {
                         </span>
                       </div>
                       {(b.shareMp4Url || b.videoUrl) && (
-                        <video
-                          src={b.shareMp4Url || b.videoUrl}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          onPlay={() => {
-                            if (selectedMonitorClip?.id !== b.id) {
-                              setSelectedMonitorClip(b);
+                        extractMonitorYouTubeId(b.shareMp4Url || b.videoUrl) ? (
+                          <img
+                            src={
+                              b.coverUrl ||
+                              `https://i.ytimg.com/vi/${extractMonitorYouTubeId(b.shareMp4Url || b.videoUrl)}/hqdefault.jpg`
                             }
-                          }}
-                          style={{
-                            width: '100%',
-                            maxHeight: 190,
-                            borderRadius: 10,
-                            background: '#090B11',
-                            objectFit: 'contain',
-                          }}
-                        />
+                            alt={b.caption || 'Broadcast'}
+                            loading="lazy"
+                            style={{
+                              width: '100%',
+                              maxHeight: 190,
+                              borderRadius: 10,
+                              background: '#090B11',
+                              objectFit: 'cover',
+                              display: 'block',
+                            }}
+                          />
+                        ) : (
+                          <video
+                            src={b.shareMp4Url || b.videoUrl}
+                            controls
+                            playsInline
+                            preload="metadata"
+                            onPlay={() => {
+                              if (selectedMonitorClip?.id !== b.id) {
+                                setSelectedMonitorClip(b);
+                              }
+                            }}
+                            style={{
+                              width: '100%',
+                              maxHeight: 190,
+                              borderRadius: 10,
+                              background: '#090B11',
+                              objectFit: 'contain',
+                            }}
+                          />
+                        )
                       )}
 
                       <div>

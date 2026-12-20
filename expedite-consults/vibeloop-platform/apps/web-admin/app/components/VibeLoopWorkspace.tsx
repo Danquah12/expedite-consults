@@ -20,6 +20,19 @@ import {
   routeUniversalAdDestination,
   useUniversalPlatformAdPool,
 } from '@/lib/universal-platform-ad-catalog';
+import {
+  attachYouTubeTelemetryListener,
+  buildYouTubeEmbedUrl,
+  sendYouTubePlayerCommand,
+} from '@/lib/smart-ad-engine';
+
+function extractLiveHubYouTubeId(url?: string | null): string | null {
+  if (!url) return null;
+  const m = String(url).match(
+    /(?:youtube(?:-nocookie)?\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
+  );
+  return m ? m[1] : null;
+}
 
 const VibeLoopImageStudio = dynamic(
   () => import('./VibeLoopImageStudio').then((m) => m.VibeLoopImageStudio),
@@ -3352,8 +3365,59 @@ export function VibeLoopCenterHubView({
   const [liveCategory, setLiveCategory] = useState('For You');
   const [selectedLiveChannelId, setSelectedLiveChannelId] = useState<string | null>(null);
   const [liveStageMuted, setLiveStageMuted] = useState<boolean>(false);
+  const liveStageMutedRef = useRef<boolean>(false);
+  liveStageMutedRef.current = liveStageMuted;
+  const liveAutoMutedRef = useRef<boolean>(false);
   const liveHubStageRef = useRef<HTMLDivElement | null>(null);
+  const liveStageVideoRef = useRef<HTMLVideoElement | null>(null);
+  const liveStageYtIframeRef = useRef<HTMLIFrameElement | null>(null);
   const [tubeInitialVideoId, setTubeInitialVideoId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (view !== 'live_hub') {
+      try {
+        liveStageVideoRef.current?.pause();
+        sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'pauseVideo');
+      } catch {}
+      return;
+    }
+
+    const unsubYt = attachYouTubeTelemetryListener(
+      () => liveStageYtIframeRef.current,
+      (info) => {
+        if (info.playerState === 1 && !liveStageMutedRef.current) {
+          sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'unMute');
+          sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'setVolume', [100]);
+        }
+      }
+    );
+
+    const unlockLiveAudio = (ev: Event) => {
+      const targetEl = ev?.target as HTMLElement | null;
+      if (targetEl?.closest?.('[data-vl-live-mute-btn="true"]')) return;
+      if (!liveAutoMutedRef.current) return;
+      liveAutoMutedRef.current = false;
+      setLiveStageMuted(false);
+      if (liveStageVideoRef.current) {
+        liveStageVideoRef.current.volume = 1;
+        liveStageVideoRef.current.muted = false;
+        liveStageVideoRef.current.play().catch(() => {});
+      }
+      if (liveStageYtIframeRef.current) {
+        sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'unMute');
+        sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'setVolume', [100]);
+        sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'playVideo');
+      }
+    };
+
+    window.addEventListener('pointerdown', unlockLiveAudio, { capture: true, passive: true });
+    window.addEventListener('keydown', unlockLiveAudio, { capture: true, passive: true });
+    return () => {
+      unsubYt();
+      window.removeEventListener('pointerdown', unlockLiveAudio, { capture: true } as any);
+      window.removeEventListener('keydown', unlockLiveAudio, { capture: true } as any);
+    };
+  }, [view, selectedLiveChannelId, liveCategory]);
   const universalAdPool = useUniversalPlatformAdPool(videos);
   const [exploreAdStep, setExploreAdStep] = useState<number>(0);
 
@@ -12740,6 +12804,7 @@ export function VibeLoopCenterHubView({
     badge: string;
     viewersCount: number;
     videoUrl: string;
+    studioClipMp4Url: string;
     coverUrl: string;
     subline: string;
   }> = [
@@ -12749,12 +12814,13 @@ export function VibeLoopCenterHubView({
       roomSlug: 'keynote-stage',
       hostUsername: 'maya_motion',
       hostDisplayName: 'Maya Lin · Cinema Director',
-      title: 'Afrobeats & Neon Studio Live Choreography Showcase 🔥💃',
-      badge: 'LIVE STAGE · 4K 60FPS',
+      title: 'CHARGE 4K Cyberpunk Action & Live Studio Sound Stage ⚡🤖',
+      badge: 'LIVE STAGE · FULL STEREO HD',
       viewersCount: 1840,
-      videoUrl: 'https://assets.mixkit.co/videos/40031/40031-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=640&q=80',
-      subline: 'Multi-cam RGB lighting & live audience dance requests',
+      videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-cinema-09-charge.mp4',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-cinema-09-charge.mp4',
+      coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-cinema-posters/vid-cinema-09.jpg',
+      subline: 'Full 48kHz stereo sound · Multi-cam director commentary & live requests',
     },
     {
       id: 'lhub-following-1',
@@ -12762,12 +12828,13 @@ export function VibeLoopCenterHubView({
       roomSlug: 'creator-townhall',
       hostUsername: 'alex_builds',
       hostDisplayName: 'Alex Rivera · Creator Network',
-      title: 'Street Trivia Live & Real-Time Viewer Q&A Challenge 🎤⚡',
+      title: 'SPRITE FRIGHT Director’s Cut Live Watch & Creator Q&A 🎤⚡',
       badge: 'FOLLOWING LIVE',
       viewersCount: 1290,
-      videoUrl: 'https://assets.mixkit.co/videos/48883/48883-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1527224857830-43a7acc85260?auto=format&fit=crop&w=640&q=80',
-      subline: 'Join on camera with 1-click Guest Pass',
+      videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-17.mp4',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-17.mp4',
+      coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-17.jpg',
+      subline: 'Join on camera with 1-click Guest Pass · Full stereo audio',
     },
     {
       id: 'lhub-tech-1',
@@ -12775,25 +12842,27 @@ export function VibeLoopCenterHubView({
       roomSlug: 'noctis-ai-lab',
       hostUsername: 'dr_kwame_ai',
       hostDisplayName: 'Dr. Kwame Mensah · AI Lab',
-      title: 'Building Autonomous AI Voice Agents & Dual-Screen Studio Unboxings 🤖💻',
+      title: 'Live AI Engineering Lecture: Intro to Large Language Models & Autonomous Agents 🤖💻',
       badge: 'TECH & AI LIVE',
       viewersCount: 2410,
-      videoUrl: 'https://assets.mixkit.co/videos/308/308-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=640&q=80',
-      subline: 'Live code walkthrough + Noctis AI voice dubbing demo',
+      videoUrl: 'https://www.youtube.com/watch?v=zjkBMFhNj_g',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-06.mp4',
+      coverUrl: 'https://i.ytimg.com/vi/zjkBMFhNj_g/hqdefault.jpg',
+      subline: 'Full spoken technical walkthrough + live Q&A',
     },
     {
       id: 'lhub-tech-2',
       category: 'Tech & AI',
       roomSlug: 'cloud-sec-desk',
       hostUsername: 'david_cloudops',
-      hostDisplayName: 'David Chen · Cloud Architect',
-      title: 'Zero-Trust Edge Infrastructure & Live DevSecOps Audit 🛡️⚡',
-      badge: 'CLOUD & AI',
+      hostDisplayName: 'David Chen · Systems Architect',
+      title: 'X-59 Quiet Supersonic Flight Engineering & Live Propulsion Telemetry 🛡️✈️',
+      badge: 'AEROSPACE & TECH',
       viewersCount: 1120,
-      videoUrl: 'https://assets.mixkit.co/videos/1222/1222-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=640&q=80',
-      subline: 'Interactive architecture teardown & benchmark Q&A',
+      videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-06.mp4',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-06.mp4',
+      coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-06.jpg',
+      subline: 'Interactive engineering teardown & live audio feed',
     },
     {
       id: 'lhub-biz-1',
@@ -12801,12 +12870,13 @@ export function VibeLoopCenterHubView({
       roomSlug: 'executive-briefing',
       hostUsername: 'kasiedu',
       hostDisplayName: 'Kwesi Asiedu · Expedite Consults',
-      title: 'Executive Press Briefing: Scaling Creator Commerce Across 80 Bazaar Companies 📊🌐',
+      title: 'Executive Keynote: The Future of Software, Creator Systems & Global Platforms 📊🌐',
       badge: 'BUSINESS BRIEFING',
       viewersCount: 2890,
-      videoUrl: 'https://assets.mixkit.co/videos/41576/41576-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=640&q=80',
-      subline: 'Live supply-chain & B2B marketplace expansion roundtable',
+      videoUrl: 'https://www.youtube.com/watch?v=8pTEmbeENF4',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-01.mp4',
+      coverUrl: 'https://i.ytimg.com/vi/8pTEmbeENF4/hqdefault.jpg',
+      subline: 'Live keynote talk & B2B marketplace expansion roundtable',
     },
     {
       id: 'lhub-biz-2',
@@ -12814,12 +12884,13 @@ export function VibeLoopCenterHubView({
       roomSlug: 'series-a-desk',
       hostUsername: 'elena_finlab',
       hostDisplayName: 'Elena Rostova · Venture Desk',
-      title: 'Founder Pitch Deck Teardowns & Q4 Capital Markets Outlook 💼📈',
+      title: 'Transformers & Modern AI Product Architecture Executive Deep-Dive 💼📈',
       badge: 'VENTURE DESK',
       viewersCount: 1540,
-      videoUrl: 'https://assets.mixkit.co/videos/39878/39878-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=640&q=80',
-      subline: 'Live founder dial-in & pitch feedback',
+      videoUrl: 'https://www.youtube.com/watch?v=wjZofJX0v4M',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-13.mp4',
+      coverUrl: 'https://i.ytimg.com/vi/wjZofJX0v4M/hqdefault.jpg',
+      subline: 'Live founder dial-in & technical strategy session',
     },
     {
       id: 'lhub-pod-1',
@@ -12827,12 +12898,13 @@ export function VibeLoopCenterHubView({
       roomSlug: 'podcast-stage',
       hostUsername: 'marcus_sound',
       hostDisplayName: 'Marcus Vance · Sound Lab',
-      title: 'The Creator Signal Live Video Podcast: Microphones, Acoustics & Monetization 🎙️🎧',
+      title: 'The Creator Signal Live Studio Session: Building GPT & Real-Time Audio Pipelines 🎙️🎧',
       badge: 'PODCAST LIVE',
       viewersCount: 1760,
-      videoUrl: 'https://assets.mixkit.co/videos/48884/48884-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=640&q=80',
-      subline: 'Co-branded [V][C] live recording with open audience call-in',
+      videoUrl: 'https://www.youtube.com/watch?v=kCc8FmEb1nY',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-19.mp4',
+      coverUrl: 'https://i.ytimg.com/vi/kCc8FmEb1nY/hqdefault.jpg',
+      subline: 'Live studio spoken session with open audience call-in',
     },
     {
       id: 'lhub-cul-1',
@@ -12840,12 +12912,13 @@ export function VibeLoopCenterHubView({
       roomSlug: 'chef-kenji-kitchen',
       hostUsername: 'chef_kenji',
       hostDisplayName: 'Chef Kenji Sato · Culinary Studio',
-      title: 'Live Kitchen Service: High-Heat Wok Chili Garlic Noodles & Gourmet Plating 🍜🔥',
+      title: 'Live Kitchen Masterclass: 5 Essential Chef Cooking & Knife Skills 🍜🔥',
       badge: 'CULINARY LIVE',
       viewersCount: 3120,
-      videoUrl: 'https://assets.mixkit.co/videos/42466/42466-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=640&q=80',
-      subline: 'Step-by-step live cooking & knife skills Q&A',
+      videoUrl: 'https://www.youtube.com/watch?v=ZJy1ajvMU1k',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-19.mp4',
+      coverUrl: 'https://i.ytimg.com/vi/ZJy1ajvMU1k/hqdefault.jpg',
+      subline: 'Step-by-step live chef audio & kitchen skills Q&A',
     },
     {
       id: 'lhub-cul-2',
@@ -12853,12 +12926,13 @@ export function VibeLoopCenterHubView({
       roomSlug: 'late-night-grill',
       hostUsername: 'chef_kenji',
       hostDisplayName: 'Chef Kenji Sato · Street Food',
-      title: 'Late-Night Smash Burger & Espresso Barista Pour-Over Session 🍔☕',
-      badge: 'ASMR KITCHEN',
+      title: 'Culinary Studio Live: Essential Chef Kitchen Setup & Gourmet Prep 🍔☕',
+      badge: 'CHEF STUDIO LIVE',
       viewersCount: 1680,
-      videoUrl: 'https://assets.mixkit.co/videos/42465/42465-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=640&q=80',
-      subline: 'Real-time recipe requests from chat',
+      videoUrl: 'https://www.youtube.com/watch?v=1AxLzMJIgxM',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-19.mp4',
+      coverUrl: 'https://i.ytimg.com/vi/1AxLzMJIgxM/hqdefault.jpg',
+      subline: 'Real-time recipe requests & spoken chef walkthrough',
     },
     {
       id: 'lhub-des-1',
@@ -12866,12 +12940,13 @@ export function VibeLoopCenterHubView({
       roomSlug: 'nora-design-crit',
       hostUsername: 'studio_nora',
       hostDisplayName: 'Nora Vance · Design Director',
-      title: 'Live UI/UX Product Critique: Spatial Typography & Calm Editorial Interfaces 🎨✨',
+      title: 'COFFEE RUN 1080p Visual Storytelling & Character Motion Design Breakdown 🎨✨',
       badge: 'DESIGN STUDIO LIVE',
       viewersCount: 1950,
-      videoUrl: 'https://assets.mixkit.co/videos/34487/34487-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1561070791-2526d30994b5?auto=format&fit=crop&w=640&q=80',
-      subline: 'Interactive Figma & mobile thumb-zone redesign live',
+      videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-19.mp4',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-19.mp4',
+      coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-cinema-posters/vid-cinema-12.jpg',
+      subline: 'Full stereo soundtrack & visual motion breakdown',
     },
     {
       id: 'lhub-des-2',
@@ -12879,12 +12954,13 @@ export function VibeLoopCenterHubView({
       roomSlug: 'cinema-vfx-room',
       hostUsername: 'maya_motion',
       hostDisplayName: 'Maya Lin · VFX Studio',
-      title: 'Sintel 4K Open Cinema Color Grading & Anamorphic Lighting Breakdown 🎬🌈',
+      title: 'SPRING 4K Open Cinema Color Grading, Sound Design & Lighting Masterclass 🎬🌈',
       badge: 'CINEMA DESIGN',
       viewersCount: 1430,
-      videoUrl: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=640&q=80',
-      subline: 'Live LUT & scene lighting masterclass',
+      videoUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-20.mp4',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-20.mp4',
+      coverUrl: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-cinema-posters/vid-cinema-10.jpg',
+      subline: 'Full orchestral stereo score & scene lighting masterclass',
     },
     {
       id: 'lhub-mus-1',
@@ -12892,25 +12968,27 @@ export function VibeLoopCenterHubView({
       roomSlug: 'midnight-dj-arena',
       hostUsername: 'marcus_sound',
       hostDisplayName: 'Marcus Vance · Midnight DJ Stage',
-      title: 'Live Midnight Club DJ Set, Afrobeats & Spatial Bass Mastering 🎧🔊🔥',
+      title: '24/7 Live Synthwave & Electronic Beats Broadcast Stage 🎧🔊🔥',
       badge: 'MUSIC & DJ LIVE',
       viewersCount: 3840,
-      videoUrl: 'https://assets.mixkit.co/videos/4344/4344-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=640&q=80',
-      subline: '320kbps VLS Spatial Audio · Live track requests active',
+      videoUrl: 'https://www.youtube.com/watch?v=4xDzrJKXOOY',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-cinema-09-charge.mp4',
+      coverUrl: 'https://i.ytimg.com/vi/4xDzrJKXOOY/hqdefault.jpg',
+      subline: 'Continuous stereo live music · Track requests active',
     },
     {
       id: 'lhub-mus-2',
       category: 'Music',
       roomSlug: 'street-cypher-live',
       hostUsername: 'maya_motion',
-      hostDisplayName: 'Maya Lin · Dance & Music Cypher',
-      title: 'Freestyle Street Dance Battle & Live Beat-Making Session ⚡🕺🎵',
-      badge: 'DANCE & BEATS',
+      hostDisplayName: 'Maya Lin · Live Lounge Radio',
+      title: '24/7 Live Relaxing Jazz Piano & Chillhop Studio Session ⚡🎹🎵',
+      badge: 'LIVE JAZZ & BEATS',
       viewersCount: 2290,
-      videoUrl: 'https://assets.mixkit.co/videos/40032/40032-720.mp4',
-      coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=640&q=80',
-      subline: 'Live choreography & producer stem breakdown',
+      videoUrl: 'https://www.youtube.com/watch?v=Dx5qFachd3A',
+      studioClipMp4Url: 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-native2020s-20.mp4',
+      coverUrl: 'https://i.ytimg.com/vi/Dx5qFachd3A/hqdefault.jpg',
+      subline: 'Live stereo jazz & lounge broadcast',
     },
   ];
 
@@ -12935,7 +13013,16 @@ export function VibeLoopCenterHubView({
       badge: 'RECORDED TV BROADCAST',
       viewersCount: 420 + idx * 115,
       videoUrl: v.shareMp4Url || v.videoUrl,
-      coverUrl: v.coverUrl || '',
+      studioClipMp4Url:
+        v.shareMp4Url ||
+        (!extractLiveHubYouTubeId(v.videoUrl)
+          ? v.videoUrl
+          : 'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-2020s-mp4/vid-cinema-09-charge.mp4'),
+      coverUrl:
+        v.coverUrl ||
+        (extractLiveHubYouTubeId(v.videoUrl)
+          ? `https://i.ytimg.com/vi/${extractLiveHubYouTubeId(v.videoUrl)}/hqdefault.jpg`
+          : ''),
       subline: 'Recorded on VibeLoop TV · Click to display on Live Video Screen',
     }));
 
@@ -12949,10 +13036,11 @@ export function VibeLoopCenterHubView({
     allLiveHubPool.find((ch) => ch.id === selectedLiveChannelId) ||
     categoryMatches[0] ||
     LIVE_HUB_CHANNELS[0];
+  const activeLiveYtId = extractLiveHubYouTubeId(activeLiveChannel.videoUrl);
   const activeRoomHref = `/live/${encodeURIComponent(activeLiveChannel.roomSlug)}?role=host&badge=${encodeURIComponent(
     activeLiveChannel.badge
   )}&title=${encodeURIComponent(activeLiveChannel.title)}&clipUrl=${encodeURIComponent(
-    activeLiveChannel.videoUrl || ''
+    activeLiveChannel.studioClipMp4Url || activeLiveChannel.videoUrl || ''
   )}&clipName=${encodeURIComponent(activeLiveChannel.title)}`;
 
   return (
@@ -12985,6 +13073,8 @@ export function VibeLoopCenterHubView({
                     ? allLiveHubPool[0]
                     : LIVE_HUB_CHANNELS.find((c) => c.category === cat) || LIVE_HUB_CHANNELS[0];
                 setSelectedLiveChannelId(targetCh.id);
+                liveAutoMutedRef.current = false;
+                setLiveStageMuted(false);
                 onNotify(`🔴 Switched LIVE Video Screen to ${cat}: ${targetCh.title}`);
               }}
               style={{
@@ -13016,41 +13106,29 @@ export function VibeLoopCenterHubView({
         key={`live-stage-${activeLiveChannel.id}`}
         style={{
           scrollMarginTop: 78,
-          height: 460,
           borderRadius: 22,
           overflow: 'hidden',
-          position: 'relative',
           background: '#05070B',
           border: '2px solid #38BDF8',
           boxShadow: '0 24px 60px rgba(0, 0, 0, 0.65)',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'space-between',
-          padding: 20,
-          boxSizing: 'border-box',
         }}
       >
-        <video
-          key={`live-vid-${activeLiveChannel.id}`}
-          src={activeLiveChannel.videoUrl}
-          poster={activeLiveChannel.coverUrl || undefined}
-          autoPlay
-          muted={liveStageMuted}
-          controls
-          loop
-          playsInline
+        {/* Top Broadcast Control Bar (Never overlaps video/YouTube volume & timeline controls!) */}
+        <div
           style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'contain',
-            background: '#05070B',
+            padding: '10px 16px',
+            background: 'linear-gradient(90deg, #090E1C 0%, #101930 100%)',
+            borderBottom: '1px solid rgba(56, 189, 248, 0.35)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
           }}
-        />
-
-        <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, pointerEvents: 'none' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', pointerEvents: 'auto' }}>
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
             <span
               style={{
                 padding: '4px 10px',
@@ -13059,19 +13137,20 @@ export function VibeLoopCenterHubView({
                 color: '#FFFFFF',
                 fontSize: 11.5,
                 fontWeight: 900,
+                flexShrink: 0,
               }}
             >
               ● LIVE VIDEO SCREEN · {activeLiveChannel.badge}
             </span>
             <span
               style={{
-                fontSize: 14,
+                fontSize: 13.5,
                 fontWeight: 900,
                 color: '#FFFFFF',
-                textShadow: '0 2px 10px rgba(0,0,0,0.9)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 7,
+                minWidth: 0,
               }}
             >
               {LIVE_HOST_PORTRAITS[activeLiveChannel.hostUsername] ? (
@@ -13079,33 +13158,58 @@ export function VibeLoopCenterHubView({
                   src={LIVE_HOST_PORTRAITS[activeLiveChannel.hostUsername]}
                   alt={activeLiveChannel.hostUsername}
                   style={{
-                    width: 28,
-                    height: 28,
+                    width: 26,
+                    height: 26,
                     borderRadius: '50%',
                     objectFit: 'cover',
                     border: '1.5px solid #38BDF8',
+                    flexShrink: 0,
                   }}
                 />
               ) : null}
-              @{activeLiveChannel.hostUsername} · {activeLiveChannel.title}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                @{activeLiveChannel.hostUsername} · {activeLiveChannel.title}
+              </span>
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, pointerEvents: 'auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={() => setLiveStageMuted((m) => !m)}
+              data-vl-live-mute-btn="true"
+              onClick={() => {
+                liveAutoMutedRef.current = false;
+                const nextMuted = !liveStageMuted;
+                setLiveStageMuted(nextMuted);
+                if (liveStageVideoRef.current) {
+                  liveStageVideoRef.current.volume = 1;
+                  liveStageVideoRef.current.muted = nextMuted;
+                  if (!nextMuted && liveStageVideoRef.current.paused) {
+                    liveStageVideoRef.current.play().catch(() => {});
+                  }
+                }
+                if (liveStageYtIframeRef.current) {
+                  sendYouTubePlayerCommand(
+                    liveStageYtIframeRef.current,
+                    nextMuted ? 'mute' : 'unMute'
+                  );
+                  if (!nextMuted) {
+                    sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'setVolume', [100]);
+                    sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'playVideo');
+                  }
+                }
+              }}
               style={{
-                padding: '4px 10px',
+                padding: '5px 11px',
                 borderRadius: 6,
-                background: 'rgba(15, 23, 42, 0.88)',
-                border: '1px solid #38BDF8',
-                color: '#FFFFFF',
+                background: liveStageMuted ? '#F59E0B' : 'rgba(16, 185, 129, 0.22)',
+                border: liveStageMuted ? '1.5px solid #FDE047' : '1px solid #34D399',
+                color: liveStageMuted ? '#0F172A' : '#6EE7B7',
                 fontSize: 11.5,
-                fontWeight: 800,
+                fontWeight: 900,
                 cursor: 'pointer',
               }}
             >
-              {liveStageMuted ? '🔇 Unmute Screen' : '🔊 Sound On'}
+              {liveStageMuted ? '🔇 Tap to Unmute' : '🔊 Sound On'}
             </button>
             <span
               style={{
@@ -13136,6 +13240,77 @@ export function VibeLoopCenterHubView({
             </Link>
           </div>
         </div>
+
+        <div style={{ position: 'relative', width: '100%', height: 430, background: '#05070B' }}>
+          {activeLiveYtId ? (
+            <iframe
+              id={`vl-live-hub-yt-${activeLiveChannel.id}`}
+              key={`live-yt-${activeLiveChannel.id}`}
+              ref={liveStageYtIframeRef}
+              data-vl-muted={liveStageMuted ? 'true' : 'false'}
+              src={buildYouTubeEmbedUrl(activeLiveYtId, { autoplay: true })}
+              title={activeLiveChannel.title}
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+              allowFullScreen
+              onLoad={() => {
+                if (!liveStageMutedRef.current) {
+                  window.setTimeout(() => {
+                    sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'unMute');
+                    sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'setVolume', [100]);
+                    sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'playVideo');
+                  }, 380);
+                }
+              }}
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                display: 'block',
+                background: '#05070B',
+              }}
+            />
+          ) : (
+            <video
+              key={`live-vid-${activeLiveChannel.id}`}
+              ref={liveStageVideoRef}
+              src={activeLiveChannel.videoUrl}
+              poster={activeLiveChannel.coverUrl || undefined}
+              autoPlay
+              muted={liveStageMuted}
+              controls
+              loop
+              playsInline
+              onLoadedMetadata={(e) => {
+                const v = e.currentTarget;
+                v.volume = 1;
+                v.muted = liveStageMutedRef.current;
+                v.play().catch((err: any) => {
+                  if (err?.name === 'NotAllowedError') {
+                    liveAutoMutedRef.current = true;
+                    v.muted = true;
+                    setLiveStageMuted(true);
+                    v.play().catch(() => {});
+                  }
+                });
+              }}
+              onVolumeChange={(e) => {
+                const v = e.currentTarget;
+                const nowMuted = Boolean(v.muted || v.volume === 0);
+                if (nowMuted !== liveStageMutedRef.current) {
+                  setLiveStageMuted(nowMuted);
+                }
+              }}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain',
+                background: '#05070B',
+                display: 'block',
+              }}
+            />
+          )}
+        </div>
       </div>
 
       {/* Category Live Rooms & Recorded TV Broadcasts Grid — Clicking ANY card displays it right on the LIVE Video Screen above! */}
@@ -13159,10 +13334,11 @@ export function VibeLoopCenterHubView({
               key={ch.id}
               data-vl-live-channel-card={ch.id}
               onClick={() => {
+                liveAutoMutedRef.current = false;
                 setSelectedLiveChannelId(ch.id);
                 setLiveStageMuted(false);
                 scrollWorkspaceTop();
-                onNotify(`📺 Now displaying @${ch.hostUsername} on the LIVE Video Screen!`);
+                onNotify(`📺 Now displaying @${ch.hostUsername} with full stereo sound on the LIVE Video Screen!`);
               }}
               style={{
                 borderRadius: 16,
@@ -13177,23 +13353,35 @@ export function VibeLoopCenterHubView({
               }}
             >
               <div style={{ height: 168, position: 'relative', background: '#05070B' }}>
-                <video
-                  src={ch.videoUrl}
-                  poster={ch.coverUrl || undefined}
-                  autoPlay={chIdx < 10}
-                  muted
-                  loop
-                  playsInline
-                  preload={chIdx < 10 ? 'auto' : 'metadata'}
-                  onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
-                  onMouseLeave={(e) => {
-                    if (chIdx >= 10) {
-                      e.currentTarget.pause();
-                      e.currentTarget.currentTime = 0;
+                {extractLiveHubYouTubeId(ch.videoUrl) ? (
+                  <img
+                    src={
+                      ch.coverUrl ||
+                      `https://i.ytimg.com/vi/${extractLiveHubYouTubeId(ch.videoUrl)}/hqdefault.jpg`
                     }
-                  }}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
+                    alt={ch.title}
+                    loading="lazy"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                ) : (
+                  <video
+                    src={ch.videoUrl}
+                    poster={ch.coverUrl || undefined}
+                    autoPlay={chIdx < 6}
+                    muted
+                    loop
+                    playsInline
+                    preload={chIdx < 6 ? 'auto' : 'metadata'}
+                    onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
+                    onMouseLeave={(e) => {
+                      if (chIdx >= 6) {
+                        e.currentTarget.pause();
+                        e.currentTarget.currentTime = 0;
+                      }
+                    }}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                )}
                 <div style={{ position: 'absolute', top: 10, left: 10, display: 'flex', gap: 6 }}>
                   <span
                     style={{
