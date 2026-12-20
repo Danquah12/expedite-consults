@@ -1736,7 +1736,15 @@ export function FeedPostCard({
                   post.content?.includes("#ConnectLnKeepsake")
               )
               const headlineText = post.media?.overlayTitle || post.media?.title
-              const showForbesEditorial = !isKeepsakePhoto && Boolean(headlineText)
+              const isRawNumericFilename = Boolean(headlineText && /^\d{1,8}$/.test(String(headlineText).trim()))
+              const isStandardUserPhoto =
+                post.media?.aspectRatio === "auto" ||
+                post.media?.visualStyle === "standard" ||
+                isRawNumericFilename
+              const showForbesEditorial =
+                !isKeepsakePhoto &&
+                !isStandardUserPhoto &&
+                Boolean(headlineText)
               const categoryLabel =
                 post.feedSubCategory ||
                 post.media?.overlaySubtitle ||
@@ -1801,10 +1809,10 @@ export function FeedPostCard({
               }
 
               return (
-                <div className="relative w-full overflow-hidden bg-zinc-900">
+                <div className="relative w-full overflow-hidden bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center">
                   <img
                     src={post.media.url}
-                    alt={post.media.title || "Profession field photography"}
+                    alt={post.media.title || "Posted photo"}
                     data-testid="feed-profession-photo-img"
                     loading={String(post.media.url || "").startsWith("data:") ? "eager" : "lazy"}
                     decoding="async"
@@ -1817,8 +1825,8 @@ export function FeedPostCard({
                     }}
                     className={
                       post.media.aspectRatio === "4/5"
-                        ? "w-full aspect-[4/5] max-h-[600px] object-cover object-center block"
-                        : "w-full aspect-[16/10] sm:aspect-[16/9] max-h-[520px] object-cover object-center block"
+                        ? "w-full aspect-[4/5] max-h-[600px] object-cover object-top block"
+                        : "w-full h-auto max-h-[640px] object-contain mx-auto block"
                     }
                   />
                 </div>

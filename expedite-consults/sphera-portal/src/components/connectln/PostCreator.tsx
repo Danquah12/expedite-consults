@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useMemo, useRef } from "react"
+import React, { useState, useMemo, useRef, useEffect } from "react"
 import {
   Image as ImageIcon,
   Sparkles,
@@ -15,7 +15,9 @@ import {
   Video,
   Upload,
   Check,
-  Trash2
+  Trash2,
+  MessageCircle,
+  ExternalLink
 } from "lucide-react"
 import { UserProfile, Post, PollData, DocumentSlide } from "@/lib/connectln-data"
 import {
@@ -30,9 +32,20 @@ import { useLanguage } from "@/context/LanguageContext"
 import { VideoShareBanner } from "./VideoShareBanner"
 import { extractYouTubeId } from "@/lib/connectin-videos"
 
+export interface IncomingShareDraft {
+  title?: string
+  text?: string
+  imageUrl?: string
+  linkUrl?: string
+  outlet?: string
+  mode?: "clickable_card" | "png_only"
+}
+
 interface PostCreatorProps {
   user: UserProfile
   onAddPost: (post: Omit<Post, 'id' | 'timestamp' | 'stats' | 'comments'>) => void
+  incomingShareDraft?: IncomingShareDraft | null
+  onClearIncomingShareDraft?: () => void
 }
 
 const SLIDE_BG_COLORS = [
@@ -44,7 +57,7 @@ const SLIDE_BG_COLORS = [
   "from-zinc-700 to-zinc-950"
 ]
 
-export function PostCreator({ user, onAddPost }: PostCreatorProps) {
+export function PostCreator({ user, onAddPost, incomingShareDraft, onClearIncomingShareDraft }: PostCreatorProps) {
   const { t } = useLanguage()
   const [isOpen, setIsOpen] = useState(false)
   const [isAIOpen, setIsAIOpen] = useState(false)
@@ -52,6 +65,8 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
   const [activeMode, setActiveMode] = useState<'standard' | 'poll' | 'celebrate' | 'document'>('standard')
   const [content, setContent] = useState("")
   const [selectedVisibility, setSelectedVisibility] = useState<'Public' | 'Connections'>('Public')
+  const [commentSetting, setCommentSetting] = useState<'Anyone' | 'Connections' | 'Off'>('Anyone')
+  const [attachedShareCard, setAttachedShareCard] = useState<IncomingShareDraft | null>(null)
   const [mediaUrl, setMediaUrl] = useState("")
   const [mediaKind, setMediaKind] = useState<'image' | 'video'>('video')
   const [imageVisualStyle, setImageVisualStyle] = useState<'standard' | 'poster_frame' | 'editorial_podium' | 'news_portrait'>('standard')
@@ -63,6 +78,23 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
   const [showMediaInput, setShowMediaInput] = useState(false)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [publishNotice, setPublishNotice] = useState<string | null>(null)
+
+  // Auto-open LinkedIn-style Post Composer when arriving from Desk Note (?shareActive=true)
+  useEffect(() => {
+    if (!incomingShareDraft) return
+    setActiveMode('standard')
+    setAttachedShareCard(incomingShareDraft)
+    if (incomingShareDraft.imageUrl) {
+      setMediaKind('image')
+      setMediaUrl(incomingShareDraft.imageUrl)
+      setShowMediaInput(false)
+    } else {
+      setShowMediaInput(false)
+    }
+    setContent(incomingShareDraft.text || "")
+    setSelectedTags(["#DeskNote", "#ConnectLn"])
+    setIsOpen(true)
+  }, [incomingShareDraft])
 
   // File Input Refs
   const imageFileInputRef = useRef<HTMLInputElement | null>(null)
@@ -159,8 +191,8 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
     if (activeMode === 'document') {
       return docTitle.trim().length > 0 && docSlides.some((s) => s.title.trim().length > 0)
     }
-    return Boolean(content.trim().length > 0 || mediaUrl.trim().length > 0 || detectedYoutubeId)
-  }, [activeMode, pollQuestion, validPollOptions, celebrationHeadline, content, docTitle, docSlides, mediaUrl, detectedYoutubeId])
+    return Boolean(content.trim().length > 0 || mediaUrl.trim().length > 0 || detectedYoutubeId || attachedShareCard)
+  }, [activeMode, pollQuestion, validPollOptions, celebrationHeadline, content, docTitle, docSlides, mediaUrl, detectedYoutubeId, attachedShareCard])
 
   const triggerPublishToast = (label: string) => {
     setPublishNotice(label)
@@ -201,9 +233,6 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
             setMediaKind('image')
             setMediaUrl(compressed)
             setShowMediaInput(true)
-            if (!imageOverlayTitle) {
-              setImageOverlayTitle(file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "))
-            }
             return
           }
         } catch {}
@@ -358,17 +387,20 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
           : {
               type: 'image' as const,
               url: mediaUrl.trim(),
-              aspectRatio: '16:9',
+              aspectRatio: imageVisualStyle === 'standard' ? 'auto' : '16:9',
               visualStyle: imageVisualStyle === 'standard' ? undefined : imageVisualStyle,
               overlayTitle: imageOverlayTitle.trim() || undefined,
               overlaySubtitle: imageOverlaySubtitle.trim() || undefined,
-              title: imageOverlayTitle.trim() || undefined
+              title: attachedShareCard ? undefined : (imageOverlayTitle.trim() || undefined)
             }
         : undefined
 
     const resolvedContent =
-      content.trim() ||
-      (activeMode === 'poll'
+      content.trim()
+        ? content.trim()
+        : attachedShareCard
+        ? ""
+        : activeMode === 'poll'
         ? `📊 Cast your vote in our ${defaultProfTitle} community poll below:`
         : activeMode === 'celebrate'
         ? `${celebrationBadge} Thrilled to share a milestone with the ConnectLn community: ${celebrationHeadline.trim()}!`
@@ -376,7 +408,7 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
         ? `📑 Shared a multi-slide specification deck: ${docTitle.trim()}`
         : finalMedia?.type === 'video'
         ? `🎬 Shared a video briefing: ${finalMedia.title}`
-        : `📷 Shared a field photo update from ${user.name}`)
+        : `📷 Shared a field photo update from ${user.name}`
 
     onAddPost({
       author: {
@@ -418,6 +450,8 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
     // Reset Form
     setContent("")
     setMediaUrl("")
+    setAttachedShareCard(null)
+    onClearIncomingShareDraft?.()
     setVideoTitleInput("")
     setImageOverlayTitle("")
     setImageOverlaySubtitle("")
@@ -504,7 +538,7 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
           <img
             src={user.avatar}
             alt={user.name}
-            className="h-10 w-10 sm:h-12 sm:w-12 rounded-full object-cover border border-zinc-200 dark:border-zinc-700 shrink-0"
+            className="h-10 w-10 sm:h-12 sm:w-12 rounded-full object-cover object-top border border-zinc-200 dark:border-zinc-700 shrink-0"
           />
           <button
             type="button"
@@ -692,23 +726,33 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
       />
 
       {/* Full Post Composer Modal */}
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-w-2xl p-0 overflow-hidden sm:rounded-xl">
+      <Dialog
+        open={isOpen}
+        onOpenChange={(nextOpen) => {
+          setIsOpen(nextOpen)
+          if (!nextOpen && attachedShareCard) {
+            setAttachedShareCard(null)
+            onClearIncomingShareDraft?.()
+          }
+        }}
+      >
+        <DialogContent data-testid="connectln-post-composer-modal" className="max-w-2xl p-0 overflow-hidden sm:rounded-xl">
           <DialogHeader className="border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <img
                   src={user.avatar}
                   alt={user.name}
-                  className="h-11 w-11 rounded-full object-cover ring-2 ring-[#0066FF]"
+                  className="h-11 w-11 rounded-full object-cover object-top ring-2 ring-[#0066FF]"
                 />
                 <div>
                   <DialogTitle className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100">
                     {user.name}
                   </DialogTitle>
-                  <div className="mt-0.5 flex items-center gap-1.5">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
+                      data-testid="composer-visibility-btn"
                       onClick={() =>
                         setSelectedVisibility(
                           selectedVisibility === 'Public' ? 'Connections' : 'Public'
@@ -719,14 +763,34 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
                       {selectedVisibility === 'Public' ? (
                         <>
                           <Globe className="h-3 w-3 text-zinc-500" />
-                          <span>Anyone (Public)</span>
+                          <span>Post to Anyone ▾</span>
                         </>
                       ) : (
                         <>
                           <Users className="h-3 w-3 text-zinc-500" />
-                          <span>Connections only</span>
+                          <span>Post to Connections only ▾</span>
                         </>
                       )}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="composer-comments-btn"
+                      onClick={() =>
+                        setCommentSetting((prev) =>
+                          prev === 'Anyone' ? 'Connections' : prev === 'Connections' ? 'Off' : 'Anyone'
+                        )
+                      }
+                      className="flex items-center gap-1 rounded-full border border-zinc-300 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 transition-colors dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
+                    >
+                      <MessageCircle className="h-3 w-3 text-zinc-500" />
+                      <span>
+                        Comments:{" "}
+                        {commentSetting === 'Anyone'
+                          ? 'Anyone ▾'
+                          : commentSetting === 'Connections'
+                          ? 'Connections only ▾'
+                          : 'Off ▾'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -835,7 +899,9 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
           <form onSubmit={handleCreatePost} className="p-5 sm:p-6 space-y-4 max-h-[76vh] overflow-y-auto">
             <textarea
               placeholder={
-                activeMode === 'poll'
+                attachedShareCard
+                  ? "Share your thoughts ..."
+                  : activeMode === 'poll'
                   ? "Add context or a question for your network above the poll (optional)..."
                   : activeMode === 'celebrate'
                   ? "Share the story behind this milestone or tag teammates who helped make it happen..."
@@ -843,13 +909,76 @@ export function PostCreator({ user, onAddPost }: PostCreatorProps) {
                   ? "Add an executive summary or instructions for your attached document/slide deck..."
                   : mediaKind === 'video' && showMediaInput
                   ? "Add commentary for your video briefing, or paste any YouTube URL..."
-                  : "What do you want to share with your professional community today?"
+                  : "Share your thoughts ..."
               }
               value={content}
               onChange={(e) => setContent(e.target.value)}
               rows={3}
               className="w-full resize-none rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-900/40 p-3 text-sm sm:text-base text-zinc-900 placeholder:text-zinc-400 focus:border-[#0A66C2] focus:outline-none dark:text-zinc-100"
             />
+
+            {/* LinkedIn-Style Attached Desk Note PNG Card Preview */}
+            {attachedShareCard && (
+              <div
+                data-testid="composer-attached-share-card"
+                className="relative overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50/80 dark:border-zinc-700 dark:bg-zinc-900/70"
+              >
+                <div className="flex items-center gap-3 p-3 pr-11">
+                  {attachedShareCard.imageUrl ? (
+                    <img
+                      src={attachedShareCard.imageUrl}
+                      alt={attachedShareCard.title || "Desk Note Card"}
+                      className="h-20 w-28 shrink-0 rounded-lg border border-zinc-200 bg-zinc-950 object-contain dark:border-zinc-700"
+                    />
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm font-bold leading-snug text-zinc-900 dark:text-zinc-100">
+                      {attachedShareCard.title || "Desk Note Live Intelligence Card"}
+                    </p>
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                      <span>desk-note.app</span>
+                      {attachedShareCard.outlet ? (
+                        <>
+                          <span>·</span>
+                          <span className="truncate">{attachedShareCard.outlet}</span>
+                        </>
+                      ) : null}
+                      {attachedShareCard.linkUrl && attachedShareCard.mode !== "png_only" ? (
+                        <a
+                          href={attachedShareCard.linkUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-1 inline-flex items-center gap-0.5 font-semibold text-[#0066FF] hover:underline"
+                        >
+                          Preview <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : null}
+                    </p>
+                  </div>
+                </div>
+                {attachedShareCard.imageUrl ? (
+                  <div className="border-t border-zinc-200 bg-zinc-950 p-2 dark:border-zinc-800">
+                    <img
+                      src={attachedShareCard.imageUrl}
+                      alt={attachedShareCard.title || "Desk Note Full PNG Card"}
+                      className="mx-auto max-h-64 w-auto rounded-lg object-contain"
+                    />
+                  </div>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label="Remove attached Desk Note card"
+                  onClick={() => {
+                    setAttachedShareCard(null)
+                    setMediaUrl("")
+                    onClearIncomingShareDraft?.()
+                  }}
+                  className="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full bg-zinc-800/85 text-white hover:bg-zinc-950 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
 
             {/* =============================================================== */}
             {/* MODE 1: POLL BUILDER WIDGET                                     */}
