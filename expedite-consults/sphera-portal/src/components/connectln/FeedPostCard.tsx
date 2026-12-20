@@ -190,7 +190,15 @@ export function FeedPostCard({
     let cleaned = rawActiveContent
       .replace(/^⚡\s*\[[^\]]+\]\s*/u, "")
       .replace(/\n*Syndicated live across Home, Jobs, Market, Media & Pulse[^.\n]*\.?/gi, "")
+      .replace(/(?:^|\n)\s*🎬?\s*Watch Official VibeLoop[^\n]*https?:\/\/\S+[^\n]*/gi, "")
       .trim()
+    if (post.media?.type === "video") {
+      cleaned = cleaned
+        .replace(/https?:\/\/(?:vibeloop[^\s]*\/v\/\S+|[^\s]*blob\.vercel-storage\.com\S+|[^\s]*\/uploads\/\S+\.(?:mp4|mov|webm)\S*)/gi, "")
+        .replace(/^🎬\s*Shared a video briefing:\s*$/i, "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+    }
     // If the first line duplicates media.title verbatim followed by double newline, show the clean summary prose
     if (post.media?.title && cleaned.startsWith(post.media.title)) {
       const rest = cleaned.slice(post.media.title.length).trim()
@@ -818,7 +826,7 @@ export function FeedPostCard({
               .trim()
           : displayedContent
 
-        if (isDeskNoteCardPost && !cleanedDeskNoteText) return null
+        if (!cleanedDeskNoteText.trim()) return null
 
         return (
       <div
