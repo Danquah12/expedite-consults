@@ -1293,11 +1293,12 @@ export function selectDynamicAdPod(params: {
   const curId = String(currentMovie?.id || '');
   const movieText = `${currentMovie?.caption || ''} ${(currentMovie?.hashtags || []).join(' ')}`.toLowerCase();
 
+  // 100% VIDEO-ONLY ADS RULE: Never select static picture-only cards as ads anywhere on VibeLoop!
   const candidates = pool.filter(
     (v) =>
       v?.id !== curId &&
       v?.linkedProduct?.title &&
-      Boolean(v?.videoUrl || v?.linkedProduct?.imageUrl || v?.coverUrl)
+      Boolean(v?.videoUrl && String(v.videoUrl).trim())
   );
   if (candidates.length === 0) return [];
 

@@ -354,7 +354,7 @@ export function VibeLoopSideAdRail({
       >
         {ads.map((adItem, idx) => {
           const lp = adItem.linkedProduct;
-          if (!lp?.title) return null;
+          if (!lp?.title || !adItem.videoUrl) return null;
           const pillar = resolveAdPillar(lp);
           const pillarBadge = resolveAdPillarBadge(lp);
           const priceLabel = formatAdPriceLabel(lp);

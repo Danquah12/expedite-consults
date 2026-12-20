@@ -1657,19 +1657,31 @@ export function MusicBooksAudioHub({
                     cursor: 'pointer',
                   }}
                 >
-                  <img
-                    src={cp.imageUrl || cItem.coverUrl}
-                    alt={cp.title}
-                    style={{
-                      width: 50,
-                      height: 50,
-                      borderRadius: 9,
-                      objectFit: pillar === 'bazaar_eat' ? 'cover' : 'contain',
-                      background: pillar === 'bazaar_eat' ? '#111827' : '#FFFFFF',
-                      padding: pillar === 'bazaar_eat' ? 0 : 3,
-                      flexShrink: 0,
-                    }}
-                  />
+                  {cItem.videoUrl ? (
+                    <video
+                      src={cItem.videoUrl}
+                      poster={cItem.coverUrl || cp.imageUrl || undefined}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      preload="metadata"
+                      onCanPlay={(e) => {
+                        e.currentTarget.muted = true;
+                        e.currentTarget.play().catch(() => {});
+                      }}
+                      style={{
+                        width: 84,
+                        height: 50,
+                        borderRadius: 9,
+                        objectFit: 'cover',
+                        background: '#050814',
+                        border: '1px solid rgba(52, 211, 153, 0.45)',
+                        flexShrink: 0,
+                        display: 'block',
+                      }}
+                    />
+                  ) : null}
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: 9.5, fontWeight: 900, color: '#94A3B8' }}>{badge}</div>
                     <div

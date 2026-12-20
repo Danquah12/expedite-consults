@@ -11597,19 +11597,31 @@ export function VibeLoopCenterHubView({
                         cursor: 'pointer',
                       }}
                     >
-                      <img
-                        src={lp.imageUrl || item.coverUrl}
-                        alt={lp.title}
-                        style={{
-                          width: 52,
-                          height: 52,
-                          borderRadius: 9,
-                          objectFit: pillar === 'bazaar_eat' ? 'cover' : 'contain',
-                          background: pillar === 'bazaar' ? '#FFFFFF' : '#111827',
-                          padding: pillar === 'bazaar' ? 3 : 0,
-                          flexShrink: 0,
-                        }}
-                      />
+                      {item.videoUrl ? (
+                        <video
+                          src={item.videoUrl}
+                          poster={item.coverUrl || lp.imageUrl || undefined}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          preload="metadata"
+                          onCanPlay={(e) => {
+                            e.currentTarget.muted = true;
+                            e.currentTarget.play().catch(() => {});
+                          }}
+                          style={{
+                            width: 86,
+                            height: 52,
+                            borderRadius: 9,
+                            objectFit: 'cover',
+                            background: '#050814',
+                            border: '1px solid rgba(52, 211, 153, 0.45)',
+                            flexShrink: 0,
+                            display: 'block',
+                          }}
+                        />
+                      ) : null}
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 9.5, fontWeight: 900, color: '#94A3B8' }}>{badge}</div>
                         <div

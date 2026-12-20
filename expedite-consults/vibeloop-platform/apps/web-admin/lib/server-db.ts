@@ -20,6 +20,7 @@ import type { VideoEffectsConfig, VideoFilterPreset } from './video-effects';
 import { BAZAAR_CATALOG_VIDEOS } from './bazaar-catalog-videos';
 import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
+import { OMNI_WAVE6_ALL_PILLARS_VIDEOS } from './omni-wave6-all-pillars-videos';
 import { EATS_WAVE4_VIDEOS } from './eats-wave4-videos';
 import { ORGANIC_WAVE5_VIDEOS } from './organic-wave5-videos';
 import { EXCITING_CINEMA_CATALOG } from './exciting-cinema-catalog';
@@ -2508,6 +2509,84 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       existing.coverUrl = wv.coverUrl;
       existing.caption = caption;
       existing.duration = isEat ? 9 : 10;
+      existing.linkedProduct = linkedProduct;
+      existing.soundTrackId = 'original';
+    }
+  }
+
+  // Register Wave 6 All-Pillars 1080p Full-Motion AI Video Commercials (Bazaar Eat + Music & Books + Dept + Organic + World)
+  for (let i = 0; i < OMNI_WAVE6_ALL_PILLARS_VIDEOS.length; i++) {
+    const w6 = OMNI_WAVE6_ALL_PILLARS_VIDEOS[i];
+    const assignedCreatorId = diverseCreatorPool[(i + 11) % diverseCreatorPool.length] || uMaya;
+    const isEat = w6.pillar === 'bazaar_eat';
+    const isMb = w6.pillar === 'music_books';
+    const isOrganic = w6.subCategory === 'organic_market' || w6.brand.toLowerCase().includes('organic');
+    const priceFmt = w6.priceDisplay || (isMb ? 'Free Stream' : `$${Number(w6.priceUsd || 29.99).toFixed(2)}`);
+    const caption = isEat
+      ? `🍽️ ${w6.title} — Fresh Local Delivery (${priceFmt} on Bazaar Eat & VibeLoop) ✨ Tap 🍽️ Order below! #bazaareat #food #restaurant #shoppable #vltube`
+      : isMb
+        ? `🎧 ${w6.title} — (${priceFmt} on VibeLoop Music & Books) ✨ Tap below to Listen or Read Free! #musicandbooks #audiobooks #books #music #vltube`
+        : isOrganic
+          ? `🌿 ${w6.title} — Certified Organic (${priceFmt} on Bazaar & VibeLoop Market) ✨ Tap 🌿 Shop below! #organicmarket #certifiedorganic #shoppable #vltube`
+          : `🎬 ${w6.title} — (${priceFmt} on VibeLoop Market & ${w6.brand}) ✨ Tap ⚡ Quick Buy below! #newarrival #vibeloopmarket #spherabazaar #shoppable #${w6.subCategory.replace(/[^a-z0-9]/gi, '')}`;
+    const hashtags = isEat
+      ? ['bazaareat', 'food', 'restaurant', 'shoppable', 'vltube']
+      : isMb
+        ? ['musicandbooks', 'audiobooks', 'books', 'music', 'vltube']
+        : isOrganic
+          ? ['organicmarket', 'certifiedorganic', 'shoppable', 'vltube']
+          : ['newarrival', 'vibeloopmarket', 'spherabazaar', 'shoppable', 'vltube'];
+    const linkedProduct: any = {
+      id: w6.productId,
+      title: w6.title,
+      priceUsd: Number(w6.priceUsd || 0),
+      priceDisplay: priceFmt,
+      isFreeMedia: Boolean(w6.isFreeMedia),
+      imageUrl: w6.productImageUrl || w6.coverUrl,
+      ctaText: w6.ctaText,
+      brand: w6.brand,
+      pillarBadge: w6.pillarBadge,
+      sku: String(w6.productId || w6.id).toUpperCase(),
+      adPillar: w6.pillar,
+      ...(w6.musicBooksTab ? { musicBooksTab: w6.musicBooksTab } : {}),
+      ...(w6.musicBooksItemId ? { musicBooksItemId: w6.musicBooksItemId } : {}),
+      ...(w6.musicBooksQuery ? { musicBooksQuery: w6.musicBooksQuery } : {}),
+      ...(w6.eatKitchenName ? { eatKitchenName: w6.eatKitchenName } : {}),
+    };
+    const existing = existingById.get(w6.id);
+    if (!existing) {
+      const pubIso = new Date(Date.now() - (i + 2) * 11 * 60 * 1000).toISOString();
+      const created: StoredVideo = {
+        id: w6.id,
+        creatorId: assignedCreatorId,
+        caption,
+        hashtags,
+        visibility: 'public',
+        status: 'published',
+        videoUrl: w6.videoUrl,
+        coverUrl: w6.coverUrl || w6.productImageUrl,
+        duration: w6.duration || 10,
+        hue1: 162,
+        hue2: 38,
+        viewsCount: 21400 + ((i * 613) % 14000),
+        completionRate: 0.99,
+        likesCount: 5900 + ((i * 211) % 3600),
+        commentsCount: 0,
+        bookmarksCount: 1480 + ((i * 79) % 940),
+        sharesCount: 710 + ((i * 47) % 560),
+        soundTrackId: 'original',
+        linkedProduct,
+        publishedAt: pubIso,
+      };
+      parsed.videos.push(created);
+      existingById.set(w6.id, created);
+    } else {
+      existing.creatorId = assignedCreatorId;
+      existing.videoUrl = w6.videoUrl;
+      existing.coverUrl = w6.coverUrl || w6.productImageUrl;
+      existing.caption = caption;
+      existing.hashtags = hashtags;
+      existing.duration = w6.duration || 10;
       existing.linkedProduct = linkedProduct;
       existing.soundTrackId = 'original';
     }

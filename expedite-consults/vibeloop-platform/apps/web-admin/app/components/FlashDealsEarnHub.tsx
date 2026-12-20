@@ -430,24 +430,28 @@ export function FlashDealsEarnHub({
                 }
                 style={{ position: 'relative', aspectRatio: '16 / 9', background: '#070B16', cursor: 'pointer' }}
               >
-                <img
-                  src={prod.imageUrl || video.coverUrl}
-                  alt={prod.title}
-                  loading="lazy"
-                  onError={(e) => {
-                    e.currentTarget.src =
-                      'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&q=80';
-                  }}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: pillar === 'bazaar_eat' ? 'cover' : 'contain',
-                    background: pillar === 'bazaar' && !video.videoUrl ? '#FFFFFF' : '#070B16',
-                    padding: pillar === 'bazaar' && !video.videoUrl ? 8 : 0,
-                    boxSizing: 'border-box',
-                    display: 'block',
-                  }}
-                />
+                {video.videoUrl ? (
+                  <video
+                    src={video.videoUrl}
+                    poster={video.coverUrl || prod.imageUrl || undefined}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    preload="metadata"
+                    onCanPlay={(e) => {
+                      e.currentTarget.muted = true;
+                      e.currentTarget.play().catch(() => {});
+                    }}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      background: '#070B16',
+                      display: 'block',
+                    }}
+                  />
+                ) : null}
                 <span
                   style={{
                     position: 'absolute',

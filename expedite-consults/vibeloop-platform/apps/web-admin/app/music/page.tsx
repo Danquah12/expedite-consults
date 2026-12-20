@@ -500,19 +500,31 @@ export default function VibeLoopMusicPage() {
                         cursor: 'pointer',
                       }}
                     >
-                      <img
-                        src={lp.imageUrl || item.coverUrl}
-                        alt={lp.title}
-                        style={{
-                          width: 48,
-                          height: 48,
-                          borderRadius: 8,
-                          objectFit: pillar === 'bazaar_eat' ? 'cover' : 'contain',
-                          background: pillar === 'bazaar_eat' ? '#111827' : '#FFF',
-                          padding: pillar === 'bazaar_eat' ? 0 : 3,
-                          flexShrink: 0,
-                        }}
-                      />
+                      {item.videoUrl ? (
+                        <video
+                          src={item.videoUrl}
+                          poster={item.coverUrl || lp.imageUrl || undefined}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          preload="metadata"
+                          onCanPlay={(e) => {
+                            e.currentTarget.muted = true;
+                            e.currentTarget.play().catch(() => {});
+                          }}
+                          style={{
+                            width: 82,
+                            height: 48,
+                            borderRadius: 8,
+                            objectFit: 'cover',
+                            background: '#050814',
+                            border: '1px solid rgba(52,211,153,0.45)',
+                            flexShrink: 0,
+                            display: 'block',
+                          }}
+                        />
+                      ) : null}
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 9.5, fontWeight: 900, color: '#94A3B8' }}>{resolveAdPillarBadge(lp)}</div>
                         <div style={{ fontSize: 12, fontWeight: 800, color: '#FFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
