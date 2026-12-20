@@ -9,6 +9,7 @@ import {
   PersistedPostComment,
   toggleConnectLnCommentLike,
   toggleConnectLnPostReaction,
+  updateConnectLnSharedPost,
   upsertConnectLnSharedPost,
 } from "@/lib/connectln-mongodb"
 
@@ -438,6 +439,33 @@ export async function PATCH(req: NextRequest) {
         commentId,
         interaction,
         mongoConnected,
+      })
+    }
+
+    if (action === "edit" || action === "update") {
+      const nextContent = typeof body?.content === "string" ? body.content.trim() : undefined
+      const nextHidden = typeof body?.hidden === "boolean" ? body.hidden : undefined
+      const ok = await updateConnectLnSharedPost(postId, {
+        content: nextContent,
+        hidden: nextHidden,
+      })
+      return NextResponse.json({
+        success: true,
+        updated: ok,
+        postId,
+        content: nextContent,
+        hidden: nextHidden,
+      })
+    }
+
+    if (action === "hide" || action === "unhide") {
+      const nextHidden = action === "hide"
+      const ok = await updateConnectLnSharedPost(postId, { hidden: nextHidden })
+      return NextResponse.json({
+        success: true,
+        updated: ok,
+        postId,
+        hidden: nextHidden,
       })
     }
 

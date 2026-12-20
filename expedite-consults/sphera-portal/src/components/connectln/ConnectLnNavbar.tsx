@@ -100,6 +100,7 @@ interface ConnectLnNavbarProps {
   onToggleConnect?: (personId: string) => void
   onSelectMember?: (member: any) => void
   onOpenVideoGuide?: () => void
+  onOpenMyPosts?: () => void
 }
 
 export function ConnectLnNavbar({
@@ -121,7 +122,8 @@ export function ConnectLnNavbar({
   suggestedPeople = [],
   onToggleConnect,
   onSelectMember,
-  onOpenVideoGuide
+  onOpenVideoGuide,
+  onOpenMyPosts
 }: ConnectLnNavbarProps) {
   const [isMeOpen, setIsMeOpen] = useState(false)
   const [showFeedVideos, setShowFeedVideos] = useShowFeedVideosPref()
@@ -1685,6 +1687,29 @@ export function ConnectLnNavbar({
                       </span>
                       <ChevronRight className="h-4.5 w-4.5 text-zinc-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
                     </button>
+
+                    {/* 3b. My Posts & Activity (Track, Update, Hide, Remove) */}
+                    {onOpenMyPosts && (
+                      <button
+                        type="button"
+                        data-testid="me-manage-posts-btn"
+                        onClick={() => {
+                          onOpenMyPosts()
+                          setIsMeOpen(false)
+                        }}
+                        className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 hover:bg-sky-50/70 dark:hover:bg-zinc-800/70 px-3.5 py-3 flex items-center justify-between text-left transition-colors cursor-pointer group"
+                      >
+                        <div className="min-w-0">
+                          <span className="block text-sm font-semibold text-[#0A66C2] dark:text-sky-400">
+                            My Posts &amp; Activity
+                          </span>
+                          <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
+                            Track, update, hide or remove posts
+                          </span>
+                        </div>
+                        <ChevronRight className="h-4.5 w-4.5 text-[#0A66C2] group-hover:translate-x-0.5 transition-transform shrink-0" />
+                      </button>
+                    )}
 
                     {/* 4. Action Links List */}
                     <div className="pt-1 space-y-0.5">

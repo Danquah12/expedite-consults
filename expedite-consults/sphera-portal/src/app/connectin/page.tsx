@@ -48,6 +48,7 @@ const HomeVeteransActivityCard = dynamic(() => import("@/components/connectln/Ho
 const VibeLoopSponsoredCard = dynamic(() => import("@/components/connectln/VibeLoopSponsoredCard").then((m) => m.VibeLoopSponsoredCard), { ssr: false })
 const LiveHarvestedMediaShowcase = dynamic(() => import("@/components/connectln/LiveHarvestedMediaShowcase").then((m) => m.LiveHarvestedMediaShowcase), { ssr: false })
 const ConnectLnProfessionAnimatedVideo = dynamic(() => import("@/components/connectln/ConnectLnProfessionAnimatedVideo").then((m) => m.ConnectLnProfessionAnimatedVideo), { ssr: false })
+const MyPostsManagerModal = dynamic(() => import("@/components/connectln/MyPostsManagerModal").then((m) => m.MyPostsManagerModal), { ssr: false })
 import {
   applyProfessionRatioMix,
   DEFAULT_HOME_DISPLAY_CONFIG,
@@ -2825,6 +2826,36 @@ export default function ConnectLnPage() {
     }).catch(() => {})
   }
 
+  const [showMyPostsModal, setShowMyPostsModal] = useState(false)
+
+  const handleUpdatePost = (postId: string, updates: { content?: string; hidden?: boolean }) => {
+    setPosts(prev => {
+      const updated = prev.map(p =>
+        p.id === postId
+          ? {
+              ...p,
+              ...(typeof updates.content === 'string' ? { content: updates.content } : {}),
+              ...(typeof updates.hidden === 'boolean' ? { hidden: updates.hidden } : {}),
+            }
+          : p
+      )
+      saveStoredPosts(updated)
+      return updated
+    })
+    fetch('/api/connectin/posts', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        postId,
+        action: typeof updates.hidden === 'boolean' && updates.content === undefined
+          ? (updates.hidden ? 'hide' : 'unhide')
+          : 'edit',
+        content: updates.content,
+        hidden: updates.hidden,
+      }),
+    }).catch(() => {})
+  }
+
   // Share any video from The Wheel or Media Hub directly to the ConnectLn Feed with the user's Profile Picture + ConnectLn Logo Card
   const handleShareWheelVideoToFeed = (video: {
     title: string
@@ -3630,6 +3661,7 @@ export default function ConnectLnPage() {
 
   const filteredPosts = React.useMemo(() => combinedFeedPosts
     .filter(post => {
+      if ((post as any).hidden) return false
       // Respect post privacy: only public / Anyone posts (or 1st-degree connection posts) are eligible via following
       const isLiveHarvestedPost = Boolean(post.id?.startsWith('harvest_post_'))
       const isUserOwnPost = Boolean(
@@ -4743,6 +4775,7 @@ export default function ConnectLnPage() {
         onOpenUniversalSearch={() => setIsUniversalSearchOpen(true)}
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
         onOpenVideoGuide={() => setIsVideoGuideOpen(true)}
+        onOpenMyPosts={() => setShowMyPostsModal(true)}
         onSignOut={handleSignOut}
         activeWorkspace={activeWorkspace}
         onSelectWorkspace={(ws) => {
@@ -6603,6 +6636,18 @@ export default function ConnectLnPage() {
       )}
 
       {/* Clutter-Free 59-Topic Directory & Personalization Modal */}
+      {showMyPostsModal && (
+        <MyPostsManagerModal
+          open={showMyPostsModal}
+          onClose={() => setShowMyPostsModal(false)}
+          user={userData}
+          posts={posts}
+          isAdminUser={isSuperAdminUser(userData)}
+          onUpdatePost={handleUpdatePost}
+          onDeletePost={handleDeletePost}
+        />
+      )}
+
       {showTopicsModal && (
         <ConnectLnTopicsModal
           open={showTopicsModal}

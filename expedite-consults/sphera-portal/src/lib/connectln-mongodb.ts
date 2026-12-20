@@ -691,6 +691,43 @@ export async function deleteConnectLnSharedPost(postId: string): Promise<boolean
   }
 }
 
+export async function updateConnectLnSharedPost(
+  postId: string,
+  updates: { content?: string; hidden?: boolean }
+): Promise<boolean> {
+  const pid = String(postId || "").trim()
+  if (!pid) return false
+  const patchFields: Record<string, any> = { updatedAtMs: Date.now() }
+  if (typeof updates.content === "string") {
+    patchFields.content = updates.content
+  }
+  if (typeof updates.hidden === "boolean") {
+    patchFields.hidden = updates.hidden
+  }
+
+  if (isConnectLnMongoConfigured()) {
+    try {
+      const db = await getConnectLnMongoDb()
+      if (db) {
+        const res = await db
+          .collection<Record<string, any>>("connectln_posts")
+          .updateOne({ _id: pid as any }, { $set: patchFields })
+        if (res.matchedCount > 0) return true
+      }
+    } catch {}
+  }
+
+  try {
+    const { firebaseKvGetMap, firebaseKvSetItem } = await import("./connectin-firebase-kv")
+    const map = await firebaseKvGetMap<Record<string, any>>(FB_SHARED_POSTS_MAP)
+    const existing = map?.[pid]
+    if (existing) {
+      return await firebaseKvSetItem(FB_SHARED_POSTS_MAP, pid, { ...existing, ...patchFields })
+    }
+  } catch {}
+  return false
+}
+
 export async function toggleConnectLnPostReaction(params: {
   postId: string
   userKey: string
