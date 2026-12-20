@@ -188,7 +188,7 @@ export function GlobalCountryLanguageShell() {
   }, []);
 
   // Sync URL cleanly for country-specific regional editions when on home / regional path
-  const syncBrowserUrlAndMeta = useCallback((c: CountrySpec, l: LanguageSpec) => {
+  const syncBrowserUrlAndMeta = useCallback((c: CountrySpec, l: LanguageSpec, allowPathRewrite = false) => {
     if (typeof window === 'undefined') return;
     try {
       const isRtl = Boolean(l.rtl || RTL_LANG_CODES.has(l.code));
@@ -204,12 +204,13 @@ export function GlobalCountryLanguageShell() {
           ? 'VibeLoop — Global Creator Video & Marketplace'
           : `${flag} VibeLoop ${c.name} (${l.nativeName} · ${c.currencySymbol}) — Global Edition`;
 
-      // Update regional path seamlessly if user is on root or an existing /<cc> or /<cc>/<lang> path
+      // Update regional path seamlessly ONLY when explicitly switching region/language or already on a /<cc> path,
+      // and ALWAYS preserve `window.history.state` so Next.js App Router's internal flight state is never wiped!
       const segs = window.location.pathname.split('/').filter(Boolean);
-      const onRegionalRoot =
-        segs.length === 0 ||
+      const alreadyOnCountryPath =
         (segs.length === 1 && isValidCountrySlug(segs[0])) ||
         (segs.length === 2 && isValidCountrySlug(segs[0]) && isValidLanguageSlug(segs[1]));
+      const onRegionalRoot = (segs.length === 0 && allowPathRewrite) || alreadyOnCountryPath;
 
       if (onRegionalRoot) {
         const targetPath =
@@ -224,7 +225,7 @@ export function GlobalCountryLanguageShell() {
         const qs = url.searchParams.toString();
         const finalUrl = `${targetPath}${qs ? `?${qs}` : ''}${url.hash || ''}`;
         if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== finalUrl) {
-          window.history.replaceState(null, '', finalUrl);
+          window.history.replaceState(window.history.state, '', finalUrl);
         }
       }
 
@@ -603,6 +604,7 @@ export function GlobalCountryLanguageShell() {
       } catch {}
       writeCookie('vl_country', c.code);
       writeCookie('vl_lang', l.code);
+      syncBrowserUrlAndMeta(c, l, true);
       showEditionToast(
         `${countryFlagEmoji(c.code)} Switched to VibeLoop ${c.name} (${l.nativeName} · ${c.currencySymbol} ${c.currency})`
       );

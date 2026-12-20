@@ -65,6 +65,7 @@ export function middleware(req: NextRequest) {
         res.headers.set('x-vl-edition-country', country.code);
         res.headers.set('x-vl-edition-lang', langSpec.code);
         res.headers.set('x-vl-edition-currency', country.currency);
+        res.headers.set('Cache-Control', 'private, no-cache, no-store, must-revalidate, max-age=0');
         return res;
       }
     }
