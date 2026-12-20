@@ -6,6 +6,15 @@ import AppNav from '../components/AppNav';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 import { loadSmartAdConfig, recordSmartAdEvent } from '@/lib/smart-ad-engine';
+import {
+  formatAdCtaLabel,
+  formatAdPriceLabel,
+  pickBalancedContextualAdTrio,
+  resolveAdPillar,
+  resolveAdPillarBadge,
+  routeUniversalAdDestination,
+  useUniversalPlatformAdPool,
+} from '@/lib/universal-platform-ad-catalog';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -182,21 +191,51 @@ export default function VibeLoopMusicPage() {
   const adVideoRef = useRef<HTMLVideoElement | null>(null);
   const adTagAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  const commercialDeals = useMemo(
-    () =>
-      [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
-        id: wv.id,
-        videoUrl: wv.videoUrl,
-        coverUrl: wv.coverUrl,
-        productId: wv.productId,
+  const universalPool = useUniversalPlatformAdPool();
+  const commercialDeals = useMemo(() => {
+    const ext = universalPool.filter((c) => c.pillar !== 'music_books');
+    if (ext.length > 0) {
+      return ext.map((item) => ({
+        id: item.id,
+        videoUrl: item.videoUrl,
+        coverUrl: item.coverUrl,
+        productId: item.linkedProduct.id,
+        title: item.linkedProduct.title,
+        priceUsd: item.linkedProduct.priceUsd,
+        imageUrl: item.linkedProduct.imageUrl || item.coverUrl,
+        linkedProduct: item.linkedProduct,
+      }));
+    }
+    return [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS].map((wv) => ({
+      id: wv.id,
+      videoUrl: wv.videoUrl,
+      coverUrl: wv.coverUrl,
+      productId: wv.productId,
+      title: wv.title,
+      priceUsd: wv.priceUsd,
+      imageUrl: wv.productImageUrl || wv.coverUrl,
+      linkedProduct: {
+        id: wv.productId,
         title: wv.title,
         priceUsd: wv.priceUsd,
         imageUrl: wv.productImageUrl || wv.coverUrl,
-      })),
-    []
+        brand: wv.brand || 'Sphera Bazaar',
+        adPillar: 'bazaar' as const,
+      },
+    }));
+  }, [universalPool]);
+
+  const topSpotlights = useMemo(
+    () =>
+      pickBalancedContextualAdTrio({
+        pool: universalPool.filter((c) => c.pillar !== 'music_books'),
+        contextText: 'music audio studio dinner organic',
+        stepOffset: dealRotation * 3,
+      }),
+    [universalPool, dealRotation]
   );
 
-  const activeCompanionDeal = commercialDeals[dealRotation % commercialDeals.length];
+  const activeCompanionDeal = commercialDeals[dealRotation % Math.max(1, commercialDeals.length)];
 
   useEffect(() => {
     let cancelled = false;
@@ -283,13 +322,29 @@ export default function VibeLoopMusicPage() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     const cfg = loadSmartAdConfig();
-    if (cfg.subscriptionPlan !== 'premium' && songsPlayedCountRef.current >= 3 && commercialDeals.length > 0) {
+    if (
+      cfg.subscriptionPlan !== 'premium' &&
+      (songsPlayedCountRef.current === 0 || songsPlayedCountRef.current >= 3) &&
+      commercialDeals.length > 0
+    ) {
       if (audioRef.current) audioRef.current.pause();
       pendingCardRef.current = card;
       const picked = commercialDeals[dealRotation % commercialDeals.length];
       setDealRotation((d) => d + 1);
-      recordSmartAdEvent('impression', { kind: 'midroll', cfg });
+      recordSmartAdEvent('impression', {
+        kind: songsPlayedCountRef.current === 0 ? 'preroll' : 'midroll',
+        cfg,
+      });
+      songsPlayedCountRef.current = 1;
       setAdSpotActive(picked);
+      if (!picked.videoUrl) {
+        window.setTimeout(() => {
+          if (adTagAudioRef.current) {
+            adTagAudioRef.current.currentTime = 0;
+            adTagAudioRef.current.play().catch(() => {});
+          }
+        }, 7000);
+      }
       return;
     }
     songsPlayedCountRef.current += 1;
@@ -386,6 +441,96 @@ export default function VibeLoopMusicPage() {
               </a>
             </div>
           </header>
+
+          {topSpotlights.length > 0 && (
+            <section
+              data-vl-music-page-spotlights="true"
+              style={{
+                marginBottom: 22,
+                padding: '12px 14px',
+                borderRadius: 14,
+                background: '#121623',
+                border: '1px solid rgba(52, 211, 153, 0.4)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 }}>
+                <span style={{ fontSize: 11, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.03em' }}>
+                  🛍️ FEATURED ON VIBELOOP · SPHERA BAZAAR &amp; BAZAAR EAT
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDealRotation((d) => d + 1)}
+                  style={{
+                    padding: '3px 10px',
+                    borderRadius: 999,
+                    border: '1px solid #2E3A59',
+                    background: '#192136',
+                    color: '#CBD5E1',
+                    fontSize: 10.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ↻ Next 3
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                {topSpotlights.map((item) => {
+                  const lp = item.linkedProduct;
+                  const pillar = resolveAdPillar(lp);
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        recordSmartAdEvent('click');
+                        routeUniversalAdDestination(lp, {
+                          onOpenBazaarProduct: (p) => {
+                            window.location.href = `https://bazaar-standalone.vercel.app/p/${encodeURIComponent(String(p.id || ''))}?utm_source=vibeloop_music`;
+                          },
+                        });
+                      }}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 11,
+                        background: '#0A0E19',
+                        border: pillar === 'bazaar_eat' ? '1px solid rgba(249,115,22,0.45)' : '1px solid rgba(52,211,153,0.35)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <img
+                        src={lp.imageUrl || item.coverUrl}
+                        alt={lp.title}
+                        style={{
+                          width: 48,
+                          height: 48,
+                          borderRadius: 8,
+                          objectFit: pillar === 'bazaar_eat' ? 'cover' : 'contain',
+                          background: pillar === 'bazaar_eat' ? '#111827' : '#FFF',
+                          padding: pillar === 'bazaar_eat' ? 0 : 3,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 9.5, fontWeight: 900, color: '#94A3B8' }}>{resolveAdPillarBadge(lp)}</div>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: '#FFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {lp.title}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 3 }}>
+                          <span style={{ fontSize: 11.5, fontWeight: 900, color: '#34D399' }}>{formatAdPriceLabel(lp)}</span>
+                          <span style={{ padding: '2px 8px', borderRadius: 999, background: pillar === 'bazaar_eat' ? '#EA580C' : '#10B981', color: pillar === 'bazaar_eat' ? '#FFF' : '#022C22', fontSize: 10, fontWeight: 900 }}>
+                            {formatAdCtaLabel(lp)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {searchResults.length > 0 && (
             <section style={{ marginBottom: 26 }}>
@@ -628,22 +773,30 @@ export default function VibeLoopMusicPage() {
             preload="auto"
             onEnded={finishMusicPageAd}
           />
-          <video
-            ref={adVideoRef}
-            src={adSpotActive.videoUrl}
-            autoPlay
-            playsInline
-            onEnded={() => {
-              if (adTagAudioRef.current) {
-                adTagAudioRef.current.currentTime = 0;
-                adTagAudioRef.current.play().catch(() => finishMusicPageAd());
-              } else {
-                finishMusicPageAd();
-              }
-            }}
-            onError={finishMusicPageAd}
-            style={{ width: 170, height: 96, borderRadius: 10, objectFit: 'cover', background: '#000' }}
-          />
+          {adSpotActive.videoUrl ? (
+            <video
+              ref={adVideoRef}
+              src={adSpotActive.videoUrl}
+              autoPlay
+              playsInline
+              onEnded={() => {
+                if (adTagAudioRef.current) {
+                  adTagAudioRef.current.currentTime = 0;
+                  adTagAudioRef.current.play().catch(() => finishMusicPageAd());
+                } else {
+                  finishMusicPageAd();
+                }
+              }}
+              onError={finishMusicPageAd}
+              style={{ width: 170, height: 96, borderRadius: 10, objectFit: 'cover', background: '#000' }}
+            />
+          ) : (
+            <img
+              src={adSpotActive.imageUrl || adSpotActive.coverUrl}
+              alt={adSpotActive.title}
+              style={{ width: 96, height: 96, borderRadius: 10, objectFit: 'contain', background: '#FFF', padding: 4 }}
+            />
+          )}
           <div style={{ flex: 1, minWidth: 180 }}>
             <div style={{ fontSize: 10.5, fontWeight: 900, color: '#6EE7B7' }}>
               📺 VIBELOOP RADIO SPONSOR · NEXT TRACK STARTS AUTOMATICALLY

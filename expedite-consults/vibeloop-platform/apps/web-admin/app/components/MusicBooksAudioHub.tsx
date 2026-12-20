@@ -13,6 +13,7 @@ import {
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
 import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
+import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
 import { VibeLoopStageShowcaseSpot } from './VibeLoopStageShowcaseSpot';
 import {
   formatAdCtaLabel,
@@ -132,6 +133,8 @@ export function MusicBooksAudioHub({
   const songsPlayedSinceAdRef = useRef<number>(0);
   const listeningSecSinceAdRef = useRef<number>(0);
   const preRollPlayedIdsRef = useRef<Set<string>>(new Set());
+  const musicSessionPreRollPlayedRef = useRef<boolean>(false);
+  const bookSessionPreRollPlayedRef = useRef<boolean>(false);
   const globalAdSeedRef = useRef<number>(0);
   const autoMutedRef = useRef<boolean>(false);
 
@@ -181,13 +184,17 @@ export function MusicBooksAudioHub({
     };
   }, []);
 
-  // Full-platform ad pool: ALL 700+ Bazaar products, Bazaar Dept, Certified Organic, Bazaar Eat & Music/Books
-  const hubCommercialPool = useUniversalPlatformAdPool(videos);
+  // Full-platform ad pool inside Music & Books: focus on monetizable Bazaar (600+ SKUs, Organic, Dept, 55 Companies) & Bazaar Eat dishes!
+  const rawUniversalPool = useUniversalPlatformAdPool(videos);
+  const hubCommercialPool = useMemo(() => {
+    const external = rawUniversalPool.filter((c) => c.pillar !== 'music_books');
+    return external.length > 0 ? external : rawUniversalPool;
+  }, [rawUniversalPool]);
 
   // Contextual sub-pools for Music/Podcasts vs Books/Audiobooks
   const musicContextualPool = useMemo(() => {
     const audioGear = hubCommercialPool.filter((c) =>
-      /skullcandy|slyr|session|headset|wireless|audio|charger|sharge|keyboard|gmmk|bundle|studio|pro|bazaar_eat|book_|audiobook/i.test(
+      /skullcandy|slyr|session|headset|wireless|audio|charger|sharge|keyboard|gmmk|bundle|studio|pro|bazaar_eat|organic/i.test(
         `${c.linkedProduct?.title || ''} ${c.caption || ''} ${c.subCategory || ''} ${c.pillar || ''}`
       )
     );
@@ -196,7 +203,7 @@ export function MusicBooksAudioHub({
 
   const booksContextualPool = useMemo(() => {
     const cozyGear = hubCommercialPool.filter((c) =>
-      /silk|pillow|brooklinen|chai|honey|kombucha|tea|ceramic|mous|sleeve|organic|matcha|garland|dept_|bazaar_eat|music_/i.test(
+      /silk|pillow|brooklinen|chai|honey|kombucha|tea|ceramic|mous|sleeve|organic|matcha|garland|dept_|bazaar_eat/i.test(
         `${c.linkedProduct?.title || ''} ${c.caption || ''} ${c.subCategory || ''} ${c.pillar || ''}`
       )
     );
@@ -209,8 +216,8 @@ export function MusicBooksAudioHub({
       pool,
       contextText:
         tab === 'books' || tab === 'audiobooks'
-          ? `book reading lifestyle tea organic dinner ${activeBookCategory}`
-          : `music podcast audio tech concert`,
+          ? `food tea organic cozy home lifestyle ${activeBookCategory}`
+          : `tech audio wireless studio food dinner`,
       stepOffset: dealStep * 3,
     });
   }, [tab, activeBookCategory, booksContextualPool, musicContextualPool, dealStep]);
@@ -724,14 +731,19 @@ export function MusicBooksAudioHub({
 
       const intervalSec = Math.max(60, Number(smartAdCfg.intervalMinutes || 10) * 60);
 
-      // Spoken Audiobooks & Podcasts: 0:00 Pre-Roll before first playback
+      // Opening 0:00 Pre-Roll before first Music session track AND before Spoken Audiobooks & Podcasts
       if (
-        (sourceKind === 'audiobook' || sourceKind === 'podcast') &&
         smartAdCfg.preRollEnabled &&
         smartAdCfg.subscriptionPlan !== 'premium' &&
-        !preRollPlayedIdsRef.current.has(enrichedItem.id)
+        ((sourceKind === 'music' && !musicSessionPreRollPlayedRef.current) ||
+          ((sourceKind === 'audiobook' || sourceKind === 'podcast') &&
+            !preRollPlayedIdsRef.current.has(enrichedItem.id)))
       ) {
-        preRollPlayedIdsRef.current.add(enrichedItem.id);
+        if (sourceKind === 'music') {
+          musicSessionPreRollPlayedRef.current = true;
+        } else {
+          preRollPlayedIdsRef.current.add(enrichedItem.id);
+        }
         setNowPlaying(enrichedItem);
         if (triggerHubAdBreak('preroll', enrichedItem)) {
           return;
@@ -865,6 +877,16 @@ export function MusicBooksAudioHub({
     setSpeakingAloud(false);
     setDealStep((s) => s + 1);
     setReadingBook(bk);
+    if (
+      !bookSessionPreRollPlayedRef.current &&
+      smartAdCfg.preRollEnabled &&
+      smartAdCfg.subscriptionPlan !== 'premium'
+    ) {
+      bookSessionPreRollPlayedRef.current = true;
+      triggerHubAdBreak('preroll', null);
+      scrollHubPlayerToTop();
+      return;
+    }
     setTimeout(() => {
       readingPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
@@ -1568,6 +1590,123 @@ export function MusicBooksAudioHub({
         </div>
       )}
 
+      {/* Always-Visible Top 3-Spotlight Store & Bazaar Eat Strip (Shown before playback begins; switches to Sticky Deck once playing!) */}
+      {!nowPlaying && !adBreakActive && activeCompanionTrio.length > 0 && smartAdCfg.subscriptionPlan !== 'premium' && (
+        <div
+          data-vl-musicbooks-top-ad-strip="true"
+          style={{
+            padding: '11px 14px',
+            borderRadius: 15,
+            background: 'rgba(13, 19, 35, 0.95)',
+            border: '1px solid rgba(52, 211, 153, 0.42)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 9,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span style={{ fontSize: 11, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.03em' }}>
+              🛍️ FEATURED ON VIBELOOP · SPHERA BAZAAR &amp; BAZAAR EAT
+            </span>
+            <button
+              type="button"
+              onClick={() => setDealStep((s) => s + 1)}
+              style={{
+                padding: '3px 10px',
+                borderRadius: 999,
+                border: '1px solid #2E3A59',
+                background: '#192136',
+                color: '#CBD5E1',
+                fontSize: 10.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              ↻ Next 3
+            </button>
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(225px, 1fr))',
+              gap: 10,
+            }}
+          >
+            {activeCompanionTrio.map((cItem, cIdx) => {
+              const cp = cItem?.linkedProduct;
+              if (!cp?.title) return null;
+              const pillar = resolveAdPillar(cp);
+              const badge = resolveAdPillarBadge(cp);
+              const priceLabel = formatAdPriceLabel(cp);
+              const ctaLabel = formatAdCtaLabel(cp);
+              return (
+                <div
+                  key={`mb-top-strip-${cItem.id}-${cIdx}`}
+                  onClick={() => openDealProduct(cp)}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 12,
+                    background: '#090E1B',
+                    border:
+                      pillar === 'bazaar_eat'
+                        ? '1px solid rgba(249, 115, 22, 0.5)'
+                        : '1px solid rgba(52, 211, 153, 0.42)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <img
+                    src={cp.imageUrl || cItem.coverUrl}
+                    alt={cp.title}
+                    style={{
+                      width: 50,
+                      height: 50,
+                      borderRadius: 9,
+                      objectFit: pillar === 'bazaar_eat' ? 'cover' : 'contain',
+                      background: pillar === 'bazaar_eat' ? '#111827' : '#FFFFFF',
+                      padding: pillar === 'bazaar_eat' ? 0 : 3,
+                      flexShrink: 0,
+                    }}
+                  />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 9.5, fontWeight: 900, color: '#94A3B8' }}>{badge}</div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        color: '#F8FAFC',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {cp.title}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 3 }}>
+                      <span style={{ fontSize: 12, fontWeight: 900, color: '#34D399' }}>{priceLabel}</span>
+                      <span
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: pillar === 'bazaar_eat' ? '#EA580C' : '#10B981',
+                          color: pillar === 'bazaar_eat' ? '#FFFFFF' : '#022C22',
+                          fontSize: 10,
+                          fontWeight: 900,
+                        }}
+                      >
+                        {ctaLabel}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Mode Tabs + Search */}
       <div
         style={{
@@ -1669,6 +1808,21 @@ export function MusicBooksAudioHub({
           </div>
         )}
       </div>
+
+      {/* Main 2-Column Workspace + Eye-Level Right-Hand 3-Ad Rail (Matches For You, VL Tube & Watch Party!) */}
+      <div
+        className="vl-tube-theater-grid"
+        style={{
+          display: 'grid',
+          gridTemplateColumns:
+            smartAdCfg.subscriptionPlan !== 'premium' && activeCompanionTrio.length > 0
+              ? 'minmax(0, 1fr) 316px'
+              : 'minmax(0, 1fr)',
+          gap: 16,
+          alignItems: 'start',
+        }}
+      >
+      <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
 
       {/* ================================================================= */}
       {/* 1. MUSIC TAB (18 GENRES + RADIO AD BREAKS + IN-GRID DEAL CARDS)   */}
@@ -1832,9 +1986,9 @@ export function MusicBooksAudioHub({
                         {tr.artist}
                       </div>
                     </div>
-                    {(idx + 1) % 8 === 0 &&
+                    {(idx === 2 || (idx > 2 && (idx - 2) % 6 === 0)) &&
                       renderInGridDealCard(
-                        Math.floor(idx / 8),
+                        idx === 2 ? 0 : Math.floor((idx - 2) / 6),
                         musicContextualPool,
                         '🎧 AUDIO & STUDIO DEAL'
                       )}
@@ -1973,9 +2127,9 @@ export function MusicBooksAudioHub({
                         {active && isPlayingAudio ? '⏸ Playing Narration' : '🎧 Listen Now'}
                       </button>
                     </div>
-                    {(idx + 1) % 8 === 0 &&
+                    {(idx === 2 || (idx > 2 && (idx - 2) % 6 === 0)) &&
                       renderInGridDealCard(
-                        Math.floor(idx / 8),
+                        idx === 2 ? 0 : Math.floor((idx - 2) / 6),
                         booksContextualPool,
                         "🎧 LISTENER'S DEAL"
                       )}
@@ -2560,9 +2714,9 @@ export function MusicBooksAudioHub({
                       )}
                     </div>
                   </div>
-                  {(idx + 1) % 8 === 0 &&
+                  {(idx === 2 || (idx > 2 && (idx - 2) % 6 === 0)) &&
                     renderInGridDealCard(
-                      Math.floor(idx / 8),
+                      idx === 2 ? 0 : Math.floor((idx - 2) / 6),
                       booksContextualPool,
                       "📚 READER'S PICK"
                     )}
@@ -2641,9 +2795,9 @@ export function MusicBooksAudioHub({
                     </button>
                   )}
                 </div>
-                {(idx + 1) % 6 === 0 &&
+                {(idx === 1 || (podcasts.length <= 2 && idx === podcasts.length - 1) || (idx > 1 && (idx - 1) % 4 === 0)) &&
                   renderInGridDealCard(
-                    Math.floor(idx / 6),
+                    Math.max(0, Math.floor(idx / 2)),
                     musicContextualPool,
                     '🎙️ PODCAST SPONSOR'
                   )}
@@ -2652,6 +2806,24 @@ export function MusicBooksAudioHub({
           })}
         </div>
       )}
+      </div>
+
+      {/* Persistent Eye-Level Right-Hand 3-Ad Rail on Music & Books (Live Video & Studio Showcases Across Bazaar & Bazaar Eat) */}
+      {smartAdCfg.subscriptionPlan !== 'premium' && activeCompanionTrio.length > 0 && (
+        <VibeLoopSideAdRail
+          ads={activeCompanionTrio}
+          isPlaying={true}
+          width={316}
+          stickyTop={74}
+          onNextBatch={() => setDealStep((s) => s + 1)}
+          onSelectAd={(adItem) => {
+            if (adItem?.linkedProduct) {
+              openDealProduct(adItem.linkedProduct);
+            }
+          }}
+        />
+      )}
+      </div>
     </div>
   );
 }
