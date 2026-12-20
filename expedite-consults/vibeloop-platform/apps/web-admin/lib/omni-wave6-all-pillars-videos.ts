@@ -26,7 +26,7 @@ export interface Wave6PillarVideoEntry {
 /**
  * Wave 6 AI Video Commercials (Gemini Omni 1.2 Flash 1080p + Kling AI):
  * 100% Real Full-Motion Video Adverts Across Bazaar, Bazaar Dept, Certified Organic,
- * World Regional, Bazaar Eat Restaurants, and Music & Books (31 newly generated commercials).
+ * World Regional, Bazaar Eat Restaurants, and Music & Books (32 newly generated commercials).
  */
 export const OMNI_WAVE6_ALL_PILLARS_VIDEOS: Wave6PillarVideoEntry[] = [
   {
@@ -580,5 +580,22 @@ export const OMNI_WAVE6_ALL_PILLARS_VIDEOS: Wave6PillarVideoEntry[] = [
     "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave6/kling_w6_01_plaid_shacket.jpg",
     "productImageUrl": "/brand/dept/dept-jackets-rack.jpg",
     "duration": 5
+  },
+  {
+    "id": "vid-kling-w6-02",
+    "pillar": "bazaar_eat",
+    "subCategory": "bazaar_eat_dish",
+    "creatorSlot": "nora",
+    "productId": "eat_dukem_ethiopian_restaurant",
+    "title": "Dukem Ethiopian Restaurant — Doro Wot",
+    "brand": "BAZAAR EAT",
+    "pillarBadge": "🍽️ Bazaar Eat",
+    "priceUsd": 17,
+    "ctaText": "Order →",
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave6/kling_w6_02_dukem_doro_wot.mp4",
+    "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave6/kling_w6_02_dukem_doro_wot.jpg",
+    "productImageUrl": "https://images.unsplash.com/photo-1598103442097-8b74394b95c6?w=800&q=80",
+    "duration": 5,
+    "eatKitchenName": "Dukem Ethiopian Restaurant"
   }
 ];
