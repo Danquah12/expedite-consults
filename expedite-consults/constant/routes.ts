@@ -69,6 +69,10 @@ export const subroutes = {
 			title: "VeritasLens Media Intelligence",
 			url: "/veritaslens",
 		},
+		{
+			title: "📊 Expedite Check Observability",
+			url: "/observability",
+		},
 	],
 	about: [
 		{
