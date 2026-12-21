@@ -147,11 +147,16 @@ export async function POST(req: NextRequest) {
 
     const dirMemberPre = normSubmittedPhone ? dirCache.get(normSubmittedPhone) : undefined
 
+    const exactEmailUserExists = Boolean(
+      !isPhoneInput &&
+        cleanTarget &&
+        candidateUsers.some((u) => u.email.toLowerCase().trim() === cleanTarget)
+    )
+
     // Strict One-Phone-Per-Account Guard:
-    // If a user enters an email or name along with a phone number already registered to a DIFFERENT account,
-    // immediately block with 409 and prompt them to change the phone number (without penalizing the real owner's lockout counter).
+    // Only block if a DIFFERENT email/name claims a phone number when no matching email account exists.
     let preCheckedPhoneKey = ""
-    if (normSubmittedPhone && (!isPhoneInput || incomingName)) {
+    if (normSubmittedPhone && !exactEmailUserExists && (!isPhoneInput || incomingName)) {
       const preEmail = !isPhoneInput ? cleanTarget : ""
       const preOwnership = await checkPhoneOwnershipConflict({
         phone: normSubmittedPhone,
@@ -302,7 +307,7 @@ export async function POST(req: NextRequest) {
     const dirMember = dirCache.get(dispatchPhone)
     const currentCheckKey = `${dispatchPhone}|${candidateEmail}|${incomingName}`
     const ownership =
-      preCheckedPhoneKey && preCheckedPhoneKey === currentCheckKey
+      exactEmailUserExists || (preCheckedPhoneKey && preCheckedPhoneKey === currentCheckKey)
         ? { conflict: false }
         : await checkPhoneOwnershipConflict({
             phone: dispatchPhone,
