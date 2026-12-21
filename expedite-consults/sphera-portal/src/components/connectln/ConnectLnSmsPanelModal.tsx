@@ -62,6 +62,10 @@ export function ConnectLnSmsPanelModal({
     if (initialToPhone) setToPhone(initialToPhone)
     if (initialRecipientName) setRecipientName(initialRecipientName)
     void loadSmsLog()
+    const timer = window.setInterval(() => {
+      void loadSmsLog()
+    }, 8000)
+    return () => window.clearInterval(timer)
   }, [open, initialToPhone, initialRecipientName, loadSmsLog])
 
   if (!open) return null
