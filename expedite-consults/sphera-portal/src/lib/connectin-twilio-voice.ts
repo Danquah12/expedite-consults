@@ -38,7 +38,7 @@ if (!globalForVoice.__connectlnMemberPhonesCache) {
 function getTwilioAuth(): { accountSid: string; authHeader: string; callerId: string } | null {
   const accountSid = (process.env.TWILIO_ACCOUNT_SID || "").trim()
   const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
-  const callerId = formatE164Phone(process.env.TWILIO_PHONE_NUMBER || "+12402623543")
+  const callerId = formatE164Phone(process.env.TWILIO_PHONE_NUMBER || "+18333022830")
   if (!accountSid || !authToken) return null
   const authHeader = `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`
   return { accountSid, authHeader, callerId }

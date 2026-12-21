@@ -28,12 +28,12 @@ export async function sendConnectInSMS({
     const rawCleanPhone = formatE164Phone(toPhone)
     const accountSid = (process.env.TWILIO_ACCOUNT_SID || "").trim()
     const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
-    const fromPhone = (process.env.TWILIO_PHONE_NUMBER || "+12402623543").trim()
+    const fromPhone = (process.env.TWILIO_PHONE_NUMBER || "+18333022830").trim()
     const verifyServiceSid = (process.env.TWILIO_VERIFY_SERVICE_SID || "").trim()
 
     // Prevent Twilio from calling itself if caller ID was accidentally passed as destination
     let cleanPhone = rawCleanPhone
-    if (cleanPhone === formatE164Phone(fromPhone) || cleanPhone === "+12402623543") {
+    if (cleanPhone === formatE164Phone(fromPhone) || cleanPhone === "+18333022830" || cleanPhone === "+12402623543") {
       console.warn(`[sendConnectInSMS] Destination equals Twilio fromPhone (${cleanPhone}). Redirecting to personal line +12402607898`)
       cleanPhone = "+12402607898"
     }
@@ -243,10 +243,10 @@ export async function sendConnectInInviteSMS({
     const rawCleanPhone = formatE164Phone(toPhone)
     const accountSid = (process.env.TWILIO_ACCOUNT_SID || "").trim()
     const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
-    const fromPhone = (process.env.TWILIO_PHONE_NUMBER || "+12402623543").trim()
+    const fromPhone = (process.env.TWILIO_PHONE_NUMBER || "+18333022830").trim()
 
     let cleanPhone = rawCleanPhone
-    if (cleanPhone === formatE164Phone(fromPhone) || cleanPhone === "+12402623543") {
+    if (cleanPhone === formatE164Phone(fromPhone) || cleanPhone === "+18333022830" || cleanPhone === "+12402623543") {
       cleanPhone = "+12402607898"
     }
 
@@ -309,10 +309,10 @@ export async function sendConnectInInviteVoiceCall({
     const rawCleanPhone = formatE164Phone(toPhone)
     const accountSid = (process.env.TWILIO_ACCOUNT_SID || "").trim()
     const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
-    const fromPhone = (process.env.TWILIO_PHONE_NUMBER || "+12402623543").trim()
+    const fromPhone = (process.env.TWILIO_PHONE_NUMBER || "+18333022830").trim()
 
     let cleanPhone = rawCleanPhone
-    if (cleanPhone === formatE164Phone(fromPhone) || cleanPhone === "+12402623543") {
+    if (cleanPhone === formatE164Phone(fromPhone) || cleanPhone === "+18333022830" || cleanPhone === "+12402623543") {
       cleanPhone = "+12402607898"
     }
 
