@@ -147,9 +147,32 @@ export async function POST(req: NextRequest) {
 
     const dirMemberPre = normSubmittedPhone ? dirCache.get(normSubmittedPhone) : undefined
 
-    // On Sign In, never block an existing phone owner with a registration-only 409 conflict;
-    // password / 2FA OTP verification protects the account directly.
-    const preCheckedPhoneKey = ""
+    // Strict One-Phone-Per-Account Guard:
+    // Every phone number is uniquely attached to one ConnectLn account/name.
+    let preCheckedPhoneKey = ""
+    if (normSubmittedPhone && (!isPhoneInput || incomingName)) {
+      const preEmail = !isPhoneInput ? cleanTarget : ""
+      const preOwnership = await checkPhoneOwnershipConflict({
+        phone: normSubmittedPhone,
+        claimantEmail: preEmail || undefined,
+        claimantName: incomingName || undefined,
+        existingCache: dirCache,
+        skipRefresh: true,
+      })
+      preCheckedPhoneKey = `${normSubmittedPhone}|${preEmail}|${incomingName}`
+      if (preOwnership.conflict) {
+        return NextResponse.json(
+          {
+            error:
+              preOwnership.reason ||
+              "This phone number is already registered to another ConnectLn account. Each phone number is uniquely attached to one name — please change your phone number or use the matching registered name.",
+            code: "PHONE_ALREADY_IN_USE",
+            requiresPhoneChange: true,
+          },
+          { status: 409 }
+        )
+      }
+    }
 
     const handleFailedAttempt = async (
       reason: string,
@@ -274,8 +297,31 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Single-time phone validation policy: reuse cached dirCache to avoid duplicate network round-trips!
     const dirMember = dirCache.get(dispatchPhone)
-    void preCheckedPhoneKey
+    const currentCheckKey = `${dispatchPhone}|${candidateEmail}|${incomingName}`
+    const ownership =
+      preCheckedPhoneKey && preCheckedPhoneKey === currentCheckKey
+        ? { conflict: false }
+        : await checkPhoneOwnershipConflict({
+            phone: dispatchPhone,
+            claimantEmail: candidateEmail,
+            claimantName: incomingName,
+            existingCache: dirCache,
+            skipRefresh: true,
+          })
+    if (ownership.conflict) {
+      return NextResponse.json(
+        {
+          error:
+            ownership.reason ||
+            "This phone number is already registered to another ConnectLn account. Each phone number is uniquely attached to one name — please change your phone number or use the matching registered name.",
+          code: "PHONE_ALREADY_IN_USE",
+          requiresPhoneChange: true,
+        },
+        { status: 409 }
+      )
+    }
 
     if (!user.phone) {
       user.phone = dispatchPhone
