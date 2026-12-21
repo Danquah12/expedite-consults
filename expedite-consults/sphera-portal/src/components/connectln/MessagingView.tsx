@@ -18,6 +18,7 @@ import {
 } from '@/lib/b2b-messaging-data';
 import { PROFESSION_ENCLAVES } from '@/lib/connectin-professions';
 import { ScheduleMeetingModal, MeetingInvitee } from './ScheduleMeetingModal';
+import { ConnectLnSmsPanelModal } from './ConnectLnSmsPanelModal';
 import { NoctisAIInboxView } from './NoctisAIInboxView';
 import {
     NoctisMessageTranslatorInline,
@@ -476,6 +477,7 @@ export function MessagingView({
     const [typingEntity, setTypingEntity] = useState<string | null>(null);
     const [isLoadingThreads, setIsLoadingThreads] = useState(false);
     const [threadAutoTranslateLang, setThreadAutoTranslateLang] = useState<string>('');
+    const [showSmsConsoleModal, setShowSmsConsoleModal] = useState(false);
 
     // ConnectLn Mailbox Navigation Rail States (Inbox, AI Inbox, Starred, Snoozed, Important, Sent, Drafts, Purchases, Social, Updates, Forums, Promotions, Labels)
     const [workspaceMode, setWorkspaceMode] = useState<MessagingWorkspaceMode>(() => {
@@ -5242,6 +5244,20 @@ export function MessagingView({
                         </a>
                         <button
                             type="button"
+                            data-testid="open-twilio-sms-btn"
+                            onClick={() => {
+                                setShowNewMailSplitMenu(false);
+                                setShowSmsConsoleModal(true);
+                            }}
+                            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                            style={{ color: '#FFFFFF' }}
+                            title="Send & track Twilio SMS via verified +18333022830"
+                        >
+                            <span>💬</span>
+                            <span>SMS</span>
+                        </button>
+                        <button
+                            type="button"
                             data-testid="connectln-schedule-meeting-top-btn"
                             onClick={() => {
                                 setShowNewMailSplitMenu(false);
@@ -5321,6 +5337,18 @@ export function MessagingView({
                                 >
                                     <span>🕒</span>
                                     <span>Schedule Mail Delivery</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    data-testid="new-mail-send-sms-btn"
+                                    onClick={() => {
+                                        setShowNewMailSplitMenu(false);
+                                        setShowSmsConsoleModal(true);
+                                    }}
+                                    className="w-full px-3 py-2 text-left font-bold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer border-t border-slate-100"
+                                >
+                                    <span>💬</span>
+                                    <span>Send Twilio SMS</span>
                                 </button>
                                 <button
                                     type="button"
@@ -9276,6 +9304,12 @@ export function MessagingView({
                 onSendMarker={(marker) => {
                     void sendChatText(marker);
                 }}
+            />
+            <ConnectLnSmsPanelModal
+                open={showSmsConsoleModal}
+                onClose={() => setShowSmsConsoleModal(false)}
+                senderName={currentUser?.name || 'ConnectLn'}
+                initialRecipientName={activeThread?.title || ''}
             />
         </div>
     );
