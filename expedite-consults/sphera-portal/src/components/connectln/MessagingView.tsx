@@ -5251,7 +5251,7 @@ export function MessagingView({
                             }}
                             className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                             style={{ color: '#FFFFFF' }}
-                            title="Send & track Twilio SMS via verified +18333022830"
+                            title="Send & track SMS via +18333022830"
                         >
                             <span>💬</span>
                             <span>SMS</span>
@@ -5348,7 +5348,7 @@ export function MessagingView({
                                     className="w-full px-3 py-2 text-left font-bold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer border-t border-slate-100"
                                 >
                                     <span>💬</span>
-                                    <span>Send Twilio SMS</span>
+                                    <span>Send SMS</span>
                                 </button>
                                 <button
                                     type="button"

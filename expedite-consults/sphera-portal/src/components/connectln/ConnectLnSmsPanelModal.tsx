@@ -125,7 +125,7 @@ export function ConnectLnSmsPanelModal({
                   ConnectLn SMS Infrastructure
                 </h2>
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                  <CheckCircle2 className="h-3 w-3" /> Toll-Free Verified · {fromNumber}
+                  <CheckCircle2 className="h-3 w-3" /> Verified SMS · {fromNumber}
                 </span>
               </div>
               <p className="text-[11px] text-slate-500">
