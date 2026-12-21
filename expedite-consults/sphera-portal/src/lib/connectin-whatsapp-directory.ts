@@ -465,8 +465,8 @@ export async function checkPhoneOwnershipConflict(params: {
     const emailMatches = cHasRealEmail && oHasRealEmail && isSamePhoneOwnerEmail(oEmail, cEmail)
     const nameMatches = cHasRealName && oHasRealName && areCompatiblePersonNames(oName, cName)
 
-    // Same real email AND (either no conflicting name or compatible name) -> same account!
-    if (emailMatches && (!cHasRealName || !oHasRealName || nameMatches)) {
+    // Same real email -> same account owner (allow sign-in even if display name variation is entered)
+    if (emailMatches) {
       return { conflict: false }
     }
 
