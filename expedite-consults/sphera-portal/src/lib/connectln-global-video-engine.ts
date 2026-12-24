@@ -592,7 +592,6 @@ export const VERIFIED_PEERTUBE_EMBED_HOSTS = new Set<string>([
   "makertube.net",
   "tilvids.com",
   "video.blender.org",
-  "diode.zone",
   "spectra.video",
   "framatube.org",
   "peertube.tv",

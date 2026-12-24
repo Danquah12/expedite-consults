@@ -76,6 +76,8 @@ export function PostCreator({ user, onAddPost, incomingShareDraft, onClearIncomi
   const [videoBrandInput, setVideoBrandInput] = useState("ConnectLn")
   const [videoDurationInput, setVideoDurationInput] = useState("4:30")
   const [showMediaInput, setShowMediaInput] = useState(false)
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false)
+  const [videoUploadProgress, setVideoUploadProgress] = useState(0)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [publishNotice, setPublishNotice] = useState<string | null>(null)
 
@@ -251,10 +253,12 @@ export function PostCreator({ user, onAddPost, incomingShareDraft, onClearIncomi
     e.target.value = ""
   }
 
-  // Handle Video File Upload from Computer/Phone
-  const handleVideoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle Video File Upload from Computer/Phone (persistent chunked upload via /api/connectin/video-upload)
+  const handleVideoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    e.target.value = ""
     if (!file) return
+
     const objectUrl = URL.createObjectURL(file)
     setMediaKind('video')
     setMediaUrl(objectUrl)
@@ -263,7 +267,46 @@ export function PostCreator({ user, onAddPost, incomingShareDraft, onClearIncomi
     if (!videoTitleInput.trim()) {
       setVideoTitleInput(cleanName)
     }
-    e.target.value = ""
+
+    // Upload in 2MB chunks so videos up to ~50MB persist across all devices/sessions on Vercel
+    const CHUNK_SIZE = 2 * 1024 * 1024
+    const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE))
+    const uploadId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    setIsUploadingVideo(true)
+    setVideoUploadProgress(5)
+    setPublishNotice("Uploading video to ConnectLn cloud storage...")
+
+    try {
+      let persistentUrl = ""
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * CHUNK_SIZE
+        const end = Math.min(file.size, start + CHUNK_SIZE)
+        const fd = new FormData()
+        fd.append("chunk", file.slice(start, end))
+        fd.append("uploadId", uploadId)
+        fd.append("chunkIndex", String(i))
+        fd.append("totalChunks", String(totalChunks))
+        fd.append("contentType", file.type || "video/mp4")
+
+        const res = await fetch("/api/connectin/video-upload", {
+          method: "POST",
+          body: fd,
+        })
+        if (!res.ok) throw new Error("Upload failed")
+        const data = await res.json()
+        if (data?.url) persistentUrl = data.url
+        setVideoUploadProgress(Math.round(((i + 1) / totalChunks) * 100))
+      }
+      if (persistentUrl) {
+        setMediaUrl(persistentUrl)
+        setPublishNotice("✓ Video uploaded! Ready to post.")
+        setTimeout(() => setPublishNotice(null), 3500)
+      }
+    } catch {
+      setPublishNotice("Video upload failed — try a smaller clip under 50MB.")
+    } finally {
+      setIsUploadingVideo(false)
+    }
   }
 
   // Handle Document File Upload from Computer/Phone (.pdf, .docx, .pptx, .txt, .md, .csv)
@@ -363,6 +406,11 @@ export function PostCreator({ user, onAddPost, incomingShareDraft, onClearIncomi
         fileUrl: docFileUrl,
         fileSize: docFileSize || "420 KB"
       }
+    }
+
+    if (isUploadingVideo) {
+      setPublishNotice(`Video is still uploading (${videoUploadProgress}%) — please wait a moment.`)
+      return
     }
 
     const finalMedia: Post["media"] =

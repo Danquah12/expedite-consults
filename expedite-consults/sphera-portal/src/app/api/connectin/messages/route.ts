@@ -363,7 +363,16 @@ function getThreadsForEnclaveMerged(
         bilateralThreads.map((t) => normalizeParticipantKey(t.title))
     );
 
-    const baseThreads = getEnclaveB2BThreads(enclave);
+    const cleanEmail = (viewerEmail || '').trim().toLowerCase();
+    const isPublicRegisteredMember =
+        Boolean(cleanEmail) &&
+        !cleanEmail.endsWith('@connectin.app') &&
+        !cleanEmail.endsWith('@connectln.app') &&
+        !cleanEmail.endsWith('@connectln.demo') &&
+        !cleanEmail.endsWith('@connectin.phone') &&
+        cleanEmail !== 'kasiedu@expedite-consults.com' &&
+        cleanEmail !== 'asiedudanquah@gmail.com';
+    const baseThreads = isPublicRegisteredMember ? [] : getEnclaveB2BThreads(enclave);
     const custom =
         enclave === 'all'
             ? Object.values(customThreadsByEnclave).flat()

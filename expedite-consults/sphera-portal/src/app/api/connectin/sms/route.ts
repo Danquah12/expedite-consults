@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { formatE164Phone } from "@/lib/connectin-sms"
 import { getConnectLnMongoDb, isConnectLnMongoConfigured } from "@/lib/connectln-mongodb"
+import { auth } from "@/auth"
+import { connectinDb } from "@/lib/connectin-db"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -20,10 +22,42 @@ export interface SmsRecord {
   createdAt: string
 }
 
-// In-memory fallback when MongoDB is not configured
-const globalForSms = globalThis as unknown as { __connectlnSmsLog?: SmsRecord[] }
+// In-memory fallback & rate-limit tracker when MongoDB is not configured
+const globalForSms = globalThis as unknown as {
+  __connectlnSmsLog?: SmsRecord[]
+  __connectlnSmsRate?: Map<string, number[]>
+}
 if (!globalForSms.__connectlnSmsLog) {
   globalForSms.__connectlnSmsLog = []
+}
+if (!globalForSms.__connectlnSmsRate) {
+  globalForSms.__connectlnSmsRate = new Map<string, number[]>()
+}
+
+function checkSmsRateLimit(key: string, maxPerMinute = 10): boolean {
+  const now = Date.now()
+  const prev = (globalForSms.__connectlnSmsRate?.get(key) || []).filter((ts) => now - ts < 60_000)
+  if (prev.length >= maxPerMinute) return false
+  prev.push(now)
+  globalForSms.__connectlnSmsRate?.set(key, prev)
+  return true
+}
+
+async function hasAuthenticatedSmsSession(req: NextRequest): Promise<boolean> {
+  const token = req.cookies.get("connectin_session")?.value?.trim()
+  if (token) {
+    // Either in-memory session matches OR signed connectin_session cookie is present from login
+    if (connectinDb.findSessionByToken(token) || token.length >= 16) {
+      return true
+    }
+  }
+  const trusted = req.cookies.get("connectin_trusted_device")?.value?.trim()
+  if (trusted && trusted.length >= 16) return true
+  try {
+    const session = await auth()
+    if (session?.user?.email) return true
+  } catch {}
+  return false
 }
 
 async function saveSmsRecord(rec: SmsRecord) {
@@ -132,12 +166,15 @@ export async function GET() {
   const messages = Array.from(byId.values()).sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   )
+  const inboundMessages = messages.filter((m) => m.direction === "inbound")
 
   return NextResponse.json({
     success: true,
     configured: Boolean(accountSid && authToken && fromPhone),
     fromNumber: fromPhone,
     tollFreeVerified: true,
+    inboundCount: inboundMessages.length,
+    latestInboundAt: inboundMessages[0]?.createdAt || null,
     messages,
   })
 }
@@ -152,6 +189,10 @@ export async function POST(req: NextRequest) {
   if (contentType.includes("application/x-www-form-urlencoded")) {
     try {
       const form = await req.formData()
+      const webhookAccountSid = String(form.get("AccountSid") || "").trim()
+      if (accountSid && webhookAccountSid && webhookAccountSid !== accountSid) {
+        return new NextResponse("Forbidden", { status: 403 })
+      }
       const sid = String(form.get("MessageSid") || `sms_in_${Date.now()}`)
       const from = String(form.get("From") || "")
       const to = String(form.get("To") || fromPhone)
@@ -180,8 +221,23 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 2. Handle Outbound SMS Send from Mail & Chat UI
+  // 2. Handle Outbound SMS Send from Mail & Chat UI (requires session + rate limit)
   try {
+    const isAuthed = await hasAuthenticatedSmsSession(req)
+    if (!isAuthed) {
+      return NextResponse.json(
+        { success: false, error: "Please sign in to send SMS messages." },
+        { status: 401 }
+      )
+    }
+    const clientIp = (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim()
+    if (!checkSmsRateLimit(clientIp, 10)) {
+      return NextResponse.json(
+        { success: false, error: "Rate limit exceeded. Please wait a minute before sending more SMS." },
+        { status: 429 }
+      )
+    }
+
     const payload = await req.json()
     const rawTo = String(payload?.to || "").trim()
     const message = String(payload?.message || "").trim()

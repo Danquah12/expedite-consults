@@ -478,6 +478,34 @@ export function MessagingView({
     const [isLoadingThreads, setIsLoadingThreads] = useState(false);
     const [threadAutoTranslateLang, setThreadAutoTranslateLang] = useState<string>('');
     const [showSmsConsoleModal, setShowSmsConsoleModal] = useState(false);
+    const [unreadInboundSmsCount, setUnreadInboundSmsCount] = useState(0);
+
+    useEffect(() => {
+        let cancelled = false;
+        const syncInboundBadge = async () => {
+            try {
+                const res = await fetch('/api/connectin/sms', { cache: 'no-store' });
+                if (!res.ok || cancelled) return;
+                const data = await res.json();
+                const msgs = Array.isArray(data?.messages) ? data.messages : [];
+                const lastSeen = typeof window !== 'undefined'
+                    ? Number(localStorage.getItem('connectln_sms_last_seen_ms') || '0')
+                    : 0;
+                const unread = msgs.filter(
+                    (m: any) => m?.direction === 'inbound' && new Date(m.createdAt).getTime() > lastSeen
+                ).length;
+                if (!cancelled) setUnreadInboundSmsCount(unread);
+            } catch {}
+        };
+        void syncInboundBadge();
+        const iv = window.setInterval(() => {
+            void syncInboundBadge();
+        }, 20000);
+        return () => {
+            cancelled = true;
+            window.clearInterval(iv);
+        };
+    }, [showSmsConsoleModal]);
 
     // ConnectLn Mailbox Navigation Rail States (Inbox, AI Inbox, Starred, Snoozed, Important, Sent, Drafts, Purchases, Social, Updates, Forums, Promotions, Labels)
     const [workspaceMode, setWorkspaceMode] = useState<MessagingWorkspaceMode>(() => {
@@ -5247,14 +5275,26 @@ export function MessagingView({
                             data-testid="open-twilio-sms-btn"
                             onClick={() => {
                                 setShowNewMailSplitMenu(false);
+                                if (typeof window !== 'undefined') {
+                                    localStorage.setItem('connectln_sms_last_seen_ms', String(Date.now()));
+                                }
+                                setUnreadInboundSmsCount(0);
                                 setShowSmsConsoleModal(true);
                             }}
-                            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer relative"
                             style={{ color: '#FFFFFF' }}
                             title="Send & track SMS via +18333022830"
                         >
                             <span>💬</span>
                             <span>SMS</span>
+                            {unreadInboundSmsCount > 0 && (
+                                <span
+                                    data-testid="sms-unread-badge"
+                                    className="ml-0.5 rounded-full bg-rose-500 px-1.5 py-0.2 text-[10px] font-extrabold text-white"
+                                >
+                                    {unreadInboundSmsCount}
+                                </span>
+                            )}
                         </button>
                         <button
                             type="button"
