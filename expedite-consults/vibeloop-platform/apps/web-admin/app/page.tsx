@@ -50,6 +50,12 @@ import type { EmailInvitePreset } from './components/EmailInviteStudio';
 import { drawOfficialVibeLoopCornerWatermark } from '@/lib/vibeloop-branded-share';
 import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
+import { stageVideoForAiRemix } from '@/lib/video-remix-and-viral-share';
+import {
+  getTopViewerAffinityTags,
+  rankVideosByViewerWatchAffinity,
+  recordViewerWatchTelemetry,
+} from '@/lib/watch-time-recommender';
 import {
   attachYouTubeTelemetryListener,
   buildYouTubeEmbedUrl,
@@ -641,6 +647,16 @@ export default function VibeLoopWebFeedPage() {
       setVlView(initialView);
     }
 
+    const remixVideoId = sp.get('remix') || '';
+    if (remixVideoId) {
+      stageVideoForAiRemix({
+        id: remixVideoId,
+        caption: sp.get('title') || 'VibeLoop Featured Video',
+        creatorUsername: sp.get('ref') || 'vibeloop',
+      });
+      setVlView('ai_studio');
+    }
+
     const checkoutStatus = sp.get('checkout');
     const checkoutSid = sp.get('session_id') || '';
     if (checkoutStatus === 'success' && checkoutSid.startsWith('cs_')) {
@@ -651,24 +667,62 @@ export default function VibeLoopWebFeedPage() {
         (sp.toString() ? `?${sp.toString()}` : '') +
         window.location.hash;
       window.history.replaceState({}, '', cleaned);
-      fetch(`/api/v1/market?view=delivery_verify&session_id=${encodeURIComponent(checkoutSid)}`, {
-        cache: 'no-store',
-      })
-        .then((r) => r.json().catch(() => ({})))
-        .then((d) => {
-          if (d?.ok && d?.delivery_booking?.bookingCode) {
-            try {
-              localStorage.setItem('vlBazaarDeliveryCode', d.delivery_booking.bookingCode);
-            } catch {}
-            setVlView('bazaar_eat');
-            notify(`✅ Payment verified! Bazaar Delivery ${d.delivery_booking.bookingCode} is live.`);
-          } else if (d?.ok) {
-            setVlView('orders_saved');
-            const ordNo = d?.order?.orderNumber ? `#${d.order.orderNumber} ` : '';
-            notify(`✅ Payment verified via Stripe! Order ${ordNo}confirmed.`);
-          }
+
+      let pendingStudioRaw: string | null = null;
+      try {
+        pendingStudioRaw = localStorage.getItem('vl_pending_studio_checkout_v1');
+      } catch {}
+
+      if (pendingStudioRaw) {
+        let pendingPlanId = 'creator_pro';
+        try {
+          const parsedPending = JSON.parse(pendingStudioRaw);
+          if (parsedPending?.planId) pendingPlanId = String(parsedPending.planId);
+          localStorage.removeItem('vl_pending_studio_checkout_v1');
+        } catch {}
+
+        setVlView('ai_studio');
+        fetch('/api/v1/ai/studio-billing', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'verify_and_activate',
+            sessionId: checkoutSid,
+            planId: pendingPlanId,
+          }),
         })
-        .catch(() => {});
+          .then((r) => r.json().catch(() => ({})))
+          .then((d) => {
+            if (d?.ok) {
+              window.dispatchEvent(new CustomEvent('vl:studio-billing-updated'));
+              notify(
+                `🎉 Stripe payment verified! ${d.activatedOffer?.title || 'VibeLoop AI Studio Pass'} is now active!`
+              );
+            } else {
+              notify(d?.error || 'Verifying your Studio Stripe payment…');
+            }
+          })
+          .catch(() => {});
+      } else {
+        fetch(`/api/v1/market?view=delivery_verify&session_id=${encodeURIComponent(checkoutSid)}`, {
+          cache: 'no-store',
+        })
+          .then((r) => r.json().catch(() => ({})))
+          .then((d) => {
+            if (d?.ok && d?.delivery_booking?.bookingCode) {
+              try {
+                localStorage.setItem('vlBazaarDeliveryCode', d.delivery_booking.bookingCode);
+              } catch {}
+              setVlView('bazaar_eat');
+              notify(`✅ Payment verified! Bazaar Delivery ${d.delivery_booking.bookingCode} is live.`);
+            } else if (d?.ok) {
+              setVlView('orders_saved');
+              const ordNo = d?.order?.orderNumber ? `#${d.order.orderNumber} ` : '';
+              notify(`✅ Payment verified via Stripe! Order ${ordNo}confirmed.`);
+            }
+          })
+          .catch(() => {});
+      }
     } else if (checkoutStatus === 'cancelled') {
       sp.delete('checkout');
       sp.delete('order');
@@ -728,8 +782,9 @@ export default function VibeLoopWebFeedPage() {
       .catch(() => {});
 
     // 3. Feed resolves independently and updates video stage as soon as ready
+    const topAffTags = mode === 'for_you' && !search ? getTopViewerAffinityTags(5).join(',') : '';
     const feedRes = await fetch(
-      `/api/v1/feed?mode=${mode}&q=${encodeURIComponent(search)}&clientId=${encodeURIComponent(cid)}&tabSid=${encodeURIComponent(tabSid)}`,
+      `/api/v1/feed?mode=${mode}&q=${encodeURIComponent(search)}&clientId=${encodeURIComponent(cid)}&tabSid=${encodeURIComponent(tabSid)}${topAffTags ? `&affinityTags=${encodeURIComponent(topAffTags)}` : ''}`,
       { cache: 'no-store' }
     )
       .then((r) => r.json())
@@ -795,12 +850,18 @@ export default function VibeLoopWebFeedPage() {
                 return aScore - bScore;
               });
               loadedVideos = [
-                ...declusterVideoRegionsAndCreators([hero, ...rest.map((r) => r.v)]),
+                ...declusterVideoRegionsAndCreators(
+                  rankVideosByViewerWatchAffinity([hero, ...rest.map((r) => r.v)], 1)
+                ),
                 ...watched,
                 ...adOnlyPool,
               ];
             } else {
-              loadedVideos = [...unwatched, ...watched, ...adOnlyPool];
+              loadedVideos = [
+                ...declusterVideoRegionsAndCreators(rankVideosByViewerWatchAffinity(unwatched, 1)),
+                ...watched,
+                ...adOnlyPool,
+              ];
             }
           }
         }
@@ -1363,6 +1424,37 @@ export default function VibeLoopWebFeedPage() {
     tvAdBreakCountForMovieRef.current = 0;
     tvAdResumeTimeRef.current = 0;
   }, [current?.id]);
+
+  // Watch-Time & Retention Telemetry Tracker (records real watch duration & completion % when switching clips)
+  const watchTelemetrySnapRef = useRef<{ video: any; startedAtMs: number; maxElapsedSec: number } | null>(null);
+  useEffect(() => {
+    if (watchTelemetrySnapRef.current && watchTelemetrySnapRef.current.video?.id !== current?.id) {
+      const prev = watchTelemetrySnapRef.current;
+      const wallSec = (Date.now() - prev.startedAtMs) / 1000;
+      const effectiveWatchSec = Math.max(prev.maxElapsedSec, Math.min(wallSec, 180));
+      recordViewerWatchTelemetry({
+        video: prev.video,
+        watchSeconds: effectiveWatchSec,
+        durationSeconds: Number(prev.video?.duration || 25),
+      });
+    }
+    if (current?.id && vlView === 'for_you') {
+      watchTelemetrySnapRef.current = {
+        video: current,
+        startedAtMs: Date.now(),
+        maxElapsedSec: 0,
+      };
+    }
+  }, [current?.id, vlView]);
+
+  useEffect(() => {
+    if (watchTelemetrySnapRef.current && watchTelemetrySnapRef.current.video?.id === current?.id) {
+      watchTelemetrySnapRef.current.maxElapsedSec = Math.max(
+        watchTelemetrySnapRef.current.maxElapsedSec,
+        clipElapsedSec
+      );
+    }
+  }, [clipElapsedSec, current?.id]);
 
   // Guarantee native MP4 video auto-starts immediately when advancing to the next video in For You
   useEffect(() => {
@@ -8229,6 +8321,37 @@ export default function VibeLoopWebFeedPage() {
                     preload="auto"
                   />
                 )}
+                {/* Hidden Next-Clip Instant MP4 Preloader (<0.3s zero-blank transition on mobile & desktop!) */}
+                {!tvAdBreakActive &&
+                  videos.length > 1 &&
+                  (() => {
+                    const nextVid = videos[(activeIndex + 1) % videos.length];
+                    const nextUrl = String(nextVid?.videoUrl || '');
+                    const isNativeMp4 =
+                      nextUrl &&
+                      !extractYouTubeId(nextUrl) &&
+                      !/vimeo\.com/i.test(nextUrl);
+                    if (!isNativeMp4 || nextVid?.id === current?.id) return null;
+                    return (
+                      <video
+                        key={`preload-next-${nextVid.id}`}
+                        data-vl-next-preloader="true"
+                        src={nextUrl}
+                        preload="auto"
+                        muted
+                        playsInline
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          width: 1,
+                          height: 1,
+                          opacity: 0,
+                          pointerEvents: 'none',
+                          left: -9999,
+                        }}
+                      />
+                    );
+                  })()}
                 {!extractYouTubeId(current.videoUrl) && (
                 <div
                   style={
@@ -9633,6 +9756,41 @@ export default function VibeLoopWebFeedPage() {
                       <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
                     </svg>
                     <span style={{ fontSize: 12, fontWeight: 700 }}>{current.sharesCount || 0}</span>
+                  </button>
+
+                  {/* 5a. ✨ Remix This Video in VibeLoop AI Creator Studio */}
+                  <button
+                    type="button"
+                    data-vl-foryou-remix-btn="true"
+                    onClick={() => {
+                      stageVideoForAiRemix(current);
+                      recordViewerWatchTelemetry({
+                        video: current,
+                        watchSeconds: Math.max(12, clipElapsedSec),
+                        durationSeconds: Number(current.duration || 30),
+                        remixed: true,
+                        syncServer: false,
+                      });
+                      setVlView('ai_studio');
+                      notify('✨ Loaded into AI Creator Studio — customize & produce your remix!');
+                    }}
+                    style={{
+                      ...actionIconBtn,
+                      color: '#DDD6FE',
+                    }}
+                    title="Remix this video in VibeLoop AI Creator Studio"
+                    aria-label="Remix video with AI"
+                  >
+                    <span
+                      style={{
+                        fontSize: 19,
+                        lineHeight: 1,
+                        filter: 'drop-shadow(0 0 8px rgba(167, 139, 250, 0.65))',
+                      }}
+                    >
+                      ✨
+                    </span>
+                    <span style={{ fontSize: 11, fontWeight: 800, color: '#DDD6FE' }}>Remix</span>
                   </button>
 
                   {/* 5b. Email External Invite (in Widescreen TV Dock) */}

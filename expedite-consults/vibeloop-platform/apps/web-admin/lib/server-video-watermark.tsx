@@ -16,7 +16,7 @@ import {
 
 const execFileAsync = promisify(execFile);
 
-export const OFFICIAL_WATERMARK_VERSION = 7;
+export const OFFICIAL_WATERMARK_VERSION = 8;
 
 function resolveFfmpegBinary(): string | null {
   const exe = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
@@ -89,30 +89,30 @@ export async function renderOfficialWatermarkBadgePng(creatorUsername: string): 
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
           <span
             style={{
-              fontSize: '18px',
+              fontSize: '16.5px',
               fontWeight: 900,
               color: '#FFFFFF',
               lineHeight: 1.08,
               letterSpacing: '-0.3px',
             }}
           >
-            VibeLoop · ConnectLn
+            VibeLoop AI · noctis.social
           </span>
           <span
             style={{
-              fontSize: '12.5px',
+              fontSize: '12px',
               fontWeight: 800,
               color: '#5EEAD4',
               marginTop: '3px',
               lineHeight: 1.05,
             }}
           >
-            {cleanHandle}
+            {cleanHandle} · ✨ Create Free
           </span>
         </div>
       </div>
     ),
-    { width: 320, height: 76 }
+    { width: 348, height: 76 }
   );
   return Buffer.from(await img.arrayBuffer());
 }

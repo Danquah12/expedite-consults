@@ -9,12 +9,24 @@
         }
       ],
       "maxDuration": 60
+    },
+    "app/api/schedules/daily-ai-originals/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ],
+      "maxDuration": 60
     }
   },
   "schedules": {
     "daily-video-sync": {
       "schedule": "0 6 * * *",
       "function": "api/schedules/daily-video-sync"
+    },
+    "daily-ai-originals": {
+      "schedule": "30 7 * * *",
+      "function": "api/schedules/daily-ai-originals"
     }
   }
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { metric } from '@vercel/functions';
 import { put } from '@vercel/blob';
 import fs, { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -1777,7 +1778,27 @@ export async function POST(req: NextRequest) {
       : ` #aicreatorstudio #aivideo #vibeloop${catHash}`;
     const caption = rawCaption.includes('#') ? rawCaption : `${rawCaption}${suffixTags}`;
     const hashtags = extractHashtags(caption);
-    const id = `vid-ai-${randomUUID().slice(0, 8)}`;
+
+    // Business Ad Boost Commercials (`promoteAsPlatformAd: true`) automatically enter live VibeLoop ad pods!
+    const promoteAsAd = Boolean(body.promoteAsPlatformAd && body.adProductTitle);
+    const id = promoteAsAd
+      ? `vid-ai-sell-${randomUUID().slice(0, 8)}`
+      : `vid-ai-${randomUUID().slice(0, 8)}`;
+    const adPrice = Math.max(0, Number(body.adProductPriceUsd || 29.99));
+    const linkedProduct = promoteAsAd
+      ? {
+          id: `ai-biz-${id}`,
+          title: String(body.adProductTitle).trim().slice(0, 90),
+          priceUsd: adPrice,
+          priceDisplay: adPrice > 0 ? `$${adPrice.toFixed(2)}` : 'Learn More',
+          imageUrl: String(body.coverUrl || '/media/new-arrival-sphera-bazaar-cover.jpg'),
+          ctaText: String(body.adCtaText || 'Shop →'),
+          brand: `@${creatorUsername} · VibeLoop Business`,
+          pillarBadge: '🚀 Featured Business Ad',
+          sku: id.toUpperCase(),
+          adPillar: 'bazaar',
+        }
+      : undefined;
 
     db.videos.unshift({
       id,
@@ -1800,6 +1821,7 @@ export async function POST(req: NextRequest) {
       bookmarksCount: 0,
       sharesCount: 0,
       soundTrackId: 'original',
+      ...(linkedProduct ? { linkedProduct } : {}),
       captions: generateTimedCaptions(String(body.voiceoverText || caption), duration),
       createdAt: new Date().toISOString(),
     } as any);
@@ -2052,12 +2074,20 @@ export async function POST(req: NextRequest) {
 
     const data = await createRes.json().catch(() => ({}));
     if (!createRes.ok) {
+      metric('ai_video.generation_started', 1, {
+        outcome: 'error',
+        category: String(category || 'cinematic_lifestyle'),
+      });
       return NextResponse.json(
         { error: data?.error?.message || `Gemini video request failed (${createRes.status})` },
         { status: createRes.status }
       );
     }
 
+    metric('ai_video.generation_started', 1, {
+      outcome: 'success',
+      category: String(category || 'cinematic_lifestyle'),
+    });
     const id = String(data.id || '');
     const status = String(data.status || 'queued').toLowerCase();
 

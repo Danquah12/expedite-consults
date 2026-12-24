@@ -31,6 +31,7 @@ import {
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
 import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
+import { stageVideoForAiRemix } from '@/lib/video-remix-and-viral-share';
 import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from './VibeLoopThreeProductOutroGrid';
 import { VibeLoopStageShowcaseSpot } from './VibeLoopStageShowcaseSpot';
@@ -3491,6 +3492,27 @@ export function VibeLoopTubeHub({
                     </button>
                     <button
                       type="button"
+                      data-vl-tube-remix-btn="true"
+                      onClick={() => {
+                        stageVideoForAiRemix(activeVideo);
+                        onNotify('✨ Loaded video into VibeLoop AI Creator Studio — customize & produce your remix!');
+                        onSelectView('ai_studio');
+                      }}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        border: '1px solid rgba(129, 140, 248, 0.65)',
+                        background: 'linear-gradient(90deg, rgba(99, 102, 241, 0.24), rgba(16, 185, 129, 0.22))',
+                        color: '#E0E7FF',
+                        fontSize: 11.5,
+                        fontWeight: 900,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ✨ Remix
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         const shareUrl = `${window.location.origin}/v/${encodeURIComponent(activeVideo.id)}`;
                         navigator.clipboard?.writeText(shareUrl).catch(() => {});
@@ -3870,6 +3892,27 @@ export function VibeLoopTubeHub({
                           }}
                         >
                           ▶ Watch
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            stageVideoForAiRemix(v);
+                            onNotify('✨ Loaded into AI Creator Studio for remixing!');
+                            onSelectView('ai_studio');
+                          }}
+                          title="Remix this video in AI Creator Studio"
+                          style={{
+                            padding: '6px 9px',
+                            borderRadius: 8,
+                            border: '1px solid rgba(129, 140, 248, 0.5)',
+                            background: 'rgba(99, 102, 241, 0.16)',
+                            color: '#C7D2FE',
+                            fontSize: 11.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ✨
                         </button>
                         <button
                           type="button"

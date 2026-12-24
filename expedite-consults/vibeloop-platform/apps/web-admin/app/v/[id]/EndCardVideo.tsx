@@ -1268,6 +1268,20 @@ export default function EndCardVideo({
                   ↻ Replay
                 </button>
                 <Link
+                  href={`/?view=ai_studio&remix=${encodeURIComponent(videoId)}`}
+                  style={{
+                    padding: '9px 18px',
+                    borderRadius: 10,
+                    background: 'linear-gradient(90deg, #10B981, #059669)',
+                    color: '#03251E',
+                    fontWeight: 900,
+                    fontSize: 13,
+                    textDecoration: 'none',
+                  }}
+                >
+                  ✨ Remix This Video Free →
+                </Link>
+                <Link
                   href={`/?v=${encodeURIComponent(videoId)}`}
                   style={{
                     padding: '9px 18px',

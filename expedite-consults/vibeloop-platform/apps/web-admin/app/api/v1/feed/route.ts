@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { metric } from '@vercel/functions';
 import {
   extractHashtags,
   generateTimedCaptions,
@@ -40,6 +41,7 @@ import {
   resolveRequestViewerSession,
 } from '@/lib/session-feed-permutation';
 import { verifyYouTubeEmbeddableAndDuration } from '@/lib/global-daily-video-sync';
+import { ensureSeededDailyOriginalsInDb } from '@/lib/daily-ai-originals-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,9 +58,15 @@ export async function GET(req: NextRequest) {
   const viewerLikeKey = session?.sub || guestClientId || viewerSession.sessionId;
 
   const db = await readDbAsync();
+  ensureSeededDailyOriginalsInDb(db);
   if (session) {
     ensureSessionAccount(db, session);
   }
+  const affinityTagsParam = (req.nextUrl.searchParams.get('affinityTags') || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s.length >= 3)
+    .slice(0, 6);
   let allItems = buildFeedForViewer(db, session?.sub || null, mode, q);
   if (onlyVideoId) {
     allItems = allItems.filter((it) => it.id === onlyVideoId);
@@ -469,6 +477,23 @@ export async function GET(req: NextRequest) {
     };
   });
 
+  // Watch-Time & Engagement Affinity Boost: surface high-retention videos matching viewer's watched topics while preserving diversity
+  if (mode === 'for_you' && !q.trim() && !onlyVideoId && affinityTagsParam.length > 0 && allItems.length > 4) {
+    const firstHero = allItems[0];
+    const rest = allItems.slice(1).map((it, idx) => {
+      const hay = `${it.caption || ''} ${(it.hashtags || []).join(' ')}`.toLowerCase();
+      let matches = 0;
+      for (const tag of affinityTagsParam) {
+        if (hay.includes(tag)) matches++;
+      }
+      const retentionBonus = Number(it.completionRate || 0.7) >= 0.8 ? 1.2 : 0;
+      const rankKey = idx - Math.min(5, matches * 2.1 + (matches > 0 ? retentionBonus : 0));
+      return { it, rankKey };
+    });
+    rest.sort((a, b) => a.rankKey - b.rankKey);
+    allItems = [firstHero, ...declusterAdjacentCreators(rest.map((r) => r.it))];
+  }
+
   if (cursorParam !== null || limitParam !== null) {
     const cursor = Math.max(0, parseInt(cursorParam || '0', 10) || 0);
     const limit = Math.min(900, Math.max(1, parseInt(limitParam || '10', 10) || 10));
@@ -519,6 +544,9 @@ export async function POST(req: NextRequest) {
           Number((vid as any).vlrWatchSecondsTotal || 0) + addWatchSec;
       }
       await writeDbAsync(db);
+      metric('feed.watch_logged', 1, {
+        outcome: hasRatio && ratio >= 0.7 ? 'high_retention' : 'standard',
+      });
     }
     return NextResponse.json({ logged: true });
   }

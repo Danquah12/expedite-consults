@@ -4,6 +4,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DescribeAndSellPanel } from './DescribeAndSellPanel';
 import { VibeLoopOriginalsStudio } from './VibeLoopOriginalsStudio';
 import type { VlViewMode } from './VibeLoopWorkspace';
+import {
+  AI_REMIX_STORAGE_KEY,
+  buildViralCrossPostLinks,
+  type StagedAiRemixPayload,
+} from '@/lib/video-remix-and-viral-share';
 
 export type CreatorCategoryId =
   | 'cinematic_lifestyle'
@@ -78,6 +83,49 @@ interface StudioQuotaState {
   videosGeneratedToday: number;
   dailyCreditCap: number;
   remainingCreditsToday: number;
+}
+
+interface StudioEntitlementState {
+  tier: 'free' | 'creator_pro' | 'business_ad_boost';
+  tierLabel: string;
+  expiresAt: string | null;
+  walletCredits: number;
+  unlocksCleanMaster: boolean;
+  unlocks1080p: boolean;
+  adBoostEnabled: boolean;
+}
+
+interface StudioOfferCard {
+  id: 'creator_pro' | 'business_ad_boost' | 'credits_1200' | 'credits_3600';
+  title: string;
+  priceUsd: number;
+  kind: 'pass' | 'credits';
+  dailyCapCredits?: number;
+  bonusCredits: number;
+  durationDays?: number;
+  unlocksCleanMaster: boolean;
+  unlocks1080p: boolean;
+  unlocksAdPodBoost: boolean;
+  badge: string;
+  features: string[];
+}
+
+interface DailyOriginalsChannelItem {
+  id: string;
+  title: string;
+  handle: string;
+  category: CreatorCategoryId;
+  cadenceLabel: string;
+  tagline: string;
+  latestEpisode?: {
+    id: string;
+    title: string;
+    videoUrl: string;
+    coverUrl: string;
+    duration: number;
+    publishedAt: string;
+    sampleRemixPrompt: string;
+  };
 }
 
 const QUICK_WORKFLOW_LAUNCHERS: Array<{
@@ -396,9 +444,19 @@ export function AiVideoSellOrdersStudio({
   const [publishCaption, setPublishCaption] = useState<string>('');
   const [showKlingPrompts, setShowKlingPrompts] = useState<boolean>(false);
 
-  // Spending Controls & Quota State
+  // Spending Controls, Stripe Entitlements, Remix & Daily Originals State
   const [quota, setQuota] = useState<StudioQuotaState | null>(null);
   const [updatingCap, setUpdatingCap] = useState<boolean>(false);
+  const [entitlement, setEntitlement] = useState<StudioEntitlementState | null>(null);
+  const [studioOffers, setStudioOffers] = useState<StudioOfferCard[]>([]);
+  const [showUpgradeDrawer, setShowUpgradeDrawer] = useState<boolean>(false);
+  const [checkoutEmail, setCheckoutEmail] = useState<string>('');
+  const [checkoutBusyPlan, setCheckoutBusyPlan] = useState<string>('');
+  const [stagedRemix, setStagedRemix] = useState<StagedAiRemixPayload | null>(null);
+  const [promoteAsPlatformAd, setPromoteAsPlatformAd] = useState<boolean>(false);
+  const [adProductTitle, setAdProductTitle] = useState<string>('');
+  const [adProductPriceUsd, setAdProductPriceUsd] = useState<string>('29.99');
+  const [dailyChannels, setDailyChannels] = useState<DailyOriginalsChannelItem[]>([]);
 
   // Storyboard & Generation State
   const [planning, setPlanning] = useState<boolean>(false);
@@ -489,10 +547,118 @@ export function AiVideoSellOrdersStudio({
       })
       .catch(() => {});
 
+    // Fetch live Stripe Studio Pass & Credit Pack entitlements + offers
+    const loadBilling = () => {
+      fetch('/api/v1/ai/studio-billing', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d?.entitlement) setEntitlement(d.entitlement);
+          if (Array.isArray(d?.offers)) setStudioOffers(d.offers);
+        })
+        .catch(() => {});
+    };
+    loadBilling();
+
+    // Pre-fill checkout email from cached session if available
+    try {
+      const cachedSess = JSON.parse(localStorage.getItem('vl_cached_session_v1') || '{}');
+      if (cachedSess?.user?.email) setCheckoutEmail(String(cachedSess.user.email));
+    } catch {}
+
+    // Fetch 8 Automated Daily AI Originals Channels
+    fetch('/api/v1/ai/daily-originals', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.channels)) setDailyChannels(d.channels);
+      })
+      .catch(() => {});
+
+    // Hydrate any staged "✨ Remix This Video" payload from For You, VL Tube, or /v/[id]
+    const applyRemixPayload = (payload: StagedAiRemixPayload | null) => {
+      if (!payload || !payload.prompt) return;
+      setSubTab('ai_video');
+      setStagedRemix(payload);
+      setCategory(payload.category || 'cinematic_lifestyle');
+      setAspectRatio(payload.aspectRatio || '9:16');
+      setDuration(Number(payload.duration || 60));
+      setPrompt(payload.prompt);
+      setStoryboardPlan(null);
+      if (payload.referenceImageUrl) {
+        setPhotoDataUrl(payload.referenceImageUrl);
+        setPhotoFileName('Remix Reference Frame');
+        setPhotoRole('reference');
+      }
+      try {
+        sessionStorage.removeItem(AI_REMIX_STORAGE_KEY);
+      } catch {}
+    };
+
+    try {
+      const rawRemix = sessionStorage.getItem(AI_REMIX_STORAGE_KEY);
+      if (rawRemix) {
+        applyRemixPayload(JSON.parse(rawRemix));
+      }
+    } catch {}
+
+    const onOpenRemix = (ev: Event) => {
+      const detail = (ev as CustomEvent<StagedAiRemixPayload>).detail;
+      if (detail) applyRemixPayload(detail);
+    };
+    const onBillingUpdated = () => {
+      loadBilling();
+      fetch('/api/v1/ai/generate-video', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d?.quota) setQuota(d.quota);
+        })
+        .catch(() => {});
+    };
+
+    window.addEventListener('vl:open-ai-remix', onOpenRemix as EventListener);
+    window.addEventListener('vl:studio-billing-updated', onBillingUpdated);
+
     return () => {
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+      window.removeEventListener('vl:open-ai-remix', onOpenRemix as EventListener);
+      window.removeEventListener('vl:studio-billing-updated', onBillingUpdated);
     };
   }, []);
+
+  const handleStartStripeStudioCheckout = async (
+    planId: 'creator_pro' | 'business_ad_boost' | 'credits_1200' | 'credits_3600'
+  ) => {
+    const email = checkoutEmail.trim();
+    if (!email || !email.includes('@')) {
+      onNotify('Enter your email address in the Upgrade drawer so Stripe can send your receipt & unlock instantly.');
+      return;
+    }
+    setCheckoutBusyPlan(planId);
+    try {
+      const res = await fetch('/api/v1/ai/studio-billing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create_checkout',
+          planId,
+          customerEmail: email,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d?.url) {
+        throw new Error(d?.error || 'Could not launch Stripe Checkout.');
+      }
+      try {
+        localStorage.setItem(
+          'vl_pending_studio_checkout_v1',
+          JSON.stringify({ planId, email, createdAt: Date.now() })
+        );
+      } catch {}
+      window.location.href = d.url;
+    } catch (err: any) {
+      onNotify(err?.message || 'Unable to start Stripe Checkout.');
+      setCheckoutBusyPlan('');
+    }
+  };
 
   const saveHistory = (next: GeneratedClipRecord[]) => {
     setHistory(next);
@@ -858,7 +1024,19 @@ export function AiVideoSellOrdersStudio({
     }
   };
 
+  const canExportCleanUnwatermarked = Boolean(
+    entitlement?.unlocksCleanMaster || quota?.isAdmin
+  );
+
   const handleToggleOrBuildWatermarkOnActive = async (checked: boolean) => {
+    if (!checked && !canExportCleanUnwatermarked) {
+      setApplyVibeLoopWatermark(true);
+      setShowUpgradeDrawer(true);
+      onNotify(
+        '⭐ Clean unwatermarked Original Masters unlock with Creator Pro ($19/mo) or any $9 Credit Pack!'
+      );
+      return;
+    }
     setApplyVibeLoopWatermark(checked);
     if (!activeClip) return;
     if (!checked) {
@@ -925,6 +1103,11 @@ export function AiVideoSellOrdersStudio({
           tagAsNewArrival,
           applyWatermark: applyVibeLoopWatermark,
           alreadyWatermarked: useWatermarked,
+          promoteAsPlatformAd:
+            promoteAsPlatformAd &&
+            Boolean(entitlement?.adBoostEnabled || quota?.isAdmin || (activeClip.category || category) === 'business_ads'),
+          adProductTitle: adProductTitle.trim() || activeClip.storyboard?.brandOrSubject || 'Featured Brand Offer',
+          adProductPriceUsd: Number(adProductPriceUsd || 0),
         }),
       });
       const d = await res.json().catch(() => ({}));
@@ -1038,6 +1221,29 @@ export function AiVideoSellOrdersStudio({
 
           <button
             type="button"
+            data-vl-studio-upgrade-btn="true"
+            onClick={() => setShowUpgradeDrawer((v) => !v)}
+            style={{
+              padding: '8px 13px',
+              borderRadius: 10,
+              border: '1.5px solid rgba(251, 191, 36, 0.72)',
+              background:
+                entitlement && entitlement.tier !== 'free'
+                  ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(245, 158, 11, 0.22))'
+                  : 'linear-gradient(135deg, #F59E0B, #D97706)',
+              color: entitlement && entitlement.tier !== 'free' ? '#FDE68A' : '#090D16',
+              fontSize: 12,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            {entitlement && entitlement.tier !== 'free'
+              ? `⭐ ${entitlement.tierLabel} · ${entitlement.walletCredits.toLocaleString()} Credits`
+              : '💳 Upgrade Pro / Buy Credits ($9+)'}
+          </button>
+
+          <button
+            type="button"
             onClick={() => onSelectView('vl_tube')}
             style={{
               padding: '9px 14px',
@@ -1070,6 +1276,207 @@ export function AiVideoSellOrdersStudio({
           </button>
         </div>
       </div>
+
+      {/* Live Stripe Creator Pro, Business Ad Boost & Studio Credit Packs Drawer */}
+      {showUpgradeDrawer && (
+        <div
+          data-vl-studio-stripe-drawer="true"
+          style={{
+            padding: 18,
+            borderRadius: 16,
+            background:
+              'linear-gradient(145deg, rgba(15, 23, 42, 0.98), rgba(30, 27, 75, 0.92))',
+            border: '1.5px solid rgba(251, 191, 36, 0.55)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 900, color: '#FDE68A' }}>
+                💳 VibeLoop AI Studio Passes &amp; Video Credit Packs — Instant Stripe Activation
+              </div>
+              <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
+                Current Plan: <strong style={{ color: '#6EE7B7' }}>{entitlement?.tierLabel || 'Free Starter'}</strong>
+                {entitlement?.walletCredits ? ` · Wallet: ${entitlement.walletCredits.toLocaleString()} VL Credits` : ''}
+                {' — '}Upgrade for 1080p Full HD, clean unwatermarked Original Masters, higher daily caps, and live VibeLoop Ad Pod distribution!
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                type="email"
+                value={checkoutEmail}
+                onChange={(e) => setCheckoutEmail(e.target.value)}
+                placeholder="Receipt email for instant unlock…"
+                style={{
+                  minWidth: 230,
+                  padding: '8px 11px',
+                  borderRadius: 9,
+                  border: '1px solid #475569',
+                  background: '#090E1A',
+                  color: '#F8FAFC',
+                  fontSize: 12,
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowUpgradeDrawer(false)}
+                style={{
+                  padding: '7px 11px',
+                  borderRadius: 8,
+                  border: '1px solid #334155',
+                  background: '#161E31',
+                  color: '#CBD5E1',
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                Close ✕
+              </button>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(245px, 1fr))',
+              gap: 10,
+            }}
+          >
+            {(studioOffers.length > 0
+              ? studioOffers
+              : ([
+                  {
+                    id: 'creator_pro',
+                    title: 'VibeLoop AI Creator Pro Pass (30 Days)',
+                    priceUsd: 19,
+                    kind: 'pass',
+                    bonusCredits: 2400,
+                    unlocksCleanMaster: true,
+                    unlocks1080p: true,
+                    unlocksAdPodBoost: false,
+                    badge: '⭐ Most Popular · Creators',
+                    features: [
+                      '30–60s Extended 2-Chapter Short Movies & AI Presenters',
+                      '1080p Full HD + Clean Unwatermarked Master MP4 Exports',
+                      '4,800 Daily Credit Cap + 2,400 Bonus VL Credits Included',
+                    ],
+                  },
+                  {
+                    id: 'business_ad_boost',
+                    title: 'VibeLoop Business Ad Boost Pass (30 Days)',
+                    priceUsd: 49,
+                    kind: 'pass',
+                    bonusCredits: 6000,
+                    unlocksCleanMaster: true,
+                    unlocks1080p: true,
+                    unlocksAdPodBoost: true,
+                    badge: '🚀 Best for Brands & Sellers',
+                    features: [
+                      'Everything in Creator Pro + 9,600 Daily Credit Cap',
+                      'Auto-Distributes Your Commercials Into Live VibeLoop Ad Pods',
+                      'Direct Shop / Order CTA Button Linked to Your Product',
+                    ],
+                  },
+                  {
+                    id: 'credits_1200',
+                    title: '1,200 VL Studio Video Credits Pack',
+                    priceUsd: 9,
+                    kind: 'credits',
+                    bonusCredits: 1200,
+                    unlocksCleanMaster: true,
+                    unlocks1080p: true,
+                    unlocksAdPodBoost: false,
+                    badge: '⚡ Instant Top-Up',
+                    features: [
+                      '+1,200 Permanent VL Credits',
+                      'Unlocks 1080p HD & Clean Master Download',
+                    ],
+                  },
+                  {
+                    id: 'credits_3600',
+                    title: '3,600 VL Studio Video Credits Pack (Save 25%)',
+                    priceUsd: 25,
+                    kind: 'credits',
+                    bonusCredits: 3600,
+                    unlocksCleanMaster: true,
+                    unlocks1080p: true,
+                    unlocksAdPodBoost: false,
+                    badge: '💎 Best Credit Value',
+                    features: [
+                      '+3,600 Permanent VL Credits (Up to 15× 60s Short Movies)',
+                      'Unlocks 1080p HD & Clean Unwatermarked Master Exports',
+                    ],
+                  },
+                ] as StudioOfferCard[])
+            ).map((offer) => (
+              <div
+                key={offer.id}
+                style={{
+                  padding: 13,
+                  borderRadius: 13,
+                  background: '#0B1120',
+                  border:
+                    offer.id === 'business_ad_boost'
+                      ? '1.5px solid #34D399'
+                      : offer.id === 'creator_pro'
+                        ? '1.5px solid #818CF8'
+                        : '1px solid #293552',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 7,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 900, color: '#FBBF24' }}>{offer.badge}</span>
+                  <span style={{ fontSize: 16, fontWeight: 900, color: '#FFFFFF' }}>
+                    ${offer.priceUsd.toFixed(2)}
+                  </span>
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 900, color: '#F8FAFC' }}>{offer.title}</div>
+                <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: '#CBD5E1', lineHeight: 1.45, flex: 1 }}>
+                  {offer.features.map((f, i) => (
+                    <li key={i}>{f}</li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  disabled={Boolean(checkoutBusyPlan)}
+                  onClick={() => handleStartStripeStudioCheckout(offer.id)}
+                  style={{
+                    marginTop: 4,
+                    padding: '9px 12px',
+                    borderRadius: 9,
+                    border: 'none',
+                    background:
+                      offer.id === 'business_ad_boost'
+                        ? 'linear-gradient(90deg, #10B981, #059669)'
+                        : 'linear-gradient(90deg, #6366F1, #8B5CF6)',
+                    color: '#FFFFFF',
+                    fontSize: 12,
+                    fontWeight: 900,
+                    cursor: checkoutBusyPlan ? 'wait' : 'pointer',
+                  }}
+                >
+                  {checkoutBusyPlan === offer.id
+                    ? 'Opening Stripe…'
+                    : `⚡ Pay $${offer.priceUsd.toFixed(2)} via Stripe →`}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Mode Switcher Tabs */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1126,6 +1533,150 @@ export function AiVideoSellOrdersStudio({
       {/* TAB 1: VIBELOOP AI CREATOR STUDIO */}
       {subTab === 'ai_video' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* Active Staged Remix Banner (when user clicked ✨ Remix on any video!) */}
+          {stagedRemix && (
+            <div
+              data-vl-active-remix-banner="true"
+              style={{
+                padding: '11px 15px',
+                borderRadius: 13,
+                background:
+                  'linear-gradient(90deg, rgba(139, 92, 246, 0.24), rgba(16, 185, 129, 0.2))',
+                border: '1.5px solid rgba(167, 139, 250, 0.65)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
+            >
+              <div style={{ fontSize: 12.5, color: '#F8FAFC', lineHeight: 1.45 }}>
+                <strong style={{ color: '#DDD6FE' }}>✨ Remixing &ldquo;{stagedRemix.sourceTitle}&rdquo;</strong>{' '}
+                <span style={{ color: '#A7F3D0' }}>({stagedRemix.sourceCreator})</span> — Customize the twist below, upload your own photo or product, and click <strong>Produce AI Video</strong>!
+              </div>
+              <button
+                type="button"
+                onClick={() => setStagedRemix(null)}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(255,255,255,0.25)',
+                  background: 'rgba(15, 23, 42, 0.7)',
+                  color: '#E2E8F0',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                Dismiss ✕
+              </button>
+            </div>
+          )}
+
+          {/* 8 Automated Daily AI Originals Channels Strip */}
+          {dailyChannels.length > 0 && (
+            <div
+              data-vl-daily-originals-strip="true"
+              style={{
+                padding: '12px 14px',
+                borderRadius: 14,
+                background: '#101628',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 900, color: '#7DD3FC' }}>
+                  📺 VibeLoop Daily AI Originals Network (8 Automated Signature Series · Watch or Remix Free)
+                </div>
+                <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 700 }}>
+                  Auto-Scheduled Daily · 100% Native HD
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: 9, overflowX: 'auto', paddingBottom: 4 }}>
+                {dailyChannels.map((ch) => (
+                  <div
+                    key={ch.id}
+                    style={{
+                      flex: '0 0 228px',
+                      padding: '9px 11px',
+                      borderRadius: 11,
+                      background: '#0A0F1E',
+                      border: '1px solid #23304E',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 5,
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, fontWeight: 900, color: '#F8FAFC', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {ch.title}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: '#6EE7B7', fontWeight: 800 }}>
+                      {ch.handle} · {ch.cadenceLabel}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: '#94A3B8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {ch.latestEpisode?.title || ch.tagline}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
+                      {ch.latestEpisode?.id && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPlayInTube
+                              ? onPlayInTube(ch.latestEpisode!.id)
+                              : onSelectView('vl_tube')
+                          }
+                          style={{
+                            flex: 1,
+                            padding: '5px 7px',
+                            borderRadius: 7,
+                            border: '1px solid #334155',
+                            background: '#172036',
+                            color: '#E2E8F0',
+                            fontSize: 10.5,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ▶ Watch
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategory(ch.category);
+                          setDuration(ch.category === 'business_ads' ? 30 : 60);
+                          setAspectRatio('16:9');
+                          setPrompt(
+                            ch.latestEpisode?.sampleRemixPrompt ||
+                              `Create a fresh ${ch.title} episode: ${ch.tagline}`
+                          );
+                          setStoryboardPlan(null);
+                          onNotify(`✨ Loaded "${ch.title}" template into AI Creator Studio!`);
+                        }}
+                        style={{
+                          flex: 1,
+                          padding: '5px 7px',
+                          borderRadius: 7,
+                          border: '1px solid rgba(167, 139, 250, 0.5)',
+                          background: 'rgba(139, 92, 246, 0.18)',
+                          color: '#E9D5FF',
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ✨ Remix
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* 7 One-Click Creator Goal Launchers */}
           <div
             style={{
@@ -1798,6 +2349,54 @@ export function AiVideoSellOrdersStudio({
                     />
                   </label>
 
+                  {/* Business Ad Pod Distribution Option (Business Ad Boost Pass / Business Ads Category) */}
+                  {((activeClip.category || category) === 'business_ads' ||
+                    entitlement?.adBoostEnabled ||
+                    quota?.isAdmin) && (
+                    <div
+                      style={{
+                        padding: '9px 11px',
+                        borderRadius: 10,
+                        background: 'rgba(16, 185, 129, 0.08)',
+                        border: '1px solid rgba(52, 211, 153, 0.35)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 7,
+                      }}
+                    >
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, fontWeight: 800, color: '#6EE7B7', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={promoteAsPlatformAd}
+                          onChange={(e) => {
+                            if (e.target.checked && !entitlement?.adBoostEnabled && !quota?.isAdmin) {
+                              setShowUpgradeDrawer(true);
+                              onNotify('🚀 Unlock live VibeLoop Ad Pod distribution with the Business Ad Boost Pass ($49/mo)!');
+                            }
+                            setPromoteAsPlatformAd(e.target.checked);
+                          }}
+                        />
+                        <span>🚀 Distribute This Commercial in Live VibeLoop Ad Pods &amp; Shoppable Side Rails</span>
+                      </label>
+                      {promoteAsPlatformAd && (
+                        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 6 }}>
+                          <input
+                            value={adProductTitle}
+                            onChange={(e) => setAdProductTitle(e.target.value)}
+                            placeholder="Product or Brand Offer Name…"
+                            style={{ padding: '6px 9px', borderRadius: 7, border: '1px solid #334155', background: '#0A0E1A', color: '#F8FAFC', fontSize: 11.5 }}
+                          />
+                          <input
+                            value={adProductPriceUsd}
+                            onChange={(e) => setAdProductPriceUsd(e.target.value)}
+                            placeholder="Price USD (e.g. 29.99)"
+                            style={{ padding: '6px 9px', borderRadius: 7, border: '1px solid #334155', background: '#0A0E1A', color: '#F8FAFC', fontSize: 11.5 }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Publish + Branded Share Download + Clean Creator Master Download */}
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button
@@ -1845,26 +2444,179 @@ export function AiVideoSellOrdersStudio({
                       </a>
                     )}
 
-                    <a
-                      href={activeClip.originalVideoUrl || activeClip.videoUrl}
-                      download={`vibeloop-master-${activeClip.id}.mp4`}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Clean unwatermarked creator master file"
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: 10,
-                        border: '1px solid #334155',
-                        background: '#1A2238',
-                        color: '#F8FAFC',
-                        fontSize: 12,
-                        fontWeight: 800,
-                        textDecoration: 'none',
-                      }}
-                    >
-                      ⬇ Original Master
-                    </a>
+                    {canExportCleanUnwatermarked ? (
+                      <a
+                        href={activeClip.originalVideoUrl || activeClip.videoUrl}
+                        download={`vibeloop-master-${activeClip.id}.mp4`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Clean unwatermarked creator master file"
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          border: '1px solid #334155',
+                          background: '#1A2238',
+                          color: '#F8FAFC',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          textDecoration: 'none',
+                        }}
+                      >
+                        ⬇ Original Master
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowUpgradeDrawer(true);
+                          onNotify('⭐ Upgrade to Creator Pro ($19) or a $9 Credit Pack to download clean unwatermarked masters!');
+                        }}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          border: '1px solid rgba(251, 191, 36, 0.5)',
+                          background: 'rgba(245, 158, 11, 0.14)',
+                          color: '#FDE68A',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        🔒 Clean Master (Pro)
+                      </button>
+                    )}
                   </div>
+
+                  {/* 1-Click Viral Cross-Post Loop (WhatsApp, TikTok/Reels/Shorts, X, Telegram & Remix Link) */}
+                  {(() => {
+                    const shareLinks = buildViralCrossPostLinks({
+                      videoId: activeClip.publishedVideoId || activeClip.id,
+                      title:
+                        publishCaption ||
+                        activeClip.storyboard?.suggestedTitle ||
+                        activeClip.prompt,
+                      creatorHandle: quota?.username || 'vibeloop',
+                    });
+                    return (
+                      <div
+                        data-vl-viral-crosspost-bar="true"
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 11,
+                          background: '#0A0F1D',
+                          border: '1px solid rgba(129, 140, 248, 0.35)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 7,
+                        }}
+                      >
+                        <div style={{ fontSize: 11, fontWeight: 900, color: '#C7D2FE' }}>
+                          🌍 1-Click Viral Share &amp; Cross-Post (Every share invites viewers back to noctis.social to Watch or Remix!)
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <a
+                            href={shareLinks.whatsappUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              background: 'rgba(34, 197, 94, 0.18)',
+                              border: '1px solid rgba(34, 197, 94, 0.5)',
+                              color: '#86EFAC',
+                              fontSize: 11,
+                              fontWeight: 800,
+                              textDecoration: 'none',
+                            }}
+                          >
+                            💬 WhatsApp
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(shareLinks.viralCaptionText);
+                              const dlUrl = activeClip.watermarkedVideoUrl || activeClip.videoUrl;
+                              if (dlUrl) {
+                                const a = document.createElement('a');
+                                a.href = dlUrl;
+                                a.download = `vibeloop-ai-${activeClip.id}.mp4`;
+                                a.target = '_blank';
+                                a.click();
+                              }
+                              onNotify(
+                                '🎬 Branded MP4 + Viral Caption copied! Ready to drop on TikTok, IG Reels & YouTube Shorts!'
+                              );
+                            }}
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              background: 'rgba(236, 72, 153, 0.18)',
+                              border: '1px solid rgba(236, 72, 153, 0.5)',
+                              color: '#F9A8D4',
+                              fontSize: 11,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            📱 TikTok / Reels / Shorts Kit
+                          </button>
+                          <a
+                            href={shareLinks.xTwitterUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              background: '#182238',
+                              border: '1px solid #334155',
+                              color: '#E2E8F0',
+                              fontSize: 11,
+                              fontWeight: 800,
+                              textDecoration: 'none',
+                            }}
+                          >
+                            𝕏 Post
+                          </a>
+                          <a
+                            href={shareLinks.telegramUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              background: 'rgba(56, 189, 248, 0.16)',
+                              border: '1px solid rgba(56, 189, 248, 0.45)',
+                              color: '#7DD3FC',
+                              fontSize: 11,
+                              fontWeight: 800,
+                              textDecoration: 'none',
+                            }}
+                          >
+                            ✈️ Telegram
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(shareLinks.remixDeepLink);
+                              onNotify('✨ Copied direct "Remix This Video Free" invite link!');
+                            }}
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              background: 'rgba(139, 92, 246, 0.18)',
+                              border: '1px solid rgba(167, 139, 250, 0.5)',
+                              color: '#DDD6FE',
+                              fontSize: 11,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            ✨ Copy Remix Link
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </>
               ) : (
                 <div
