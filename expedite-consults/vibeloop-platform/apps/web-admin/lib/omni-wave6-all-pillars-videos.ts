@@ -717,8 +717,8 @@ export const OMNI_WAVE6_ALL_PILLARS_VIDEOS: Wave6PillarVideoEntry[] = [
     "priceUsd": 8.49,
     "ctaText": "Shop →",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my1ooxld-iutc.mp4",
-    "coverUrl": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80",
-    "productImageUrl": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80",
+    "coverUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_04.jpg",
+    "productImageUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_04.jpg",
     "duration": 10
   },
   {

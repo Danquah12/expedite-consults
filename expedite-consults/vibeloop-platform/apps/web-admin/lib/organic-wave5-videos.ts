@@ -39,8 +39,8 @@ export const ORGANIC_WAVE5_VIDEOS: OmniWave2VideoEntry[] = [
     "priceUsd": 4.29,
     "category": "organic",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_03_org_mkt_03.mp4",
-    "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_03_org_mkt_03.jpg",
-    "productImageUrl": "https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=800&q=80",
+    "coverUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_03.jpg",
+    "productImageUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_03.jpg",
     "hue1": 158,
     "hue2": 212
   },
@@ -53,8 +53,8 @@ export const ORGANIC_WAVE5_VIDEOS: OmniWave2VideoEntry[] = [
     "priceUsd": 8.99,
     "category": "organic",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_04_org_mkt_06.mp4",
-    "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_04_org_mkt_06.jpg",
-    "productImageUrl": "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=800&q=80",
+    "coverUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_06.jpg",
+    "productImageUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_06.jpg",
     "hue1": 98,
     "hue2": 174
   },
@@ -67,8 +67,8 @@ export const ORGANIC_WAVE5_VIDEOS: OmniWave2VideoEntry[] = [
     "priceUsd": 24.99,
     "category": "organic",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_05_org_mkt_08.mp4",
-    "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_05_org_mkt_08.jpg",
-    "productImageUrl": "https://images.unsplash.com/photo-1599084993091-1cb5c0721cc6?w=800&q=80",
+    "coverUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_08.jpg",
+    "productImageUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_08.jpg",
     "hue1": 142,
     "hue2": 168
   },
@@ -137,7 +137,7 @@ export const ORGANIC_WAVE5_VIDEOS: OmniWave2VideoEntry[] = [
     "priceUsd": 16.99,
     "category": "organic",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_10_org_mkt_23.mp4",
-    "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_10_org_mkt_23.jpg",
+    "coverUrl": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80",
     "productImageUrl": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80",
     "hue1": 120,
     "hue2": 195
@@ -151,8 +151,8 @@ export const ORGANIC_WAVE5_VIDEOS: OmniWave2VideoEntry[] = [
     "priceUsd": 32.99,
     "category": "organic",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_11_org_mkt_26.mp4",
-    "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_11_org_mkt_26.jpg",
-    "productImageUrl": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&q=80",
+    "coverUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_26.jpg",
+    "productImageUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_26.jpg",
     "hue1": 158,
     "hue2": 212
   },
@@ -165,8 +165,8 @@ export const ORGANIC_WAVE5_VIDEOS: OmniWave2VideoEntry[] = [
     "priceUsd": 24.99,
     "category": "organic",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_12_org_mkt_27.mp4",
-    "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_12_org_mkt_27.jpg",
-    "productImageUrl": "https://images.unsplash.com/photo-1558060370-d644479cb6f7?w=800&q=80",
+    "coverUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_27.jpg",
+    "productImageUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_27.jpg",
     "hue1": 98,
     "hue2": 174
   },
@@ -193,8 +193,8 @@ export const ORGANIC_WAVE5_VIDEOS: OmniWave2VideoEntry[] = [
     "priceUsd": 21.99,
     "category": "organic",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_14_org_mkt_34.mp4",
-    "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_14_org_mkt_34.jpg",
-    "productImageUrl": "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=800&q=80",
+    "coverUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_34.jpg",
+    "productImageUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_34.jpg",
     "hue1": 120,
     "hue2": 195
   },
@@ -207,8 +207,8 @@ export const ORGANIC_WAVE5_VIDEOS: OmniWave2VideoEntry[] = [
     "priceUsd": 34.99,
     "category": "organic",
     "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_15_org_mkt_38.mp4",
-    "coverUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_15_org_mkt_38.jpg",
-    "productImageUrl": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80",
+    "coverUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_38.jpg",
+    "productImageUrl": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_38.jpg",
     "hue1": 158,
     "hue2": 212
   }

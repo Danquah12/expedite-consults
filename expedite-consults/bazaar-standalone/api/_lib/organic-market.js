@@ -42,7 +42,7 @@ const ORGANIC_MARKET_ITEMS = [
     "supplier": "GreenLeaf Organic Market",
     "platform": "Bazaar",
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
-    "description": "100% Certified Organic Italian Durum Semolina · Slow-Dried & Bronze-Die Extruded · 250+ Banned Ingredients Standard · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
+    "description": "100% Certified Organic Italian Durum Semolina · Slow-Dried & Bronze-Die Extruded · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
     "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_01_org_mkt_01.mp4",
@@ -117,10 +117,10 @@ const ORGANIC_MARKET_ITEMS = [
       "flyer",
       "snacks"
     ],
-    "img": "https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_03.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_03.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_03.jpg"
     ],
     "price": "$4.29",
     "numeric_price": 4.29,
@@ -142,7 +142,7 @@ const ORGANIC_MARKET_ITEMS = [
     "verified_real": true,
     "is_organic_market": true,
     "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_03_org_mkt_03.mp4",
-    "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_03_org_mkt_03.jpg"
+    "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_03.jpg"
   },
   {
     "id": "org_mkt_04",
@@ -165,10 +165,10 @@ const ORGANIC_MARKET_ITEMS = [
       "flyer",
       "snacks"
     ],
-    "img": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_04.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_04.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_04.jpg"
     ],
     "price": "$8.49",
     "numeric_price": 8.49,
@@ -257,10 +257,10 @@ const ORGANIC_MARKET_ITEMS = [
       "flyer",
       "sauces"
     ],
-    "img": "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_06.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_06.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_06.jpg"
     ],
     "price": "$8.99",
     "numeric_price": 8.99,
@@ -282,7 +282,7 @@ const ORGANIC_MARKET_ITEMS = [
     "verified_real": true,
     "is_organic_market": true,
     "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_04_org_mkt_06.mp4",
-    "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_04_org_mkt_06.jpg"
+    "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_06.jpg"
   },
   {
     "id": "org_mkt_07",
@@ -350,10 +350,10 @@ const ORGANIC_MARKET_ITEMS = [
       "organic",
       "seafood"
     ],
-    "img": "https://images.unsplash.com/photo-1599084993091-1cb5c0721cc6?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1599084993091-1cb5c0721cc6?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_08.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_08.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1599084993091-1cb5c0721cc6?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_08.jpg"
     ],
     "price": "$24.99",
     "numeric_price": 24.99,
@@ -375,7 +375,7 @@ const ORGANIC_MARKET_ITEMS = [
     "verified_real": true,
     "is_organic_market": true,
     "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_05_org_mkt_08.mp4",
-    "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_05_org_mkt_08.jpg"
+    "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_08.jpg"
   },
   {
     "id": "org_mkt_09",
@@ -444,10 +444,10 @@ const ORGANIC_MARKET_ITEMS = [
       "organic",
       "seafood"
     ],
-    "img": "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_10.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_10.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_10.jpg"
     ],
     "price": "$15.99",
     "numeric_price": 15.99,
@@ -993,10 +993,10 @@ const ORGANIC_MARKET_ITEMS = [
       "bulk",
       "grains"
     ],
-    "img": "https://images.unsplash.com/photo-1517673132405-a56a62b18caf?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1517673132405-a56a62b18caf?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_22.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_22.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1517673132405-a56a62b18caf?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_22.jpg"
     ],
     "price": "$14.49",
     "numeric_price": 14.49,
@@ -1039,10 +1039,10 @@ const ORGANIC_MARKET_ITEMS = [
       "bulk",
       "honey"
     ],
-    "img": "https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=800&q=80",
+    "img": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80",
+    "image": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80",
     "images": [
-      "https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=800&q=80"
+      "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80"
     ],
     "price": "$16.99",
     "numeric_price": 16.99,
@@ -1064,7 +1064,7 @@ const ORGANIC_MARKET_ITEMS = [
     "verified_real": true,
     "is_organic_market": true,
     "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_10_org_mkt_23.mp4",
-    "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_10_org_mkt_23.jpg"
+    "cover_url": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80"
   },
   {
     "id": "org_mkt_24",
@@ -1087,10 +1087,10 @@ const ORGANIC_MARKET_ITEMS = [
       "bulk",
       "snacks"
     ],
-    "img": "https://images.unsplash.com/photo-1590301157890-4810ed352733?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1590301157890-4810ed352733?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_24.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_24.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1590301157890-4810ed352733?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_24.jpg"
     ],
     "price": "$15.49",
     "numeric_price": 15.49,
@@ -1178,10 +1178,10 @@ const ORGANIC_MARKET_ITEMS = [
       "organic",
       "apparel"
     ],
-    "img": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_26.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_26.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_26.jpg"
     ],
     "price": "$32.99",
     "numeric_price": 32.99,
@@ -1203,7 +1203,7 @@ const ORGANIC_MARKET_ITEMS = [
     "verified_real": true,
     "is_organic_market": true,
     "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_11_org_mkt_26.mp4",
-    "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_11_org_mkt_26.jpg"
+    "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_26.jpg"
   },
   {
     "id": "org_mkt_27",
@@ -1225,10 +1225,10 @@ const ORGANIC_MARKET_ITEMS = [
       "organic",
       "apparel"
     ],
-    "img": "https://images.unsplash.com/photo-1558060370-d644479cb6f7?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1558060370-d644479cb6f7?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_27.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_27.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1558060370-d644479cb6f7?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_27.jpg"
     ],
     "price": "$24.99",
     "numeric_price": 24.99,
@@ -1250,7 +1250,7 @@ const ORGANIC_MARKET_ITEMS = [
     "verified_real": true,
     "is_organic_market": true,
     "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_12_org_mkt_27.mp4",
-    "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_12_org_mkt_27.jpg"
+    "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_27.jpg"
   },
   {
     "id": "org_mkt_28",
@@ -1272,10 +1272,10 @@ const ORGANIC_MARKET_ITEMS = [
       "organic",
       "apparel"
     ],
-    "img": "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_28.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_28.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_28.jpg"
     ],
     "price": "$16.49",
     "numeric_price": 16.49,
@@ -1547,10 +1547,10 @@ const ORGANIC_MARKET_ITEMS = [
       "organic",
       "beauty"
     ],
-    "img": "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_34.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_34.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_34.jpg"
     ],
     "price": "$21.99",
     "numeric_price": 21.99,
@@ -1572,7 +1572,7 @@ const ORGANIC_MARKET_ITEMS = [
     "verified_real": true,
     "is_organic_market": true,
     "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_14_org_mkt_34.mp4",
-    "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_14_org_mkt_34.jpg"
+    "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_34.jpg"
   },
   {
     "id": "org_mkt_35",
@@ -1595,10 +1595,10 @@ const ORGANIC_MARKET_ITEMS = [
       "beauty",
       "oils"
     ],
-    "img": "https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?w=800&q=80",
+    "img": "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=800&q=80",
+    "image": "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=800&q=80",
     "images": [
-      "https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?w=800&q=80"
+      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=800&q=80"
     ],
     "price": "$23.99",
     "numeric_price": 23.99,
@@ -1640,10 +1640,10 @@ const ORGANIC_MARKET_ITEMS = [
       "organic",
       "beauty"
     ],
-    "img": "https://images.unsplash.com/photo-1600857062241-98e5dba7f214?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1600857062241-98e5dba7f214?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_36.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_36.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1600857062241-98e5dba7f214?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_36.jpg"
     ],
     "price": "$15.99",
     "numeric_price": 15.99,
@@ -1685,10 +1685,10 @@ const ORGANIC_MARKET_ITEMS = [
       "organic",
       "beauty"
     ],
-    "img": "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_37.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_37.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_37.jpg"
     ],
     "price": "$17.99",
     "numeric_price": 17.99,
@@ -1731,10 +1731,10 @@ const ORGANIC_MARKET_ITEMS = [
       "vitamins",
       "supplements"
     ],
-    "img": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_38.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_38.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_38.jpg"
     ],
     "price": "$34.99",
     "numeric_price": 34.99,
@@ -1756,7 +1756,7 @@ const ORGANIC_MARKET_ITEMS = [
     "verified_real": true,
     "is_organic_market": true,
     "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_15_org_mkt_38.mp4",
-    "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_15_org_mkt_38.jpg"
+    "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_38.jpg"
   },
   {
     "id": "org_mkt_39",
@@ -1779,10 +1779,10 @@ const ORGANIC_MARKET_ITEMS = [
       "vitamins",
       "supplements"
     ],
-    "img": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_39.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_39.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_39.jpg"
     ],
     "price": "$39.99",
     "numeric_price": 39.99,
@@ -1825,10 +1825,10 @@ const ORGANIC_MARKET_ITEMS = [
       "vitamins",
       "supplements"
     ],
-    "img": "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=800&q=80",
-    "image": "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=800&q=80",
+    "img": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_40.jpg",
+    "image": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_40.jpg",
     "images": [
-      "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=800&q=80"
+      "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_40.jpg"
     ],
     "price": "$36.99",
     "numeric_price": 36.99,

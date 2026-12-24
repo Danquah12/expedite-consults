@@ -9,7 +9,7 @@ const { getStaticVideoMap, getMergedVideoMap } = require('./_lib/videos');
 const { listUserListings } = require('./_lib/seller-listings');
 const { ORGANIC_MARKET_ITEMS } = require('./_lib/organic-market');
 
-const BASE_URL = 'https://bazaar-standalone.vercel.app';
+const BASE_URL = (process.env.BAZAAR_BASE_URL || 'https://bazaar-standalone.vercel.app').trim().replace(/\/+$/, '');
 const FEED_CACHE_TTL_MS = 20 * 60 * 1000;
 
 let _feedCache = { ts: 0, items: [] };
@@ -26,11 +26,114 @@ const GOOGLE_CAT_MAP = {
   vitalroot: 'Health & Beauty > Health Care > Fitness & Nutrition > Vitamins & Supplements',
   icebox: 'Apparel & Accessories > Jewelry > Necklaces',
   garage: 'Vehicles & Parts > Vehicle Parts & Accessories > Motor Vehicle Parts > Motor Vehicle Interior Fittings',
+  books: 'Media > Books',
   deals: 'Home & Garden > Decor > Seasonal & Holiday Decorations > Holiday Ornaments'
 };
 
 function _resolveGoogleProductCategory(cat, title) {
   const t = String(title || '').toLowerCase();
+  if (cat === 'books' || /\b(hardcover|paperback|comic|manga|storybook|coloring book|cookbook|novel)\b/i.test(t)) {
+    return 'Media > Books';
+  }
+  if (/sparkling.*water|mineral water|seltzer|club soda/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Beverages > Water > Sparkling Water';
+  }
+  if (/\bjuice\b|cranberry juice|apple juice|orange juice|cold-pressed juice/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Beverages > Juice';
+  }
+  if (/kombucha/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Beverages > Tea & Infusions > Kombucha';
+  }
+  if (/dealcoholized|non-alcoholic|hazy ipa|pilsner|craft brew|pinot|sauvignon/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Beverages > Non-Alcoholic Beverages';
+  }
+  if (/\bcoffee\b|whole bean|espresso roast/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Beverages > Coffee';
+  }
+  if (/matcha|chamomile|\btea\b|\bchai\b/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Beverages > Tea & Infusions';
+  }
+  if (/oat.*milk|almond milk|plant milk|coconut milk/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Beverages > Milk';
+  }
+  if (/pasta|fusilli|spaghetti|macaroni|semolina|noodle/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Pasta & Noodles';
+  }
+  if (/baking flour|all-purpose.*flour|wheat flour|cornmeal/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Cooking & Baking Ingredients > Baking Flours & Meals';
+  }
+  if (/tortilla chips|potato chips|corn chips|pretzel|popcorn/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Snack Foods > Chips';
+  }
+  if (/frosting|icing|buttercream/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Cooking & Baking Ingredients > Frosting & Icing';
+  }
+  if (/olive oil|avocado oil|coconut oil|cooking oil|sesame oil/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Cooking & Baking Ingredients > Cooking Oils';
+  }
+  if (/scallop|salmon|\btuna\b|shrimp|cod|halibut|seafood|fish fillet/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Meat, Seafood & Eggs > Seafood';
+  }
+  if (/chicken breast|ground beef|steak|poultry|turkey|lamb|pork/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Meat, Seafood & Eggs > Meat';
+  }
+  if (/brown eggs|organic eggs|pasture.*eggs/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Meat, Seafood & Eggs > Eggs';
+  }
+  if (/cheddar|cheese|cultured.*butter|yogurt/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Dairy Products > Cheese';
+  }
+  if (/produce box|sweet potato|squash|potato medley|avocado|meyer lemon|honeycrisp|apple|pear|triple-berry|blueberr|strawberr|raspberr|baby spinach|kale|microgreens/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Fruits & Vegetables';
+  }
+  if (/rolled oats|quinoa|\bchia\b|hemp hearts|golden flax|superseed|oatmeal|\brice\b/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Grains, Rice & Cereal';
+  }
+  if (/\bhoney\b|comb honey|manuka/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Condiments & Sauces > Honey';
+  }
+  if (/almond.*butter|peanut.*butter|nut butter|cashew butter/i.test(t)) {
+    return 'Food, Beverages & Tobacco > Food Items > Dips & Spreads > Nut Butters';
+  }
+  if (/plush doll|heirloom.*doll|\bdoll\b/i.test(t)) {
+    return 'Toys & Games > Toys > Dolls, Playsets & Toy Figures > Dolls';
+  }
+  if (/beeswax.*wrap|food wrap/i.test(t)) {
+    return 'Home & Garden > Kitchen & Dining > Food Storage > Food Wraps';
+  }
+  if (/sunscreen|spf\s*\d+/i.test(t)) {
+    return 'Health & Beauty > Personal Care > Cosmetics > Skin Care > Sunscreen';
+  }
+  if (/castile.*soap|liquid soap|bar soap|soap club|body wash/i.test(t)) {
+    return 'Health & Beauty > Personal Care > Cosmetics > Bath & Body > Body Wash';
+  }
+  if (/facial oil|green clay|mineral salt|deodorant|beard|serum|moisturizer|lotion/i.test(t)) {
+    return 'Health & Beauty > Personal Care > Cosmetics > Skin Care';
+  }
+  if (/probiotic|vitamin\s*d|coq10|glucosamine|multivitamin|elderberry|lecithin|supplement|gummies/i.test(t)) {
+    return 'Health & Beauty > Health Care > Fitness & Nutrition > Vitamins & Supplements';
+  }
+  if (/bikini|swimwear|swimsuit/i.test(t)) {
+    return 'Apparel & Accessories > Clothing > Swimwear';
+  }
+  if (/\bsocks\b/i.test(t)) {
+    return 'Apparel & Accessories > Clothing > Underwear & Socks > Socks';
+  }
+  if (/\bboot\b|\bboots\b|sneaker|\bshoe\b/i.test(t)) {
+    return 'Apparel & Accessories > Shoes';
+  }
+  if (/solar panel/i.test(t)) {
+    return 'Electronics > Electronics Accessories > Power > Solar Panels';
+  }
+  if (/car care|wheel.*cleaner|tire cleaner|wash and detail|ceramic.*kit/i.test(t)) {
+    return 'Vehicles & Parts > Vehicle Parts & Accessories > Motor Vehicle Maintenance > Vehicle Cleaners';
+  }
+  if (/steam iron|garment steamer/i.test(t)) {
+    return 'Home & Garden > Household Appliances > Laundry Appliances > Irons & Garment Steamers';
+  }
+  if (/beach towel|bath towel|\btowel\b/i.test(t)) {
+    return 'Home & Garden > Linens & Bedding > Towels';
+  }
   if (/christmas tree|\bfir\b|flock tree|pine tree/i.test(t)) {
     return 'Home & Garden > Decor > Seasonal & Holiday Decorations > Christmas Trees';
   }
@@ -183,6 +286,17 @@ function _extractImages(p) {
 const RESTRICTED_FEED_ITEM_RE =
   /\b(mucuna|kapikacchu|poppy|valerian|kratom|kava|cbd|thc|cannabis|ephedra|yohimbe|l-dopa|levodopa|nicotine|vape|prescription)\b/i;
 
+// Explicit SKU blocklist for merchant-feed policy compliance (e.g. Pinterest/Google/Meta adult-content flags)
+const BLOCKED_FEED_ITEM_IDS = new Set([
+  'st_fantagraphics_10357604548854', // The Passion of Gengoroh Tagame: Master of Gay Erotic Manga Vol. 3
+  'st_versobooks_8064330563645',     // Progress (Max Lawton) — cover nudity flagged by Pinterest
+  'vr_banyan_botanicals_9182396678363' // Peak Desire for Her — sexual-wellness/libido supplement
+]);
+
+// Targeted adult/erotica/NSFW/libido filter (intentionally avoids generic words like "passion", "progress", or makeup "nude")
+const RESTRICTED_ADULT_FEED_RE =
+  /\b(erotic|erotica|hentai|bara\s+manga|pornograph\w*|bdsm|fetish|nsfw|sex\s+toy|vibrator|dildo|lingerie\s+bondage|gengoroh\s+tagame|explicit\s+sexual|adult\s+only|18\+\s+only|aphrodisiac|libido\s+enhance\w*|sexual\s+wellness)\b/i;
+
 function _sanitizeFeedDescription(text, cat) {
   let out = String(text || '');
   if (cat === 'vitalroot' || cat === 'beauty') {
@@ -197,12 +311,18 @@ function _sanitizeFeedDescription(text, cat) {
 function _normalizeItem(raw, invRec = null) {
   if (!raw || !raw.id || !raw.name) return null;
   const id = String(raw.id).trim();
+  if (BLOCKED_FEED_ITEM_IDS.has(id)) return null;
   const title = _stripHtml(raw.name).slice(0, 150);
   if (!title) return null;
 
   const cat = String(raw.cat || 'home').trim().toLowerCase();
   const rawDesc = _stripHtml(raw.description || raw.desc || '');
-  if (RESTRICTED_FEED_ITEM_RE.test(title) || RESTRICTED_FEED_ITEM_RE.test(rawDesc)) {
+  if (
+    RESTRICTED_FEED_ITEM_RE.test(title) ||
+    RESTRICTED_FEED_ITEM_RE.test(rawDesc) ||
+    RESTRICTED_ADULT_FEED_RE.test(title) ||
+    RESTRICTED_ADULT_FEED_RE.test(rawDesc)
+  ) {
     return null;
   }
 
@@ -475,6 +595,38 @@ ${ogImages}
       currency: 'USD'
     });
   </script>
+  <script>
+    !function(e){if(!window.pintrk){window.pintrk=function(){window.pintrk.queue.push(Array.prototype.slice.call(arguments))};var n=window.pintrk;n.queue=[],n.version="3.0";var t=document.createElement("script");t.async=!0,t.src=e;var r=document.getElementsByTagName("script")[0];r.parentNode.insertBefore(t,r)}}("https://s.pinimg.com/ct/core.js");
+    (function(){
+      var sid = '';
+      try {
+        sid = localStorage.getItem('bzr_sid') || '';
+        if (!sid) {
+          sid = (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? ('bzr_' + window.crypto.randomUUID())
+            : ('bzr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10));
+          localStorage.setItem('bzr_sid', sid);
+        }
+      } catch (_) { sid = 'bzr_' + Date.now().toString(36); }
+      window.__bzrPinExtId = sid;
+      pintrk('load', '2612376674169', { external_id: sid });
+      pintrk('page');
+      pintrk('track', 'pagevisit', {
+        event_id: 'bzr_pv_' + ${JSON.stringify(String(it.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)).replace(/</g, '\\u003c')},
+        value: ${Number(it.price) || 0},
+        order_quantity: 1,
+        currency: 'USD',
+        line_items: [{
+          product_id: ${JSON.stringify(it.id).replace(/</g, '\\u003c')},
+          product_name: ${JSON.stringify(it.title).replace(/</g, '\\u003c')},
+          product_brand: ${JSON.stringify(it.brand || 'Bazaar').replace(/</g, '\\u003c')},
+          product_category: ${JSON.stringify(it.google_product_category || 'General').replace(/</g, '\\u003c')},
+          product_price: ${Number(it.price) || 0},
+          product_quantity: 1
+        }]
+      });
+    })();
+  </script>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:Inter,system-ui,-apple-system,sans-serif;background:#faf8f5;color:#1c1917;line-height:1.6}
@@ -498,8 +650,8 @@ ${ogImages}
     .desc{font-size:15px;color:#1c1917;margin:16px 0;padding-top:14px;border-top:1px solid #e7e1d8}
     .buy-box{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
     .qty-select,.promo-input{height:44px;border:1px solid #d6cfc4;border-radius:10px;padding:0 12px;font-size:14px;background:#fff;color:#1c1917}
-    .qty-select{width:76px;font-weight:600}
-    .promo-input{width:170px;text-transform:uppercase}
+    .qty-select{min-width:96px;width:auto;padding:0 26px 0 12px;font-weight:600}
+    .promo-input{min-width:196px;width:auto;text-transform:uppercase}
     .cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;background:#b85c38;color:#ffffff;font-weight:700;font-size:15px;padding:0 22px;border-radius:10px;text-decoration:none;border:none;cursor:pointer}
     .cta:hover{opacity:.92}
     .cta:disabled{opacity:.6;cursor:wait}
@@ -577,6 +729,24 @@ ${ogImages}
         var src = params.get('utm_source') || 'bazaar_product_page';
         if (typeof fbq === 'function') {
           try { fbq('track', 'InitiateCheckout', { content_ids: [${JSON.stringify(it.id).replace(/</g, '\\u003c')}], value: subtotal, currency: 'USD' }); } catch (_) {}
+        }
+        if (typeof pintrk === 'function') {
+          try {
+            pintrk('track', 'addtocart', {
+              event_id: 'bzr_atc_' + ${JSON.stringify(String(it.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)).replace(/</g, '\\u003c')},
+              value: Number(subtotal.toFixed(2)),
+              order_quantity: qty,
+              currency: 'USD',
+              line_items: [{
+                product_id: ${JSON.stringify(it.id).replace(/</g, '\\u003c')},
+                product_name: ${JSON.stringify(it.title).replace(/</g, '\\u003c')},
+                product_brand: ${JSON.stringify(it.brand || 'Bazaar').replace(/</g, '\\u003c')},
+                product_category: ${JSON.stringify(it.google_product_category || 'General').replace(/</g, '\\u003c')},
+                product_price: unitPrice,
+                product_quantity: qty
+              }]
+            });
+          } catch (_) {}
         }
         var res = await fetch('/api/stripe-checkout', {
           method: 'POST',
@@ -701,6 +871,27 @@ function _buildProductDirectoryHtml(items) {
 </html>`;
 }
 
+function _buildSitemapXml(items) {
+  const lastmod = new Date().toISOString().slice(0, 10);
+  const staticUrls = [
+    { loc: `${BASE_URL}/`, priority: '1.0', changefreq: 'daily' },
+    { loc: `${BASE_URL}/p`, priority: '0.9', changefreq: 'daily' },
+    { loc: `${BASE_URL}/shipping-policy`, priority: '0.4', changefreq: 'monthly' },
+    { loc: `${BASE_URL}/return-policy`, priority: '0.4', changefreq: 'monthly' },
+    { loc: `${BASE_URL}/privacy-policy`, priority: '0.3', changefreq: 'monthly' },
+    { loc: `${BASE_URL}/terms`, priority: '0.3', changefreq: 'monthly' },
+    { loc: `${BASE_URL}/contact`, priority: '0.4', changefreq: 'monthly' }
+  ];
+  const entries = staticUrls.map(u =>
+    `  <url><loc>${_xmlEsc(u.loc)}</loc><lastmod>${lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`
+  );
+  for (const it of items) {
+    const loc = `${BASE_URL}/p/${encodeURIComponent(it.id)}`;
+    entries.push(`  <url><loc>${_xmlEsc(loc)}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`);
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>`;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -714,6 +905,11 @@ module.exports = async function handler(req, res) {
     const items = await getFeedItems();
 
     res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
+
+    if (format === 'sitemap') {
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      return res.status(200).send(_buildSitemapXml(items));
+    }
 
     if (format === 'page') {
       const targetId = String(req.query?.id || '').trim();
@@ -786,3 +982,4 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports.getFeedItems = getFeedItems;
+module.exports._buildSitemapXml = _buildSitemapXml;
