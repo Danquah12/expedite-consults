@@ -9,6 +9,12 @@ import {
   buildViralCrossPostLinks,
   type StagedAiRemixPayload,
 } from '@/lib/video-remix-and-viral-share';
+import {
+  AiPostProductionToolbar,
+  CreatorMarketplaceAndInfluencersHub,
+  getVisualEffectCssFilter,
+  type PostProdStateSnapshot,
+} from './AiStudioPhase2And3Panels';
 
 export type CreatorCategoryId =
   | 'cinematic_lifestyle'
@@ -421,7 +427,9 @@ export function AiVideoSellOrdersStudio({
   onPlayInTube?: (videoId: string) => void;
   onOpenProductInMarket?: (prod: any) => void;
 }) {
-  const [subTab, setSubTab] = useState<'ai_video' | 'originals_movie' | 'sell' | 'orders_saved'>('ai_video');
+  const [subTab, setSubTab] = useState<
+    'ai_video' | 'marketplace_influencers' | 'originals_movie' | 'sell' | 'orders_saved'
+  >('ai_video');
 
   // VibeLoop AI Creator Studio State (Default 60s inside 30–60s Extended Mode!)
   const [category, setCategory] = useState<CreatorCategoryId>('motivational');
@@ -429,8 +437,17 @@ export function AiVideoSellOrdersStudio({
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16'>('9:16');
   const [duration, setDuration] = useState<number>(60);
   const [resolution, setResolution] = useState<'720p' | '1080p'>('720p');
+  const [videoEngine, setVideoEngine] = useState<'auto_multi' | 'gemini_omni' | 'kling_cinema'>('auto_multi');
   const [withSound, setWithSound] = useState<boolean>(true);
   const [tagAsNewArrival, setTagAsNewArrival] = useState<boolean>(true);
+  const [postProdState, setPostProdState] = useState<PostProdStateSnapshot>({
+    voiceoverUrl: '',
+    musicUrl: '',
+    soundTrackId: 'original',
+    visualEffect: 'none',
+    captions: [],
+    vtt: '',
+  });
 
   // Photo-to-Video & Reference Image State
   const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
@@ -492,6 +509,7 @@ export function AiVideoSellOrdersStudio({
       const initTab = sessionStorage.getItem('vl_ai_studio_initial_tab');
       if (
         initTab === 'originals_movie' ||
+        initTab === 'marketplace_influencers' ||
         initTab === 'ai_video' ||
         initTab === 'sell' ||
         initTab === 'orders_saved'
@@ -1097,6 +1115,10 @@ export function AiVideoSellOrdersStudio({
           videoUrl: targetUrl,
           caption: publishCaption.trim() || activeClip.storyboard?.suggestedCaption || activeClip.prompt,
           voiceoverText: activeClip.storyboard?.voiceoverScript || '',
+          voiceoverUrl: postProdState.voiceoverUrl || undefined,
+          soundTrackId: postProdState.soundTrackId || 'original',
+          customCaptions:
+            postProdState.captions.length > 0 ? postProdState.captions : undefined,
           coverUrl: activeClip.coverUrl,
           category: activeClip.category || category,
           duration: activeClip.duration,
@@ -1487,6 +1509,11 @@ export function AiVideoSellOrdersStudio({
             accent: '#818CF8',
           },
           {
+            id: 'marketplace_influencers' as const,
+            label: '🏪 Marketplace, AI Influencers & Bounties (90% Rev Share)',
+            accent: '#A78BFA',
+          },
+          {
             id: 'originals_movie' as const,
             label: '🎥 Originals Multi-Act Movie Studio (Cast Bible)',
             accent: '#FBBF24',
@@ -1520,6 +1547,39 @@ export function AiVideoSellOrdersStudio({
           );
         })}
       </div>
+
+      {/* TAB 0B: PHASE 3 CREATOR MARKETPLACE, AI INFLUENCER CHANNELS & BRAND BOUNTIES */}
+      {subTab === 'marketplace_influencers' && (
+        <CreatorMarketplaceAndInfluencersHub
+          currentPrompt={prompt}
+          currentCategory={category}
+          currentAspectRatio={aspectRatio}
+          currentDuration={duration}
+          currentPreviewVideoUrl={activeClip?.videoUrl}
+          onNotify={onNotify}
+          onLoadTemplateOrInfluencer={(payload) => {
+            setCategory(payload.category);
+            setAspectRatio(payload.aspectRatio);
+            setDuration(payload.duration);
+            setPrompt(payload.prompt);
+            setStoryboardPlan(null);
+            if (payload.avatarUrl) {
+              setPhotoDataUrl(payload.avatarUrl);
+              setPhotoFileName(payload.sourceLabel);
+              setPhotoRole('reference');
+            }
+            if (payload.promoteProductTitle) {
+              setPromoteAsPlatformAd(true);
+              setAdProductTitle(payload.promoteProductTitle);
+              if (payload.promoteProductPriceUsd != null) {
+                setAdProductPriceUsd(String(payload.promoteProductPriceUsd));
+              }
+            }
+            setSubTab('ai_video');
+            onNotify(`✨ Loaded ${payload.sourceLabel} into AI Creator Studio!`);
+          }}
+        />
+      )}
 
       {/* TAB 0: ORIGINALS MULTI-ACT MOVIE STUDIO */}
       {subTab === 'originals_movie' && (
@@ -1972,8 +2032,8 @@ export function AiVideoSellOrdersStudio({
                 }}
               />
 
-              {/* Format, 30–60s Default Duration & Quality */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+              {/* Format, 30–60s Default Duration, Quality & Multi-Engine Selector */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 8 }}>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
                   Format
                   <select
@@ -2015,6 +2075,22 @@ export function AiVideoSellOrdersStudio({
                   >
                     <option value="720p">720p HD (Fast)</option>
                     <option value="1080p">1080p Full HD</option>
+                  </select>
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
+                  AI Video Engine
+                  <select
+                    value={videoEngine}
+                    onChange={(e) => {
+                      const v = e.target.value as 'auto_multi' | 'gemini_omni' | 'kling_cinema';
+                      setVideoEngine(v);
+                      if (v === 'kling_cinema') setShowKlingPrompts(true);
+                    }}
+                    style={{ padding: '8px 10px', borderRadius: 9, border: '1px solid #818CF8', background: '#0A0E1A', color: '#E0E7FF', fontSize: 12, fontWeight: 700 }}
+                  >
+                    <option value="auto_multi">⚡ Auto (Gemini + Kling Cinema)</option>
+                    <option value="gemini_omni">🎬 Gemini Omni 1.2 (Audio + 60s)</option>
+                    <option value="kling_cinema">🎯 Kling AI Motion-First Mode</option>
                   </select>
                 </label>
               </div>
@@ -2306,7 +2382,13 @@ export function AiVideoSellOrdersStudio({
                       autoPlay
                       loop
                       playsInline
-                      style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'contain',
+                        display: 'block',
+                        filter: getVisualEffectCssFilter(postProdState.visualEffect),
+                      }}
                     />
                   </div>
 
@@ -2643,6 +2725,31 @@ export function AiVideoSellOrdersStudio({
                   </div>
                 </div>
               )}
+
+              {/* Phase 2 Post-Production Suite: Gemini 3.8 Voice Studio, Multilingual Subtitles, Lyria AI Music & FFmpeg Visual FX */}
+              <AiPostProductionToolbar
+                activeVideoUrl={activeClip?.originalVideoUrl || activeClip?.videoUrl}
+                defaultScript={
+                  activeClip?.storyboard?.voiceoverScript ||
+                  storyboardPlan?.voiceoverScript ||
+                  prompt
+                }
+                durationSec={activeClip?.duration || duration}
+                applyWatermark={applyVibeLoopWatermark}
+                onNotify={onNotify}
+                onPostProdUpdate={setPostProdState}
+                onMasteredVideoReady={({ masteredVideoUrl, cleanGradedUrl }) => {
+                  if (!activeClip) return;
+                  const updated: GeneratedClipRecord = {
+                    ...activeClip,
+                    videoUrl: masteredVideoUrl,
+                    ...(cleanGradedUrl ? { originalVideoUrl: cleanGradedUrl } : {}),
+                    ...(applyVibeLoopWatermark ? { watermarkedVideoUrl: masteredVideoUrl } : {}),
+                  };
+                  setActiveClip(updated);
+                  saveHistory(history.map((h) => (h.id === updated.id ? updated : h)));
+                }}
+              />
 
               {history.length > 0 && (
                 <div>

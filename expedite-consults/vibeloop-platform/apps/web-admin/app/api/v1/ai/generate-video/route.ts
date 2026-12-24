@@ -30,7 +30,7 @@ const execFileAsync = promisify(execFile);
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const VIDEO_MODEL_ID = 'gemini-omni-1.2-flash';
-const DIRECTOR_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
+const DIRECTOR_MODELS = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
 
 export type CreatorCategoryId =
   | 'cinematic_lifestyle'
@@ -1820,9 +1820,13 @@ export async function POST(req: NextRequest) {
       commentsCount: 0,
       bookmarksCount: 0,
       sharesCount: 0,
-      soundTrackId: 'original',
+      soundTrackId: String(body.soundTrackId || 'original'),
+      ...(body.voiceoverUrl ? { voiceoverUrl: String(body.voiceoverUrl) } : {}),
       ...(linkedProduct ? { linkedProduct } : {}),
-      captions: generateTimedCaptions(String(body.voiceoverText || caption), duration),
+      captions:
+        Array.isArray(body.customCaptions) && body.customCaptions.length > 0
+          ? body.customCaptions
+          : generateTimedCaptions(String(body.voiceoverText || caption), duration),
       createdAt: new Date().toISOString(),
     } as any);
 
