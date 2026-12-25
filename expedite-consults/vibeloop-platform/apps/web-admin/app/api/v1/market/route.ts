@@ -19,6 +19,7 @@ import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import { OMNI_WAVE6_ALL_PILLARS_VIDEOS } from '@/lib/omni-wave6-all-pillars-videos';
 import { OMNI_WAVE7_VL_MARKET_VIDEOS } from '@/lib/omni-wave7-vl-market-videos';
 import { KLING_WAVE8_VL_MARKET_VIDEOS } from '@/lib/kling-wave8-vl-market-videos';
+import { KLING_WAVE9_VL_MARKET_VIDEOS } from '@/lib/kling-wave9-vl-market-videos';
 import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
 
 export const dynamic = 'force-dynamic';
@@ -486,6 +487,7 @@ function buildDedicatedMotionVideoMap() {
     });
   }
   for (const w of [
+    ...KLING_WAVE9_VL_MARKET_VIDEOS,
     ...KLING_WAVE8_VL_MARKET_VIDEOS,
     ...OMNI_WAVE7_VL_MARKET_VIDEOS,
     ...OMNI_WAVE6_ALL_PILLARS_VIDEOS,
@@ -496,7 +498,10 @@ function buildDedicatedMotionVideoMap() {
       videoId: w.id,
       videoUrl: w.videoUrl,
       coverUrl: w.productImageUrl || w.coverUrl,
-      badge: w.id.startsWith('vid-kling-w8-') ? '🎬 Kling 4.0 Flash Ad' : '🎬 1080p HD Commercial',
+      badge:
+        w.id.startsWith('vid-kling-w8-') || w.id.startsWith('vid-kling-w9-')
+          ? '🎬 Kling 4.0 Flash Ad'
+          : '🎬 1080p HD Commercial',
     });
   }
   return map;

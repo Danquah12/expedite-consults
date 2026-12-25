@@ -23,6 +23,7 @@ import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
 import { OMNI_WAVE6_ALL_PILLARS_VIDEOS } from './omni-wave6-all-pillars-videos';
 import { OMNI_WAVE7_VL_MARKET_VIDEOS } from './omni-wave7-vl-market-videos';
 import { KLING_WAVE8_VL_MARKET_VIDEOS } from './kling-wave8-vl-market-videos';
+import { KLING_WAVE9_VL_MARKET_VIDEOS } from './kling-wave9-vl-market-videos';
 import { EATS_WAVE4_VIDEOS } from './eats-wave4-videos';
 import { ORGANIC_WAVE5_VIDEOS } from './organic-wave5-videos';
 import { EXCITING_CINEMA_CATALOG } from './exciting-cinema-catalog';
@@ -2516,11 +2517,12 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     }
   }
 
-  // Register Wave 6 All-Pillars + Wave 7 VL Market + Wave 8 Kling 4.0 Flash Full-Motion AI Video Commercials
+  // Register Wave 6 All-Pillars + Wave 7 VL Market + Wave 8 & Wave 9 Kling 4.0 Flash Full-Motion AI Video Commercials
   const allWave6And7Commercials = [
     ...OMNI_WAVE6_ALL_PILLARS_VIDEOS,
     ...OMNI_WAVE7_VL_MARKET_VIDEOS,
     ...KLING_WAVE8_VL_MARKET_VIDEOS,
+    ...KLING_WAVE9_VL_MARKET_VIDEOS,
   ];
   for (let i = 0; i < allWave6And7Commercials.length; i++) {
     const w6 = allWave6And7Commercials[i];

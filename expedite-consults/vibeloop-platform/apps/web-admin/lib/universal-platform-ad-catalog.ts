@@ -6,6 +6,7 @@ import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
 import { OMNI_WAVE6_ALL_PILLARS_VIDEOS } from './omni-wave6-all-pillars-videos';
 import { OMNI_WAVE7_VL_MARKET_VIDEOS } from './omni-wave7-vl-market-videos';
 import { KLING_WAVE8_VL_MARKET_VIDEOS } from './kling-wave8-vl-market-videos';
+import { KLING_WAVE9_VL_MARKET_VIDEOS } from './kling-wave9-vl-market-videos';
 
 export type AdPillar = 'bazaar' | 'bazaar_eat' | 'music_books';
 export type MusicBooksTargetTab = 'music' | 'audiobooks' | 'books' | 'podcasts';
@@ -380,9 +381,10 @@ export function buildStaticUniversalAdCatalog(videos: any[] = []): UniversalPlat
     byProdKey.set(titleKey, item);
   };
 
-  // 1. Wave 8 Kling 4.0 Flash + Wave 7 VL Market + Wave 6 All-Pillars Full-Motion Video Commercials
-  //    (40/40 Certified Organic + 12/12 World Heritage + Newly Expanded Bazaar Brands + Bazaar Dept + Bazaar Eat + Music & Books)
+  // 1. Wave 9 + Wave 8 Kling 4.0 Flash + Wave 7 VL Market + Wave 6 All-Pillars Full-Motion Video Commercials
+  //    (40/40 Certified Organic + 12/12 World Heritage + 44/44 Bazaar Dept + Newly Expanded Bazaar Brands + Bazaar Eat + Music & Books)
   for (const w6 of [
+    ...KLING_WAVE9_VL_MARKET_VIDEOS,
     ...KLING_WAVE8_VL_MARKET_VIDEOS,
     ...OMNI_WAVE7_VL_MARKET_VIDEOS,
     ...OMNI_WAVE6_ALL_PILLARS_VIDEOS,

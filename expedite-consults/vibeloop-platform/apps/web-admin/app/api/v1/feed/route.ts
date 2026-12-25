@@ -102,8 +102,13 @@ export async function GET(req: NextRequest) {
       .map((it) => String(it.id || ''))
       .filter((id) => id.startsWith('vid-kling-w8-'))
       .sort();
+    const wave9CommercialIds = allItems
+      .map((it) => String(it.id || ''))
+      .filter((id) => id.startsWith('vid-kling-w9-'))
+      .sort();
     const flagshipCommercialIds = Array.from(
       new Set([
+        ...wave9CommercialIds,
         ...wave8CommercialIds,
         ...wave7CommercialIds,
         ...wave6CommercialIds,
