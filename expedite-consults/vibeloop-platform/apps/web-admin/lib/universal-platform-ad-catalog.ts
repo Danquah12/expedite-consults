@@ -7,6 +7,7 @@ import { OMNI_WAVE6_ALL_PILLARS_VIDEOS } from './omni-wave6-all-pillars-videos';
 import { OMNI_WAVE7_VL_MARKET_VIDEOS } from './omni-wave7-vl-market-videos';
 import { KLING_WAVE8_VL_MARKET_VIDEOS } from './kling-wave8-vl-market-videos';
 import { KLING_WAVE9_VL_MARKET_VIDEOS } from './kling-wave9-vl-market-videos';
+import { upgradeToFastStartUrl } from './faststart-video-upgrades';
 
 export type AdPillar = 'bazaar' | 'bazaar_eat' | 'music_books';
 export type MusicBooksTargetTab = 'music' | 'audiobooks' | 'books' | 'podcasts';
@@ -370,9 +371,13 @@ export function buildStaticUniversalAdCatalog(videos: any[] = []): UniversalPlat
   const byProdKey = new Map<string, UniversalPlatformAdItem>();
   let audioIdx = 0;
 
-  const register = (item: UniversalPlatformAdItem) => {
+  const register = (rawItem: UniversalPlatformAdItem) => {
     // STRICT 100% VIDEO-ONLY AD ENFORCEMENT: Never register any ad without a real playing video URL!
-    if (!item.hasDedicatedMotionVideo || !isCleanFullMotionAdVideoUrl(item.videoUrl)) return;
+    if (!rawItem.hasDedicatedMotionVideo || !isCleanFullMotionAdVideoUrl(rawItem.videoUrl)) return;
+    const item: UniversalPlatformAdItem = {
+      ...rawItem,
+      videoUrl: upgradeToFastStartUrl(rawItem.videoUrl),
+    };
     const key = String(item.linkedProduct.id || item.id).toLowerCase().trim();
     const titleKey = `${item.pillar}:t:${String(item.linkedProduct.title || '').toLowerCase().trim()}`;
     if (!key || !item.linkedProduct.title || !item.linkedProduct.imageUrl) return;
@@ -582,7 +587,7 @@ async function fetchLiveHydratedAdsOnce(): Promise<UniversalPlatformAdItem[]> {
               ? 'dept_fashion'
               : `company_${String(p?.category || 'bazaar').toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
           hasDedicatedMotionVideo: true,
-          videoUrl: vidUrl,
+          videoUrl: upgradeToFastStartUrl(vidUrl),
           showcaseAudioUrl: pickAudioTrack(audioIdx++),
           coverUrl: img,
           duration: 10,

@@ -44,6 +44,8 @@ import {
   useUniversalPlatformAdPool,
 } from '@/lib/universal-platform-ad-catalog';
 import { declusterVideoRegionsAndCreators } from '@/lib/tab-video-diversity';
+import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
+import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -802,7 +804,8 @@ export function VibeLoopTubeHub({
       sessionToken: number
     ): Promise<{ ok: boolean; reason?: 'timeout' | 'failed' | 'aborted' }> => {
       return new Promise((resolve) => {
-        if (!videoEl || !url) {
+        const safeUrl = upgradeToFastStartUrl(url);
+        if (!videoEl || !safeUrl) {
           resolve({ ok: false, reason: 'failed' });
           return;
         }
@@ -811,7 +814,7 @@ export function VibeLoopTubeHub({
           return;
         }
         try {
-          if (videoEl.currentSrc === url && videoEl.readyState >= 3) {
+          if (videoEl.currentSrc === safeUrl && videoEl.readyState >= 3) {
             resolve({ ok: true });
             return;
           }
@@ -848,8 +851,8 @@ export function VibeLoopTubeHub({
           videoEl.pause();
           videoEl.muted = true;
           videoEl.preload = 'auto';
-          if (videoEl.getAttribute('src') !== url) {
-            videoEl.src = url;
+          if (videoEl.getAttribute('src') !== safeUrl) {
+            videoEl.src = safeUrl;
           }
           videoEl.currentTime = 0;
           videoEl.load();
@@ -1001,8 +1004,9 @@ export function VibeLoopTubeHub({
       const adVid = tubeAdVideoRef.current;
       if (adVid && nextAd.videoUrl) {
         try {
-          if (adVid.getAttribute('src') !== nextAd.videoUrl) {
-            adVid.src = nextAd.videoUrl;
+          const safeNextUrl = upgradeToFastStartUrl(nextAd.videoUrl);
+          if (adVid.getAttribute('src') !== safeNextUrl) {
+            adVid.src = safeNextUrl;
           }
           adVid.currentTime = 0;
           adVid.volume = 1;
@@ -1021,7 +1025,7 @@ export function VibeLoopTubeHub({
       const afterAd = tubeAdPodQueueRef.current[nextIdx + 1];
       if (afterAd?.videoUrl && tubeAdNextVideoRef.current) {
         try {
-          tubeAdNextVideoRef.current.src = afterAd.videoUrl;
+          tubeAdNextVideoRef.current.src = upgradeToFastStartUrl(afterAd.videoUrl);
           tubeAdNextVideoRef.current.load();
         } catch {}
       }
@@ -1290,8 +1294,9 @@ export function VibeLoopTubeHub({
       const adVid = tubeAdVideoRef.current;
       if (adVid) {
         try {
-          if (adVid.getAttribute('src') !== firstAd.videoUrl) {
-            adVid.src = firstAd.videoUrl;
+          const safeFirstUrl = upgradeToFastStartUrl(firstAd.videoUrl);
+          if (adVid.getAttribute('src') !== safeFirstUrl) {
+            adVid.src = safeFirstUrl;
           }
           adVid.currentTime = 0;
           adVid.volume = 1;
@@ -1310,7 +1315,7 @@ export function VibeLoopTubeHub({
       // Pre-buffer Spot #2 in hidden warm video element while Spot #1 plays
       if (pod.length > 1 && pod[1]?.videoUrl && tubeAdNextVideoRef.current) {
         try {
-          tubeAdNextVideoRef.current.src = pod[1].videoUrl;
+          tubeAdNextVideoRef.current.src = upgradeToFastStartUrl(pod[1].videoUrl);
           tubeAdNextVideoRef.current.load();
         } catch {}
       }
@@ -1827,6 +1832,21 @@ export function VibeLoopTubeHub({
     }, 250);
     return () => window.clearInterval(vidTimer);
   }, [tubeAdBreakActive, tubeAdPhase, tubeAdMuted, beginTubeAdOutroTag, finishTubeAdBreak]);
+
+  // Freeze-recovery watchdog for BOTH VL Tube full-stage Ad Break player and native MP4 theater player
+  useEffect(() => {
+    if (tubeAdBreakActive && tubeAdPhase === 'video') {
+      return attachVideoFreezeWatchdog(() => tubeAdVideoRef.current, {
+        shouldBePlaying: () => Boolean(tubeAdBreakActiveRef.current && tubeAdPhaseRef.current === 'video'),
+        onUnrecoverableStall: () => beginTubeAdOutroTag(),
+      });
+    }
+    if (!tubeAdBreakActive && !activeYtId && !activeVimeoId && !tubeMainPaused) {
+      return attachVideoFreezeWatchdog(() => tubeMainVideoRef.current, {
+        shouldBePlaying: () => !tubeAdBreakActiveRef.current,
+      });
+    }
+  }, [tubeAdBreakActive, tubeAdPhase, activeYtId, activeVimeoId, activeVideo?.id, tubeMainPaused, beginTubeAdOutroTag]);
 
   const getCardThumb = (v: any) => {
     if (v?.coverUrl) return v.coverUrl;
@@ -2629,7 +2649,7 @@ export function VibeLoopTubeHub({
                       <video
                         key={activeVideo.id}
                         ref={tubeMainVideoRef}
-                        src={activeVideo.videoUrl}
+                        src={upgradeToFastStartUrl(activeVideo.videoUrl)}
                         poster={getCardThumb(activeVideo) || undefined}
                         controls={!tubeAdBreakActive}
                         autoPlay={!tubeAdBreakActive}
@@ -2883,7 +2903,7 @@ export function VibeLoopTubeHub({
                         <div className="vl-corner-ad-media" style={{ position: 'relative', width: '100%', height: 118, background: '#050814' }}>
                           <video
                             key={`tube-corner-${activeCornerCommercial.id}`}
-                            src={activeCornerCommercial.videoUrl}
+                            src={upgradeToFastStartUrl(activeCornerCommercial.videoUrl)}
                             poster={activeCornerCommercial.coverUrl || activeCornerProduct.imageUrl || undefined}
                             autoPlay
                             muted
@@ -2996,7 +3016,7 @@ export function VibeLoopTubeHub({
                     ref={tubeAdNextVideoRef}
                     muted
                     playsInline
-                    preload="auto"
+                    preload="metadata"
                     style={{ display: 'none' }}
                   />
 
@@ -3004,7 +3024,7 @@ export function VibeLoopTubeHub({
                   <audio
                     ref={tubeAdTagAudioRef}
                     src={VIBELOOP_SPHERA_TAG_AUDIO_URL}
-                    preload="auto"
+                    preload="metadata"
                     muted={tubeAdMuted}
                     onEnded={() => {
                       if (tubeAdBreakActiveRef.current && tubeAdPhaseRef.current === 'outro_tag') {
@@ -3607,6 +3627,7 @@ export function VibeLoopTubeHub({
                   <VibeLoopSideAdRail
                     ads={sideAds}
                     isPlaying={true}
+                    pauseMotion={tubeAdBreakActive}
                     width={324}
                     stickyTop={68}
                     dataAttrName="data-vl-tube-yt-side-ad-rail"

@@ -2,6 +2,8 @@
 
 import React, { useEffect, useRef } from 'react';
 import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
+import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
+import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
 
 /**
  * 100% Video-Only Fallback Commercial Player:
@@ -29,7 +31,7 @@ export function VibeLoopStageShowcaseSpot({
   onEndedRef.current = onEnded;
   onTimeTickRef.current = onTimeTick;
 
-  const videoSrc = String(adClip?.videoUrl || OMNI_WAVE2_VIDEOS[0]?.videoUrl || '');
+  const videoSrc = upgradeToFastStartUrl(String(adClip?.videoUrl || OMNI_WAVE2_VIDEOS[0]?.videoUrl || ''));
   const poster = String(adClip?.coverUrl || adClip?.linkedProduct?.imageUrl || '');
 
   useEffect(() => {
@@ -44,6 +46,14 @@ export function VibeLoopStageShowcaseSpot({
     } else {
       el.pause();
     }
+    if (!active) return;
+    return attachVideoFreezeWatchdog(() => vidRef.current, {
+      shouldBePlaying: () => Boolean(active),
+      forceMuted: Boolean(muted || compact),
+      onUnrecoverableStall: () => {
+        if (!compact) onEndedRef.current?.();
+      },
+    });
   }, [videoSrc, muted, compact, active]);
 
   return (

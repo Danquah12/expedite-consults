@@ -39,6 +39,8 @@ import {
   classifyVideoRegionBucket,
   declusterVideoRegionsAndCreators,
 } from '@/lib/tab-video-diversity';
+import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
+import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -1098,6 +1100,22 @@ export function WatchPartyHub({
     return () => window.clearInterval(timer);
   }, [partyAdBreakActive, partyAdPhase, partyAdMuted, partyAdCurrentCommercial?.id, beginPartyAdOutroTag, finishPartyAdBreak]);
 
+  // Freeze-recovery watchdog for Watch Party main native player & full-stage ad break player
+  useEffect(() => {
+    const isYt = Boolean(extractYtId(activeVideo?.videoUrl));
+    if (partyAdBreakActive && partyAdPhase === 'video') {
+      return attachVideoFreezeWatchdog(() => partyAdVideoRef.current, {
+        shouldBePlaying: () => Boolean(partyAdBreakActiveRef.current),
+        onUnrecoverableStall: () => beginPartyAdOutroTag(),
+      });
+    }
+    if (!partyAdBreakActive && !isYt && !partyMainPaused) {
+      return attachVideoFreezeWatchdog(() => videoRef.current, {
+        shouldBePlaying: () => !partyAdBreakActiveRef.current,
+      });
+    }
+  }, [partyAdBreakActive, partyAdPhase, activeVideo?.id, activeVideo?.videoUrl, partyMainPaused, beginPartyAdOutroTag]);
+
   return (
     <div
       style={{
@@ -1404,7 +1422,7 @@ export function WatchPartyHub({
                   <video
                     key={activeVideo.id}
                     ref={videoRef}
-                    src={activeVideo.videoUrl}
+                    src={upgradeToFastStartUrl(activeVideo.videoUrl)}
                     poster={activeVideo.coverUrl || FALLBACK_CINEMA_POSTER}
                     controls
                     autoPlay={!partyAdBreakActive}
@@ -1658,7 +1676,7 @@ export function WatchPartyHub({
                       <>
                         <video
                           key={activeCornerCommercial.id}
-                          src={activeCornerCommercial.videoUrl}
+                          src={upgradeToFastStartUrl(activeCornerCommercial.videoUrl)}
                           poster={activeCornerCommercial.coverUrl || activeCornerProduct.imageUrl || undefined}
                           autoPlay
                           muted
@@ -1752,14 +1770,14 @@ export function WatchPartyHub({
                   justifyContent: 'space-between',
                 }}
               >
-                <audio ref={partyAdTagAudioRef} src={VIBELOOP_SPHERA_TAG_AUDIO_URL} preload="auto" />
+                <audio ref={partyAdTagAudioRef} src={VIBELOOP_SPHERA_TAG_AUDIO_URL} preload="metadata" />
 
                 {partyAdPhase === 'video' ? (
                   partyAdCurrentCommercial.videoUrl ? (
                     <video
                       key={`wp-ad-${partyAdCurrentCommercial.id}-${partyAdPodIndexRef.current}`}
                       ref={partyAdVideoRef}
-                      src={partyAdCurrentCommercial.videoUrl}
+                      src={upgradeToFastStartUrl(partyAdCurrentCommercial.videoUrl)}
                       poster={partyAdCurrentCommercial.coverUrl || activePartyAdProduct.imageUrl || undefined}
                       autoPlay
                       muted={partyAdMuted}
@@ -2214,6 +2232,7 @@ export function WatchPartyHub({
             <VibeLoopSideAdRail
               ads={sideAds}
               isPlaying={true}
+              pauseMotion={partyAdBreakActive}
               width={320}
               stickyTop={76}
               dataAttrName="data-vl-watchparty-yt-side-rail"

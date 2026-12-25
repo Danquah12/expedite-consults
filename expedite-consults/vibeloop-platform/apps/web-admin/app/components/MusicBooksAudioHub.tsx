@@ -15,6 +15,8 @@ import {
 import { AdIntervalQuickControl, SmartAdEngineConsole } from './SmartAdEngineConsole';
 import { VibeLoopSideAdRail } from './VibeLoopSideAdRail';
 import { VibeLoopStageShowcaseSpot } from './VibeLoopStageShowcaseSpot';
+import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
+import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
 import {
   formatAdCtaLabel,
   formatAdPriceLabel,
@@ -579,6 +581,15 @@ export function MusicBooksAudioHub({
     }, 100);
     return () => window.clearInterval(timer);
   }, [adBreakActive, adPhase, adMuted, adCurrentCommercial?.id, beginAdOutroTag, finishAdBreak]);
+
+  // Freeze-recovery watchdog for Music & Books full-stage video ad breaks
+  useEffect(() => {
+    if (!adBreakActive || adPhase !== 'video' || !adCurrentCommercial?.videoUrl) return;
+    return attachVideoFreezeWatchdog(() => adVideoRef.current, {
+      shouldBePlaying: () => Boolean(adBreakActiveRef.current),
+      onUnrecoverableStall: () => beginAdOutroTag(),
+    });
+  }, [adBreakActive, adPhase, adCurrentCommercial?.id, adCurrentCommercial?.videoUrl, beginAdOutroTag]);
 
   const fetchMusicBySeeds = useCallback(async (seeds: string[], prependFullTracks: boolean) => {
     setMusicLoading(true);
@@ -1191,7 +1202,7 @@ export function MusicBooksAudioHub({
                     <video
                       key={`mb-ad-${adCurrentCommercial.id}-${adPodIndexRef.current}`}
                       ref={adVideoRef}
-                      src={adCurrentCommercial.videoUrl}
+                      src={upgradeToFastStartUrl(adCurrentCommercial.videoUrl)}
                       poster={adCurrentCommercial.coverUrl || activeAdProduct.imageUrl || undefined}
                       autoPlay
                       muted={adMuted}
@@ -2825,6 +2836,7 @@ export function MusicBooksAudioHub({
         <VibeLoopSideAdRail
           ads={activeCompanionTrio}
           isPlaying={true}
+          pauseMotion={Boolean(adBreakActive)}
           width={316}
           stickyTop={74}
           onNextBatch={() => setDealStep((s) => s + 1)}

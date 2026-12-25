@@ -25,6 +25,8 @@ import {
   buildYouTubeEmbedUrl,
   sendYouTubePlayerCommand,
 } from '@/lib/smart-ad-engine';
+import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
+import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
 
 function extractLiveHubYouTubeId(url?: string | null): string | null {
   if (!url) return null;
@@ -3374,6 +3376,13 @@ export function VibeLoopCenterHubView({
   const liveStageVideoRef = useRef<HTMLVideoElement | null>(null);
   const liveStageYtIframeRef = useRef<HTMLIFrameElement | null>(null);
   const [tubeInitialVideoId, setTubeInitialVideoId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (view !== 'live_hub') return;
+    return attachVideoFreezeWatchdog(() => liveStageVideoRef.current, {
+      shouldBePlaying: () => view === 'live_hub',
+    });
+  }, [view]);
 
   useEffect(() => {
     if (view !== 'live_hub') {
@@ -7368,7 +7377,7 @@ export function VibeLoopCenterHubView({
                   >
                     {galleryMedia[pdpMediaIdx]?.type === 'video' ? (
                       <video
-                        src={galleryMedia[pdpMediaIdx].url}
+                        src={upgradeToFastStartUrl(galleryMedia[pdpMediaIdx].url)}
                         controls
                         autoPlay
                         loop
@@ -11786,14 +11795,14 @@ export function VibeLoopCenterHubView({
                 <video
                   src={v.videoUrl}
                   poster={v.coverUrl || undefined}
-                  autoPlay={eIdx < 12}
+                  autoPlay={eIdx < 3}
                   muted
                   loop
                   playsInline
-                  preload={eIdx < 12 ? 'auto' : 'metadata'}
+                  preload="metadata"
                   onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
                   onMouseLeave={(e) => {
-                    if (eIdx >= 12) {
+                    if (eIdx >= 3) {
                       e.currentTarget.pause();
                       e.currentTarget.currentTime = 0;
                     }
@@ -11999,11 +12008,18 @@ export function VibeLoopCenterHubView({
                   <video
                     src={sampleVideo.videoUrl}
                     poster={sampleVideo.coverUrl || undefined}
-                    autoPlay
+                    autoPlay={idx < 2}
                     muted
                     loop
                     playsInline
-                    preload="auto"
+                    preload="metadata"
+                    onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
+                    onMouseLeave={(e) => {
+                      if (idx >= 2) {
+                        e.currentTarget.pause();
+                        e.currentTarget.currentTime = 0;
+                      }
+                    }}
                     style={{
                       position: 'absolute',
                       inset: 0,
@@ -12348,7 +12364,7 @@ export function VibeLoopCenterHubView({
             >
               <video
                 key={`ser-play-${activeSeries.id}-ep-${activeEpisode.epNumber}-${activeEpisode.videoUrl}`}
-                src={activeEpisode.videoUrl}
+                src={upgradeToFastStartUrl(activeEpisode.videoUrl)}
                 poster={activeSeries.coverUrl}
                 autoPlay
                 muted={seriesPlayerMuted}
@@ -12575,11 +12591,15 @@ export function VibeLoopCenterHubView({
                   <video
                     src={ser.videoUrl}
                     poster={ser.coverUrl}
-                    autoPlay
                     muted
                     loop
                     playsInline
-                    preload="auto"
+                    preload="metadata"
+                    onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.pause();
+                      e.currentTarget.currentTime = 0;
+                    }}
                     style={{
                       position: 'absolute',
                       inset: 0,
@@ -13373,7 +13393,7 @@ export function VibeLoopCenterHubView({
             <video
               key={`live-vid-${activeLiveChannel.id}`}
               ref={liveStageVideoRef}
-              src={activeLiveChannel.videoUrl}
+              src={upgradeToFastStartUrl(activeLiveChannel.videoUrl)}
               poster={activeLiveChannel.coverUrl || undefined}
               autoPlay
               muted={liveStageMuted}
@@ -13466,14 +13486,14 @@ export function VibeLoopCenterHubView({
                   <video
                     src={ch.videoUrl}
                     poster={ch.coverUrl || undefined}
-                    autoPlay={chIdx < 6}
+                    autoPlay={chIdx < 2}
                     muted
                     loop
                     playsInline
-                    preload={chIdx < 6 ? 'auto' : 'metadata'}
+                    preload="metadata"
                     onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
                     onMouseLeave={(e) => {
-                      if (chIdx >= 6) {
+                      if (chIdx >= 2) {
                         e.currentTarget.pause();
                         e.currentTarget.currentTime = 0;
                       }

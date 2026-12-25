@@ -83,6 +83,8 @@ import {
 import { VibeLoopSideAdRail } from './components/VibeLoopSideAdRail';
 import { VibeLoopThreeProductOutroGrid } from './components/VibeLoopThreeProductOutroGrid';
 import { VibeLoopStageShowcaseSpot } from './components/VibeLoopStageShowcaseSpot';
+import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
+import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
 import {
   formatAdCtaLabel,
   formatAdPriceLabel,
@@ -337,6 +339,7 @@ export default function VibeLoopWebFeedPage() {
   const creatorStripScrollRef = useRef<HTMLDivElement | null>(null);
   const feedVoiceoverRef = useRef<HTMLAudioElement | null>(null);
   const lastVideoTimeRef = useRef<number>(0);
+  const lastSavedWatchSecRef = useRef<number>(-10);
   const ambientVideoRef = useRef<HTMLVideoElement | null>(null);
   const motionCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const wheelCooldownRef = useRef<number>(0);
@@ -1872,8 +1875,10 @@ export default function VibeLoopWebFeedPage() {
       if (elNow && Number.isFinite(elNow.duration) && elNow.duration > 0.5) {
         const fullVideoMs = Math.max(TV_MIDROLL_MIN_MS, Math.round(elNow.duration * 1000));
         const curMs = Math.round(elNow.currentTime * 1000);
-        setTvAdTotalMs(fullVideoMs + 4800);
-        setTvAdRemainingMs(Math.max(4800, fullVideoMs - curMs + 4800));
+        const nextTotal = fullVideoMs + 4800;
+        const nextRem = Math.max(4800, fullVideoMs - curMs + 4800);
+        setTvAdTotalMs((prev) => (prev === nextTotal ? prev : nextTotal));
+        setTvAdRemainingMs((prev) => (Math.abs(prev - nextRem) >= 350 ? nextRem : prev));
         if (elNow.ended) {
           window.clearInterval(timer);
           beginTvAdOutroTag();
@@ -1882,7 +1887,7 @@ export default function VibeLoopWebFeedPage() {
       }
       // Generous fallback countdown only if video metadata hasn't arrived yet
       setTvAdRemainingMs((prev) => {
-        const next = prev - 250;
+        const next = prev - 500;
         if (next <= 4800) {
           window.clearInterval(timer);
           beginTvAdOutroTag();
@@ -1890,9 +1895,44 @@ export default function VibeLoopWebFeedPage() {
         }
         return next;
       });
-    }, 250);
-    return () => window.clearInterval(timer);
+    }, 500);
+    const stopAdWatchdog = attachVideoFreezeWatchdog(() => tvAdVideoRef.current, {
+      shouldBePlaying: () =>
+        tvAdBreakActiveRef.current && tvAdPhase === 'video' && isPlaying && !drawerOpen && vlView === 'for_you',
+      onUnrecoverableStall: () => {
+        window.clearInterval(timer);
+        beginTvAdOutroTag();
+      },
+    });
+    return () => {
+      window.clearInterval(timer);
+      stopAdWatchdog();
+    };
   }, [tvAdBreakActive, tvAdPhase, isPlaying, isMuted, quickBuyProduct, vlView, beginTvAdOutroTag, finishTvMidRollAdBreak]);
+
+  // Freeze & Stall Auto-Recovery Watchdog for the main For You HTML5 <video> player
+  useEffect(() => {
+    if (vlView !== 'for_you' || !isPlaying || tvAdBreakActive || !current?.videoUrl || extractYouTubeId(current.videoUrl)) {
+      return;
+    }
+    return attachVideoFreezeWatchdog(() => feedVideoRef.current, {
+      shouldBePlaying: () =>
+        vlView === 'for_you' && isPlaying && !tvAdBreakActiveRef.current && !Boolean(quickBuyProduct),
+      onUnrecoverableStall: () => {
+        const el = feedVideoRef.current;
+        if (el && Number.isFinite(el.duration) && el.duration > 1 && el.currentTime >= el.duration - 1.2) {
+          if (autoAdvanceNext && videos.length > 1) {
+            handleHomeVideoEnded();
+            return;
+          }
+        }
+        try {
+          el?.load();
+          el?.play().catch(() => {});
+        } catch {}
+      },
+    });
+  }, [vlView, isPlaying, tvAdBreakActive, current?.id, current?.videoUrl, quickBuyProduct, autoAdvanceNext, videos.length, handleHomeVideoEnded]);
 
   // Live In-Video Shoppable Product resolved from video's exact Bazaar linkedProduct, synced corner VL Market commercial (on movies), VL Business Linker, OR curated catalog
   const activeStageLinkedProduct: LinkedStageProduct | null = useMemo(() => {
@@ -8142,7 +8182,7 @@ export default function VibeLoopWebFeedPage() {
                 <video
                   key={current.id}
                   ref={feedVideoRef}
-                  src={current.videoUrl}
+                  src={upgradeToFastStartUrl(current.videoUrl)}
                   poster={current.coverUrl || undefined}
                   preload="auto"
                   playsInline
@@ -8220,9 +8260,10 @@ export default function VibeLoopWebFeedPage() {
                       if (videoBuffering) clearBufferingIndicator();
                       if (!currentVideoReady) setCurrentVideoReady(true);
                     }
-                    // VLLOCK: Persist watch timestamp in background
+                    // VLLOCK: Persist watch timestamp in background (throttled to every 3s so main thread never stutters!)
                     try {
-                      if (el.currentTime >= 2) {
+                      if (el.currentTime >= 2 && Math.abs(el.currentTime - lastSavedWatchSecRef.current) >= 3) {
+                        lastSavedWatchSecRef.current = el.currentTime;
                         const rawMap = localStorage.getItem('vl_vllock_watch_memory');
                         const map = rawMap ? (JSON.parse(rawMap) as Record<string, number>) : {};
                         map[current.id] = Math.round(el.currentTime * 10) / 10;
@@ -8260,11 +8301,14 @@ export default function VibeLoopWebFeedPage() {
                         if (isPlaying) feedVoiceoverRef.current.play().catch(() => {});
                       }
                     }
-                    if (natDur > 0.5) setClipRealDurationSec(natDur);
+                    if (natDur > 0.5) {
+                      setClipRealDurationSec((prev) => (Math.abs(prev - natDur) >= 0.25 ? natDur : prev));
+                    }
                     const curElapsed = Math.max(0, el.currentTime - tStart);
-                    setClipElapsedSec(curElapsed);
+                    setClipElapsedSec((prev) => (Math.abs(curElapsed - prev) >= 0.45 ? curElapsed : prev));
                     const denom = Math.max(0.5, tEnd - tStart);
-                    setProgressPct(Math.min(100, (curElapsed / denom) * 100));
+                    const nextPct = Math.min(100, Math.round(((curElapsed / denom) * 100) * 2) / 2);
+                    setProgressPct((prev) => (prev === nextPct ? prev : nextPct));
                   }}
                   style={{
                     ...(useTvStage
@@ -8336,8 +8380,8 @@ export default function VibeLoopWebFeedPage() {
                       <video
                         key={`preload-next-${nextVid.id}`}
                         data-vl-next-preloader="true"
-                        src={nextUrl}
-                        preload="auto"
+                        src={upgradeToFastStartUrl(nextUrl)}
+                        preload={progressPct >= 55 ? 'auto' : 'metadata'}
                         muted
                         playsInline
                         aria-hidden="true"
@@ -8717,7 +8761,7 @@ export default function VibeLoopWebFeedPage() {
                       >
                         <video
                           key={`corner-pip-ad-${activePipCommercial.id}`}
-                          src={activePipCommercial.videoUrl}
+                          src={upgradeToFastStartUrl(activePipCommercial.videoUrl)}
                           poster={activePipCommercial.coverUrl || activePipProduct.imageUrl || undefined}
                           autoPlay
                           loop
@@ -8856,7 +8900,7 @@ export default function VibeLoopWebFeedPage() {
                         <video
                           key={`tv-midroll-${adClip.id}`}
                           ref={tvAdVideoRef}
-                          src={adClip.videoUrl}
+                          src={upgradeToFastStartUrl(adClip.videoUrl)}
                           poster={adClip.coverUrl || activeTvAdProduct.imageUrl || undefined}
                           autoPlay
                           playsInline
@@ -8877,11 +8921,7 @@ export default function VibeLoopWebFeedPage() {
                             if (tvAdPhase !== 'video') return;
                             const v = e.currentTarget;
                             if (Number.isFinite(v.duration) && v.duration > 0.5) {
-                              const fullVideoMs = Math.max(TV_MIDROLL_MIN_MS, Math.round(v.duration * 1000));
-                              const curMs = Math.round(v.currentTime * 1000);
                               tvAdMediaDrivenRef.current = true;
-                              setTvAdTotalMs(fullVideoMs + 4800);
-                              setTvAdRemainingMs(Math.max(4800, fullVideoMs - curMs + 4800));
                             }
                           }}
                           onEnded={() => beginTvAdOutroTag()}
@@ -11254,6 +11294,7 @@ export default function VibeLoopWebFeedPage() {
               <VibeLoopSideAdRail
                 ads={sideAds}
                 isPlaying={true}
+                pauseMotion={tvAdBreakActive}
                 width={340}
                 minHeight={useTvStage ? 840 : 700}
                 stickyTop={76}

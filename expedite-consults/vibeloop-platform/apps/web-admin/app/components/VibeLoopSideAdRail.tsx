@@ -7,6 +7,8 @@ import {
   resolveAdPillar,
   resolveAdPillarBadge,
 } from '@/lib/universal-platform-ad-catalog';
+import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
+import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
 
 export interface SideAdRailCommercial {
   id: string;
@@ -37,6 +39,8 @@ export interface SideAdRailCommercial {
 interface VibeLoopSideAdRailProps {
   ads: SideAdRailCommercial[];
   isPlaying?: boolean;
+  /** Pause side-rail motion while a full-stage Ad Break is playing to give 100% bandwidth & decoder priority to the active ad */
+  pauseMotion?: boolean;
   minHeight?: number;
   maxHeight?: number;
   width?: number;
@@ -50,62 +54,82 @@ interface VibeLoopSideAdRailProps {
   onSelectAd: (adItem: SideAdRailCommercial) => void;
 }
 
-function SideRailAdVideo({
+const SideRailAdVideo = React.memo(function SideRailAdVideo({
   videoUrl,
   poster,
+  paused = false,
+  slotIndex = 0,
   onPlaybackFailed,
 }: {
   videoUrl: string;
   poster?: string;
+  paused?: boolean;
+  slotIndex?: number;
   onPlaybackFailed?: () => void;
 }) {
   const vidRef = React.useRef<HTMLVideoElement | null>(null);
+  const pausedRef = React.useRef(paused);
+  const onFailedRef = React.useRef(onPlaybackFailed);
+  pausedRef.current = paused;
+  onFailedRef.current = onPlaybackFailed;
+
+  const fastUrl = upgradeToFastStartUrl(videoUrl);
 
   const ensurePlaying = React.useCallback(() => {
     const el = vidRef.current;
-    if (!el) return;
+    if (!el || pausedRef.current || document.hidden) return;
     el.muted = true;
     el.defaultMuted = true;
     el.loop = true;
-    if (el.paused && !document.hidden) {
+    if (el.paused) {
       el.play().catch(() => {});
     }
   }, []);
 
   React.useEffect(() => {
     const el = vidRef.current;
-    if (!el || !videoUrl) return;
+    if (!el || !fastUrl) return;
     el.muted = true;
     el.defaultMuted = true;
     el.loop = true;
-    ensurePlaying();
-    const kick1 = window.setTimeout(ensurePlaying, 160);
-    const kick2 = window.setTimeout(ensurePlaying, 700);
-    const watchdog = window.setInterval(() => {
-      const v = vidRef.current;
-      if (!v || document.hidden) return;
-      v.muted = true;
-      if (v.paused && v.readyState >= 2) {
-        v.play().catch(() => {});
-      } else if (v.ended) {
+
+    if (paused) {
+      if (!el.paused) {
         try {
-          v.currentTime = 0;
-          v.play().catch(() => {});
+          el.pause();
         } catch {}
       }
-    }, 1500);
+      return;
+    }
+
+    // Stagger start slightly across the 3 side-rail slots so all 3 decoders don't spike simultaneously
+    const staggerMs = Math.min(600, Math.max(0, slotIndex) * 200);
+    const kick1 = window.setTimeout(ensurePlaying, staggerMs);
+    const kick2 = window.setTimeout(ensurePlaying, staggerMs + 650);
+
+    const stopWatchdog = attachVideoFreezeWatchdog(() => vidRef.current, {
+      shouldBePlaying: () => !pausedRef.current && !document.hidden,
+      forceMuted: true,
+      softNudgeMs: 2600,
+      hardReloadMs: 5600,
+      giveUpMs: 9500,
+      onUnrecoverableStall: () => {
+        onFailedRef.current?.();
+      },
+    });
+
     const onVis = () => {
-      if (!document.hidden) ensurePlaying();
+      if (!document.hidden && !pausedRef.current) ensurePlaying();
     };
     document.addEventListener('visibilitychange', onVis);
 
     return () => {
       window.clearTimeout(kick1);
       window.clearTimeout(kick2);
-      window.clearInterval(watchdog);
+      stopWatchdog();
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [videoUrl, ensurePlaying]);
+  }, [fastUrl, paused, slotIndex, ensurePlaying]);
 
   React.useEffect(() => {
     return () => {
@@ -123,27 +147,23 @@ function SideRailAdVideo({
   return (
     <video
       ref={vidRef}
-      src={videoUrl}
+      src={fastUrl}
       poster={poster}
-      autoPlay
+      autoPlay={!paused}
       loop
       muted
       playsInline
-      preload="auto"
-      onLoadedMetadata={ensurePlaying}
+      preload={paused ? 'metadata' : 'auto'}
       onLoadedData={ensurePlaying}
       onCanPlay={ensurePlaying}
-      onCanPlayThrough={ensurePlaying}
-      onSuspend={ensurePlaying}
-      onStalled={ensurePlaying}
       onPause={() => {
-        if (!document.hidden) {
-          window.setTimeout(ensurePlaying, 80);
+        if (!document.hidden && !pausedRef.current) {
+          window.setTimeout(ensurePlaying, 120);
         }
       }}
       onEnded={() => {
         const el = vidRef.current;
-        if (el) {
+        if (el && !pausedRef.current) {
           try {
             el.currentTime = 0;
             el.play().catch(() => {});
@@ -151,7 +171,7 @@ function SideRailAdVideo({
         }
       }}
       onError={() => {
-        onPlaybackFailed?.();
+        onFailedRef.current?.();
       }}
       style={{
         width: '100%',
@@ -163,7 +183,7 @@ function SideRailAdVideo({
       }}
     />
   );
-}
+});
 
 /**
  * Animated High-Resolution Studio Showcase Card for Bazaar SKUs, Bazaar Eat Dishes & Music/Books
@@ -227,6 +247,7 @@ function SideRailStudioShowcase({
 
 export function VibeLoopSideAdRail({
   ads,
+  pauseMotion = false,
   minHeight,
   maxHeight,
   width = 320,
@@ -236,18 +257,26 @@ export function VibeLoopSideAdRail({
   onSelectAd,
 }: VibeLoopSideAdRailProps) {
   const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
+  const onNextBatchRef = React.useRef(onNextBatch);
+  onNextBatchRef.current = onNextBatch;
+  const pauseMotionRef = React.useRef(pauseMotion);
+  pauseMotionRef.current = pauseMotion;
   const adsKey = ads.map((a) => a.id).join('|');
+  const stableNextBatch = React.useCallback(() => {
+    onNextBatchRef.current();
+  }, []);
 
   // Rotate all 3 platform spotlights every 22 seconds across Bazaar, Bazaar Eat, and Music & Books
+  // Uses stable refs so parent timeupdate re-renders never tear down and restart the timer!
   React.useEffect(() => {
-    if (!ads || ads.length === 0) return;
+    if (!adsKey) return;
     const t = window.setInterval(() => {
-      if (!document.hidden) {
-        onNextBatch();
+      if (!document.hidden && !pauseMotionRef.current) {
+        onNextBatchRef.current();
       }
     }, 22000);
     return () => window.clearInterval(t);
-  }, [adsKey, ads, onNextBatch]);
+  }, [adsKey]);
 
   if (!ads || ads.length === 0) return null;
 
@@ -427,7 +456,9 @@ export function VibeLoopSideAdRail({
                     <SideRailAdVideo
                       videoUrl={adItem.videoUrl}
                       poster={adItem.coverUrl || heroImg || undefined}
-                      onPlaybackFailed={onNextBatch}
+                      paused={pauseMotion}
+                      slotIndex={idx}
+                      onPlaybackFailed={stableNextBatch}
                     />
                     {heroImg && heroImg !== adItem.coverUrl && (
                       <img
