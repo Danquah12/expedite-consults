@@ -10,11 +10,14 @@ import {
 import { resolveEffectiveEmailProvider } from '@/lib/email-service';
 import { dispatchServerEmail } from '@/lib/email-smtp-server';
 import { BAZAAR_CATALOG_VIDEOS } from '@/lib/bazaar-catalog-videos';
+import { BAZAAR_EXPANDED_VL_MARKET_ITEMS } from '@/lib/bazaar-expanded-vl-market-catalog';
 import { BAZAAR_DEPT_MARKET_PRODUCTS } from '@/lib/bazaar-dept-catalog';
 import { ORGANIC_MARKET_PRODUCTS } from '@/lib/organic-market-catalog';
 import { WORLD_REGIONAL_MARKET_PRODUCTS } from '@/lib/global-locales';
 import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
+import { OMNI_WAVE6_ALL_PILLARS_VIDEOS } from '@/lib/omni-wave6-all-pillars-videos';
+import { OMNI_WAVE7_VL_MARKET_VIDEOS } from '@/lib/omni-wave7-vl-market-videos';
 import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
 
 export const dynamic = 'force-dynamic';
@@ -466,6 +469,76 @@ function buildLiveBazaarCatalogProducts() {
   });
 }
 
+function buildDedicatedMotionVideoMap() {
+  const map = new Map<string, { videoId: string; videoUrl: string; coverUrl: string; badge: string }>();
+  for (const [pid, meta] of Object.entries(KLING_CINEMA_PRODUCT_OVERRIDES)) {
+    map.set(pid.toLowerCase(), meta);
+  }
+  for (const w of [...OMNI_WAVE2_VIDEOS, ...OMNI_WAVE3_VIDEOS]) {
+    const k = String(w.productId || '').toLowerCase();
+    if (!k || map.has(k)) continue;
+    map.set(k, {
+      videoId: w.id,
+      videoUrl: w.videoUrl,
+      coverUrl: w.productImageUrl || w.coverUrl,
+      badge: '🎬 1080p Cinema Drop',
+    });
+  }
+  for (const w of [...OMNI_WAVE7_VL_MARKET_VIDEOS, ...OMNI_WAVE6_ALL_PILLARS_VIDEOS]) {
+    const k = String(w.productId || '').toLowerCase();
+    if (!k) continue;
+    map.set(k, {
+      videoId: w.id,
+      videoUrl: w.videoUrl,
+      coverUrl: w.productImageUrl || w.coverUrl,
+      badge: '🎬 1080p HD Commercial',
+    });
+  }
+  return map;
+}
+
+function buildExpandedBazaarMarketProducts(
+  dedicatedMap: Map<string, { videoId: string; videoUrl: string; coverUrl: string; badge: string }>
+) {
+  return BAZAAR_EXPANDED_VL_MARKET_ITEMS.map((item, idx) => {
+    const priceUsd = Number(item.priceUsd || 29.99);
+    const markupPct = 16 + (idx % 11);
+    const origUsd = Number((priceUsd * (1 + markupPct / 100)).toFixed(2));
+    const discountPct = Math.max(10, Math.round(((origUsd - priceUsd) / origUsd) * 100));
+    const dedicated = dedicatedMap.get(String(item.id).toLowerCase());
+    return {
+      id: item.id,
+      title: item.title,
+      brand: item.brand || 'SPHERA-BAZAAR',
+      sku: String(item.id).toUpperCase(),
+      retailer: `SPHERA-BAZAAR · ${item.brand || 'Verified'}`,
+      retailerColor: '#059669',
+      sourceType: 'bazaar_company' as const,
+      companyId: 'SPHERA-BAZAAR',
+      companyCategory: item.companyCategory || item.category,
+      category: item.category || 'Tech & Creator Gear',
+      priceUsd,
+      origUsd,
+      discountPct,
+      coinsPrice: Math.round(priceUsd * 50),
+      rating: idx % 3 === 0 ? '5.0 ★' : '4.9 ★',
+      reviewsCount: `${48 + ((idx * 19) % 290)} verified orders`,
+      badge: dedicated ? dedicated.badge : `✓ Live Bazaar · ${item.brand}`,
+      imageUrl: item.imageUrl,
+      productUrl: item.productUrl || `https://bazaar-standalone.vercel.app/p/${encodeURIComponent(item.id)}`,
+      specs: item.specs || `${item.brand} · Verified Live In-Stock Product on Bazaar & VL Market`,
+      ...(dedicated
+        ? {
+            videoId: dedicated.videoId,
+            videoUrl: upgradeToFastStartUrl(dedicated.videoUrl),
+            videoCoverUrl: item.imageUrl || dedicated.coverUrl,
+          }
+        : {}),
+      isLiveBazaarProduct: true,
+    };
+  });
+}
+
 function buildBazaar55CompanyProducts() {
   return BAZAAR_55_COMPANIES.map((comp, idx) => {
     const templates = CATEGORY_PRODUCT_TEMPLATES[comp.cat] || CATEGORY_PRODUCT_TEMPLATES.A;
@@ -843,14 +916,36 @@ export async function GET(req: NextRequest) {
     };
   });
 
+  const dedicatedVideoMap = buildDedicatedMotionVideoMap();
+  const attachDedicatedVideo = <T extends Record<string, any>>(items: T[]): T[] =>
+    items.map((it) => {
+      const hit = dedicatedVideoMap.get(String(it?.id || '').toLowerCase());
+      if (!hit) return it;
+      return {
+        ...it,
+        videoId: hit.videoId,
+        videoUrl: upgradeToFastStartUrl(hit.videoUrl),
+        videoCoverUrl: it.imageUrl || hit.coverUrl,
+      };
+    });
+
   const bazaarLiveProducts = buildLiveBazaarCatalogProducts();
-  const bazaarCompanyProducts = [
-    ...ORGANIC_MARKET_PRODUCTS,
-    ...WORLD_REGIONAL_MARKET_PRODUCTS,
-    ...BAZAAR_DEPT_MARKET_PRODUCTS,
+  const bazaarExpandedProducts = buildExpandedBazaarMarketProducts(dedicatedVideoMap);
+  const rawCombinedProducts = [
+    ...attachDedicatedVideo(ORGANIC_MARKET_PRODUCTS),
+    ...attachDedicatedVideo(WORLD_REGIONAL_MARKET_PRODUCTS),
+    ...attachDedicatedVideo(BAZAAR_DEPT_MARKET_PRODUCTS),
+    ...bazaarExpandedProducts,
     ...bazaarLiveProducts,
     ...buildBazaar55CompanyProducts(),
   ];
+  const seenProdIds = new Set<string>();
+  const bazaarCompanyProducts = rawCombinedProducts.filter((p: any) => {
+    const key = String(p?.id || '').toLowerCase();
+    if (!key || seenProdIds.has(key)) return false;
+    seenProdIds.add(key);
+    return true;
+  });
   const businessState = marketState.businessState || {};
   const orders = Array.isArray(marketState.orders) ? marketState.orders : [];
 
@@ -863,7 +958,8 @@ export async function GET(req: NextRequest) {
     worldProductsCount: WORLD_REGIONAL_MARKET_PRODUCTS.length,
     supportedCountriesCount: 36,
     supportedLanguagesCount: 22,
-    bazaarLiveProductsCount: bazaarLiveProducts.length,
+    bazaarLiveProductsCount: bazaarLiveProducts.length + bazaarExpandedProducts.length,
+    dedicatedVideoProductsCount: dedicatedVideoMap.size,
     bazaarCompanyProducts,
     sellerListings,
     businessState,
@@ -2003,7 +2099,13 @@ export async function POST(req: NextRequest) {
     if (!Array.isArray((db as any).marketState.orders)) {
       (db as any).marketState.orders = [];
     }
-    const orderId = String(stripeData.orderNumber || `VL-EAT-${Date.now().toString(36).toUpperCase().slice(-6)}`);
+    const orderId = String(
+      stripeData.order_number ||
+        stripeData.orderNumber ||
+        `VL-EAT-${Date.now().toString(36).toUpperCase().slice(-6)}`
+    );
+    const resolvedSessionId = String(stripeData.session_id || stripeData.sessionId || '');
+    const resolvedMode = String(stripeData.mode || 'live');
     const newOrder = {
       id: orderId,
       title: items.map((i: any) => `${i.name} x${i.qty}`).join(', ').slice(0, 140),
@@ -2015,6 +2117,8 @@ export async function POST(req: NextRequest) {
       address: shippingAddress,
       deliveryStep: 1,
       source: 'bazaar_eat',
+      stripeSessionId: resolvedSessionId,
+      stripeMode: resolvedMode,
       buyerHandle: hydrated?.profile?.username ? `@${hydrated.profile.username}` : '@bazaar_diner',
       buyerName: hydrated?.profile?.displayName || 'Bazaar Eat Diner',
       condition: 'Fresh Kitchen Prep',
@@ -2053,6 +2157,8 @@ export async function POST(req: NextRequest) {
       ok: true,
       url: stripeData.url,
       orderId,
+      sessionId: resolvedSessionId,
+      mode: resolvedMode,
       order: newOrder,
     });
   }
@@ -2109,6 +2215,7 @@ export async function POST(req: NextRequest) {
         shippingLabel,
         deliveryEstimate: '3–5 business days · Tracked Courier',
         couponCode: couponCode || undefined,
+        returnOrigin: req.nextUrl.origin,
         trafficSource: 'VibeLoop VL Market',
         sessionId: String(body.sessionId || ''),
         items,
@@ -2126,7 +2233,12 @@ export async function POST(req: NextRequest) {
     if (!Array.isArray((db as any).marketState.orders)) {
       (db as any).marketState.orders = [];
     }
-    const orderId = String(stripeData.orderNumber || `VL-BZR-${Date.now().toString(36).toUpperCase().slice(-6)}`);
+    const orderId = String(
+      stripeData.order_number ||
+        stripeData.orderNumber ||
+        `VL-BZR-${Date.now().toString(36).toUpperCase().slice(-6)}`
+    );
+    const resolvedSessionId = String(stripeData.session_id || stripeData.sessionId || '');
     const firstTitle =
       items.length > 1
         ? `${items[0].name} (+${items.length - 1} more)`
@@ -2142,7 +2254,7 @@ export async function POST(req: NextRequest) {
       address: shippingAddress,
       deliveryStep: 1,
       source: 'vl_market_stripe',
-      stripeSessionId: String(stripeData.sessionId || ''),
+      stripeSessionId: resolvedSessionId,
       stripeMode: String(stripeData.mode || 'live'),
       buyerHandle: hydrated?.profile?.username ? `@${hydrated.profile.username}` : '@guest_buyer',
       buyerName: customerName,
@@ -2190,7 +2302,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       url: stripeData.url,
       orderId,
-      sessionId: stripeData.sessionId || '',
+      sessionId: resolvedSessionId,
       mode: stripeData.mode || 'live',
       order: newOrder,
     });

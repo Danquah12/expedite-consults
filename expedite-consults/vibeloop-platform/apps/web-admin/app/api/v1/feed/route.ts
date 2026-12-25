@@ -90,8 +90,18 @@ export async function GET(req: NextRequest) {
       .map((it) => String(it.id || ''))
       .filter((id) => id.startsWith('vid-org-w5-'))
       .sort();
+    const wave6CommercialIds = allItems
+      .map((it) => String(it.id || ''))
+      .filter((id) => id.startsWith('vid-omni-w6-'))
+      .sort();
+    const wave7CommercialIds = allItems
+      .map((it) => String(it.id || ''))
+      .filter((id) => id.startsWith('vid-omni-w7-'))
+      .sort();
     const flagshipCommercialIds = Array.from(
       new Set([
+        ...wave7CommercialIds,
+        ...wave6CommercialIds,
         'vid-kling-prod-01',
         'vid-org-w5-07',
         'vid-omni-w3-01',

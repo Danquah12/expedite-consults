@@ -21,6 +21,7 @@ import { BAZAAR_CATALOG_VIDEOS } from './bazaar-catalog-videos';
 import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
 import { OMNI_WAVE6_ALL_PILLARS_VIDEOS } from './omni-wave6-all-pillars-videos';
+import { OMNI_WAVE7_VL_MARKET_VIDEOS } from './omni-wave7-vl-market-videos';
 import { EATS_WAVE4_VIDEOS } from './eats-wave4-videos';
 import { ORGANIC_WAVE5_VIDEOS } from './organic-wave5-videos';
 import { EXCITING_CINEMA_CATALOG } from './exciting-cinema-catalog';
@@ -2514,9 +2515,10 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
     }
   }
 
-  // Register Wave 6 All-Pillars 1080p Full-Motion AI Video Commercials (Bazaar Eat + Music & Books + Dept + Organic + World)
-  for (let i = 0; i < OMNI_WAVE6_ALL_PILLARS_VIDEOS.length; i++) {
-    const w6 = OMNI_WAVE6_ALL_PILLARS_VIDEOS[i];
+  // Register Wave 6 All-Pillars + Wave 7 VL Market 1080p Full-Motion AI Video Commercials
+  const allWave6And7Commercials = [...OMNI_WAVE6_ALL_PILLARS_VIDEOS, ...OMNI_WAVE7_VL_MARKET_VIDEOS];
+  for (let i = 0; i < allWave6And7Commercials.length; i++) {
+    const w6 = allWave6And7Commercials[i];
     const assignedCreatorId = diverseCreatorPool[(i + 11) % diverseCreatorPool.length] || uMaya;
     const isEat = w6.pillar === 'bazaar_eat';
     const isMb = w6.pillar === 'music_books';

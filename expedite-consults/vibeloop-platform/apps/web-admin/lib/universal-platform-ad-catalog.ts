@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
 import { OMNI_WAVE6_ALL_PILLARS_VIDEOS } from './omni-wave6-all-pillars-videos';
+import { OMNI_WAVE7_VL_MARKET_VIDEOS } from './omni-wave7-vl-market-videos';
 
 export type AdPillar = 'bazaar' | 'bazaar_eat' | 'music_books';
 export type MusicBooksTargetTab = 'music' | 'audiobooks' | 'books' | 'podcasts';
@@ -378,8 +379,9 @@ export function buildStaticUniversalAdCatalog(videos: any[] = []): UniversalPlat
     byProdKey.set(titleKey, item);
   };
 
-  // 1. Wave 6 All-Pillars Full-Motion Video Commercials (Bazaar Eat + Music & Books + Dept + Organic + World + Bazaar)
-  for (const w6 of OMNI_WAVE6_ALL_PILLARS_VIDEOS) {
+  // 1. Wave 7 VL Market + Wave 6 All-Pillars Full-Motion 1080p Video Commercials
+  //    (Newly Expanded Bazaar Brands + Certified Organic + Bazaar Dept + World Heritage + Bazaar Eat + Music & Books)
+  for (const w6 of [...OMNI_WAVE7_VL_MARKET_VIDEOS, ...OMNI_WAVE6_ALL_PILLARS_VIDEOS]) {
     const img = w6.productImageUrl || w6.coverUrl;
     if (!img || !w6.videoUrl) continue;
     const price = Number(w6.priceUsd || 0);

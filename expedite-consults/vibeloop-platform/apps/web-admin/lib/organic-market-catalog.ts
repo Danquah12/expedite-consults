@@ -25,7 +25,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "100% Certified Organic Italian Durum Semolina · Slow-Dried & Bronze-Die Extruded · 250+ Banned Ingredients Standard",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_01_org_mkt_01.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-mxvatn6r-kudi.mp4"
   },
   {
     "id": "org_mkt_02",
@@ -52,7 +52,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Freshly Milled Certified Organic Hard Red Wheat · Never Bleached or Bromated · Non-GMO Project Verified",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_02_org_mkt_02.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my1omjjm-g99y.mp4"
   },
   {
     "id": "org_mkt_03",
@@ -105,8 +105,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Crisp Mineral-Rich Sparkling Water with Natural Organic Wild Cherry Essence · Zero Calories · Zero Artificial Sweeteners",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my1ooxld-iutc.mp4"},
   {
     "id": "org_mkt_05",
     "title": "Organic Rich Chocolate Whipped Buttercream Frosting Tub (14 oz)",
@@ -131,8 +131,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "USDA Organic Fair-Trade Cocoa & Organic Powdered Cane Sugar · Zero Hydrogenated Oils, Zero Synthetic Dyes · Vegan",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my1or230-xzrc.mp4"},
   {
     "id": "org_mkt_06",
     "title": "Just Cranberry 100% Pure Unsweetened Organic Juice (32 oz Glass)",
@@ -184,8 +184,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "High-Polyphenol Early-Harvest Organic EVOO in Dark UV-Protected Glass Bottle · Smooth Peppery Finish",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36aosr-b2et.mp4"},
   {
     "id": "org_mkt_08",
     "title": "100% Sustainable Wild-Caught Dry Sea Scallops (1 lb Flash-Frozen)",
@@ -238,7 +238,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Rich Omega-3 & Astaxanthin Wild Sockeye Salmon · Sustainably Harvested in Icy Alaskan Waters · Individually Vacuum-Sealed",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_06_org_mkt_09.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-mxvax134-9slq.mp4"
   },
   {
     "id": "org_mkt_10",
@@ -264,8 +264,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Right Down to the Canned Tuna: 100% Pole-&-Line Caught Dolphin-Safe Albacore · Cooked Once in Natural Juices · BPA-NI Cans",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36anu2-a362.mp4"},
   {
     "id": "org_mkt_11",
     "title": "USDA Organic Farm Harvest Produce Box (12 Seasonal Varieties)",
@@ -291,7 +291,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "All Produce Is Certified Organic: 12 Farm-Fresh Seasonal Fruits & Vegetables · Zero Synthetic Pesticides · Chilled Delivery",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_07_org_mkt_11.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-mxvb0la0-zanw.mp4"
   },
   {
     "id": "org_mkt_12",
@@ -344,8 +344,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Creamy Tree-Ripened Organic Hass Avocados + Fragrant Organic Meyer Lemons · Rich in Healthy Monounsaturated Fats",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36avv4-d8r2.mp4"},
   {
     "id": "org_mkt_14",
     "title": "Organic Honeycrisp Apples & Orchard Pear Basket (4 lb)",
@@ -370,8 +370,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Crisp, Sweet Family-Orchard Organic Honeycrisp Apples & Bartlett Pears · Zero Petroleum Wax · 4 lb Reusable Tote",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36b1ez-w4vg.mp4"},
   {
     "id": "org_mkt_15",
     "title": "Organic Antioxidant Triple-Berry Trio (Blueberry, Raspberry, Strawberry)",
@@ -396,8 +396,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Three Full Pints of Hand-Picked Organic Blueberries, Raspberries & Strawberries · Packed Cold for Peak Sweetness",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36b1nt-guej.mp4"},
   {
     "id": "org_mkt_16",
     "title": "Organic Baby Spinach, Tuscan Kale & Microgreens Crisp Pack",
@@ -448,8 +448,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "100% Organic Vegetarian-Fed & Free-Foraging on Lush Pastures · Zero Antibiotics Ever · Air-Chilled for Pure Flavor",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36av2u-p32g.mp4"},
   {
     "id": "org_mkt_18",
     "title": "100% Grass-Fed & Finished Organic Pasture Ground Beef (85/15, 1 lb)",
@@ -474,8 +474,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Humanely Raised on Rotational Organic Grasslands · Never Confined to Feedlots · Zero Added Hormones or Antibiotics",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36cfxt-uz4m.mp4"},
   {
     "id": "org_mkt_19",
     "title": "Small Family Farm Pasture-Raised Certified Organic Brown Eggs (12-Ct)",
@@ -527,8 +527,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "12-Month Cave-Aged Raw Organic Cheddar Block (8 oz) + European-Style 84% Butterfat Cultured Organic Pasture Butter",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36c9xf-nfqx.mp4"},
   {
     "id": "org_mkt_21",
     "title": "Organic Glyphosate-Free Barista Oat & Almond Milk Case (4-Pack)",
@@ -553,8 +553,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Clean 3-Ingredient Organic Oat & Almond Milks · Zero Carrageenan, Zero Canola/Rapeseed Oil · Steams Microfoam",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36cutq-6564.mp4"},
   {
     "id": "org_mkt_22",
     "title": "Zero-Waste Bulk Organic Sprouted Rolled Oats & Tricolor Quinoa Refill Duo",
@@ -579,8 +579,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Inspired by Bring-Weigh-Fill-Pay Bulk Bins: Certified Glyphosate-Free Sprouted Oats (32 oz) + Tricolor Quinoa (24 oz) in Compostable Pouches",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36cmfg-7y2f.mp4"},
   {
     "id": "org_mkt_23",
     "title": "Raw Unfiltered Wildflower & Clover Comb Honey (24 oz Refillable Glass Jar)",
@@ -632,8 +632,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Single-Ingredient Mill-Ground Organic Almonds & Valencia Peanuts in Returnable Glass Jars · Zero Added Sugar or Oils",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36cn4f-02uw.mp4"},
   {
     "id": "org_mkt_25",
     "title": "Organic Bulk Raw Chia, Hemp Hearts & Golden Flax Superseed Trio",
@@ -791,8 +791,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Vibrant L-Theanine Rich Ceremonial Organic Matcha Tin (30g) + Whole Egyptian Organic Chamomile Blossoms",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36cgo5-k719.mp4"},
   {
     "id": "org_mkt_31",
     "title": "Certified Organic & Biodynamic Estate Dealcoholized Pinot & Sauvignon Duo",
@@ -869,8 +869,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Billions of Living Probiotics + Cold-Pressed Organic Ginger & Curcumin-Rich Turmeric · Brewed in Small Glass Batches",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36eefo-l0km.mp4"},
   {
     "id": "org_mkt_34",
     "title": "Bulk Apothecary French Green Clay & Himalayan Pink Mineral Salt Glass Jars",
@@ -922,8 +922,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Wild-Harvested Andean Rosehip Seed + Cold-Pressed Organic Jojoba & Argan · Zero Synthetic Fragrance, Phthalates or Silicones",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
-  },
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36ehhm-c4sm.mp4"},
   {
     "id": "org_mkt_36",
     "title": "Pure Organic Peppermint & Lavender Castile Liquid Soap (32 oz Refill)",

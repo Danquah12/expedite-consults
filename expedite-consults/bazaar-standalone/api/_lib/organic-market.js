@@ -45,7 +45,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "100% Certified Organic Italian Durum Semolina · Slow-Dried & Bronze-Die Extruded · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_01_org_mkt_01.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-mxvatn6r-kudi.mp4",
     "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_01_org_mkt_01.jpg"
   },
   {
@@ -93,7 +93,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Freshly Milled Certified Organic Hard Red Wheat · Never Bleached or Bromated · Non-GMO Project Verified · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_02_org_mkt_02.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my1omjjm-g99y.mp4",
     "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_02_org_mkt_02.jpg"
   },
   {
@@ -188,7 +188,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Crisp Mineral-Rich Sparkling Water with Natural Organic Wild Cherry Essence · Zero Calories · Zero Artificial Sweeteners · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my1ooxld-iutc.mp4"
   },
   {
     "id": "org_mkt_05",
@@ -234,7 +235,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "USDA Organic Fair-Trade Cocoa & Organic Powdered Cane Sugar · Zero Hydrogenated Oils, Zero Synthetic Dyes · Vegan · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my1or230-xzrc.mp4"
   },
   {
     "id": "org_mkt_06",
@@ -328,7 +330,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "High-Polyphenol Early-Harvest Organic EVOO in Dark UV-Protected Glass Bottle · Smooth Peppery Finish · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36aosr-b2et.mp4"
   },
   {
     "id": "org_mkt_08",
@@ -421,7 +424,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Rich Omega-3 & Astaxanthin Wild Sockeye Salmon · Sustainably Harvested in Icy Alaskan Waters · Individually Vacuum-Sealed · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_06_org_mkt_09.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-mxvax134-9slq.mp4",
     "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_06_org_mkt_09.jpg"
   },
   {
@@ -467,7 +470,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Right Down to the Canned Tuna: 100% Pole-&-Line Caught Dolphin-Safe Albacore · Cooked Once in Natural Juices · BPA-NI Cans · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36anu2-a362.mp4"
   },
   {
     "id": "org_mkt_11",
@@ -513,7 +517,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "All Produce Is Certified Organic: 12 Farm-Fresh Seasonal Fruits & Vegetables · Zero Synthetic Pesticides · Chilled Delivery · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_07_org_mkt_11.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-mxvb0la0-zanw.mp4",
     "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_07_org_mkt_11.jpg"
   },
   {
@@ -606,7 +610,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Creamy Tree-Ripened Organic Hass Avocados + Fragrant Organic Meyer Lemons · Rich in Healthy Monounsaturated Fats · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36avv4-d8r2.mp4"
   },
   {
     "id": "org_mkt_14",
@@ -651,7 +656,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Crisp, Sweet Family-Orchard Organic Honeycrisp Apples & Bartlett Pears · Zero Petroleum Wax · 4 lb Reusable Tote · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36b1ez-w4vg.mp4"
   },
   {
     "id": "org_mkt_15",
@@ -696,7 +702,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Three Full Pints of Hand-Picked Organic Blueberries, Raspberries & Strawberries · Packed Cold for Peak Sweetness · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36b1nt-guej.mp4"
   },
   {
     "id": "org_mkt_16",
@@ -787,7 +794,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "100% Organic Vegetarian-Fed & Free-Foraging on Lush Pastures · Zero Antibiotics Ever · Air-Chilled for Pure Flavor · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36av2u-p32g.mp4"
   },
   {
     "id": "org_mkt_18",
@@ -833,7 +841,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Humanely Raised on Rotational Organic Grasslands · Never Confined to Feedlots · Zero Added Hormones or Antibiotics · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36cfxt-uz4m.mp4"
   },
   {
     "id": "org_mkt_19",
@@ -925,7 +934,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "12-Month Cave-Aged Raw Organic Cheddar Block (8 oz) + European-Style 84% Butterfat Cultured Organic Pasture Butter · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36c9xf-nfqx.mp4"
   },
   {
     "id": "org_mkt_21",
@@ -970,7 +980,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Clean 3-Ingredient Organic Oat & Almond Milks · Zero Carrageenan, Zero Canola/Rapeseed Oil · Steams Microfoam · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36cutq-6564.mp4"
   },
   {
     "id": "org_mkt_22",
@@ -1016,7 +1027,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Crafted for Bring-Weigh-Fill-Pay Bulk Bins: Certified Glyphosate-Free Sprouted Oats (32 oz) + Tricolor Quinoa (24 oz) in Compostable Pouches · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36cmfg-7y2f.mp4"
   },
   {
     "id": "org_mkt_23",
@@ -1110,7 +1122,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Single-Ingredient Mill-Ground Organic Almonds & Valencia Peanuts in Returnable Glass Jars · Zero Added Sugar or Oils · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36cn4f-02uw.mp4"
   },
   {
     "id": "org_mkt_25",
@@ -1389,7 +1402,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Vibrant L-Theanine Rich Ceremonial Organic Matcha Tin (30g) + Whole Egyptian Organic Chamomile Blossoms · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36cgo5-k719.mp4"
   },
   {
     "id": "org_mkt_31",
@@ -1525,7 +1539,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Billions of Living Probiotics + Cold-Pressed Organic Ginger & Curcumin-Rich Turmeric · Brewed in Small Glass Batches · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36eefo-l0km.mp4"
   },
   {
     "id": "org_mkt_34",
@@ -1618,7 +1633,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Wild-Harvested Andean Rosehip Seed + Cold-Pressed Organic Jojoba & Argan · Zero Synthetic Fragrance, Phthalates or Silicones · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/ai-videos/vl-ai-my36ehhm-c4sm.mp4"
   },
   {
     "id": "org_mkt_36",

@@ -2748,6 +2748,7 @@ export function VibeLoopCenterHubView({
     setMarketCategory(nextCat);
     setSelectedCompanyId('ALL');
     setMarketSearch('');
+    setMarketDisplayLimit(48);
     if (nextCat !== 'Global World' && globalRegionFilter !== 'ALL') {
       setGlobalRegionFilter('ALL');
     }
@@ -2769,6 +2770,7 @@ export function VibeLoopCenterHubView({
   const [bazaarCompanyProducts, setBazaarCompanyProducts] = useState<RealRetailProduct[]>([]);
   const [sellerListings, setSellerListings] = useState<RealRetailProduct[]>([]);
   const [newArrivalsLimit, setNewArrivalsLimit] = useState(24);
+  const [marketDisplayLimit, setMarketDisplayLimit] = useState(48);
   const [pendingMarketProductFocus, setPendingMarketProductFocus] = useState<{ productId?: string; query?: string } | null>(null);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('ALL');
   const [sellerModalOpen, setSellerModalOpen] = useState(false);
@@ -4298,6 +4300,45 @@ export function VibeLoopCenterHubView({
                   {isCompared ? '✓ Comparing' : '⇄ Compare'}
                 </button>
               </div>
+              {Boolean(
+                item.videoUrl &&
+                  !/vibeloop-bazaar-v1\/bzr_|vibeloop-eats-wave4\/|vibeloop-organic-v1\//i.test(
+                    String(item.videoUrl)
+                  )
+              ) && (
+                <button
+                  type="button"
+                  data-vl-watch-ad-card={item.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPdpProduct(item);
+                    setPdpQty(1);
+                    setPdpTab('overview');
+                    setPdpMediaIdx(1);
+                  }}
+                  title="Watch this product's 1080p HD Video Commercial"
+                  style={{
+                    position: 'absolute',
+                    left: 12,
+                    bottom: 10,
+                    padding: '5px 11px',
+                    borderRadius: 999,
+                    border: '1px solid rgba(56, 189, 248, 0.72)',
+                    background: 'rgba(10, 15, 30, 0.88)',
+                    backdropFilter: 'blur(6px)',
+                    color: '#7DD3FC',
+                    fontSize: 11,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
+                  }}
+                >
+                  ▶ Watch 1080p Ad
+                </button>
+              )}
             </div>
 
             <div
@@ -6837,8 +6878,54 @@ export function VibeLoopCenterHubView({
                 gap: 28,
               }}
             >
-              {allCatalogProducts.map(renderProductCard)}
+              {allCatalogProducts.slice(0, marketDisplayLimit).map(renderProductCard)}
             </div>
+            {allCatalogProducts.length > marketDisplayLimit && (
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                  padding: '12px 0 8px',
+                }}
+              >
+                <button
+                  type="button"
+                  data-vl-load-more-market="true"
+                  onClick={() => setMarketDisplayLimit((n) => n + 48)}
+                  style={{
+                    padding: '11px 22px',
+                    borderRadius: 12,
+                    border: '1px solid #34D399',
+                    background: 'rgba(16, 185, 129, 0.16)',
+                    color: '#6EE7B7',
+                    fontSize: 13.5,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Load 48 More Products ({allCatalogProducts.length - marketDisplayLimit} remaining)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMarketDisplayLimit(allCatalogProducts.length)}
+                  style={{
+                    padding: '11px 18px',
+                    borderRadius: 12,
+                    border: '1px solid #334155',
+                    background: '#161B29',
+                    color: '#CBD5E1',
+                    fontSize: 13,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Show All {allCatalogProducts.length} Products
+                </button>
+              </div>
+            )}
           </div>
         )}
 
