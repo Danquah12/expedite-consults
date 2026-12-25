@@ -18,6 +18,7 @@ import { OMNI_WAVE2_VIDEOS } from '@/lib/omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from '@/lib/omni-wave3-videos';
 import { OMNI_WAVE6_ALL_PILLARS_VIDEOS } from '@/lib/omni-wave6-all-pillars-videos';
 import { OMNI_WAVE7_VL_MARKET_VIDEOS } from '@/lib/omni-wave7-vl-market-videos';
+import { KLING_WAVE8_VL_MARKET_VIDEOS } from '@/lib/kling-wave8-vl-market-videos';
 import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
 
 export const dynamic = 'force-dynamic';
@@ -484,14 +485,18 @@ function buildDedicatedMotionVideoMap() {
       badge: '🎬 1080p Cinema Drop',
     });
   }
-  for (const w of [...OMNI_WAVE7_VL_MARKET_VIDEOS, ...OMNI_WAVE6_ALL_PILLARS_VIDEOS]) {
+  for (const w of [
+    ...KLING_WAVE8_VL_MARKET_VIDEOS,
+    ...OMNI_WAVE7_VL_MARKET_VIDEOS,
+    ...OMNI_WAVE6_ALL_PILLARS_VIDEOS,
+  ]) {
     const k = String(w.productId || '').toLowerCase();
     if (!k) continue;
     map.set(k, {
       videoId: w.id,
       videoUrl: w.videoUrl,
       coverUrl: w.productImageUrl || w.coverUrl,
-      badge: '🎬 1080p HD Commercial',
+      badge: w.id.startsWith('vid-kling-w8-') ? '🎬 Kling 4.0 Flash Ad' : '🎬 1080p HD Commercial',
     });
   }
   return map;

@@ -141,7 +141,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Stone-Ground Organic Yellow Corn + Organic Tomato, Paprika & Hickory Smoke · Certified Gluten-Free & Non-GMO · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_03_org_mkt_03.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_01_org_mkt_03.mp4",
     "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_03.jpg"
   },
   {
@@ -283,7 +283,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Pressed from Over 3 Pounds of Whole Certified Organic Cranberries per Bottle · Zero Added Sugar or Concentrates · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_04_org_mkt_06.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_02_org_mkt_06.mp4",
     "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_06.jpg"
   },
   {
@@ -377,7 +377,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Chemical-Free Dry-Packed North Atlantic Wild Sea Scallops · Zero Added Phosphates or Water · Seafood Watch Top-Rated · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_05_org_mkt_08.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_03_org_mkt_08.mp4",
     "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_08.jpg"
   },
   {
@@ -564,7 +564,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Certified Organic Garnet & Japanese Sweet Potatoes, Striped Delicata Winter Squash & Creamy Yukon Gold Potatoes · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_08_org_mkt_12.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_04_org_mkt_12.mp4",
     "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_08_org_mkt_12.jpg"
   },
   {
@@ -748,7 +748,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Triple-Washed USDA Organic Baby Spinach, Lacinato Kale & Broccoli Microgreens · Ready for Salads & Green Smoothies · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_05_org_mkt_16.mp4"
   },
   {
     "id": "org_mkt_17",
@@ -888,7 +889,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Deep-Amber Yolks from Hens Roaming Lush Organic Family Pastures · Certified Humane & USDA Organic · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_09_org_mkt_19.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_06_org_mkt_19.mp4",
     "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_09_org_mkt_19.jpg"
   },
   {
@@ -1075,7 +1076,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Never Heated Above Hive Temp · Retains Natural Pollen, Propolis & Living Enzymes · Reusable Wide-Mouth Glass Jar · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_10_org_mkt_23.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_07_org_mkt_23.mp4",
     "cover_url": "https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?w=800&q=80"
   },
   {
@@ -1169,7 +1170,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Complete Plant Omega-3, Fiber & Amino Acid Bulk Scoop Bundle · Zero Plastic Clamshells · USDA Organic · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_08_org_mkt_25.mp4"
   },
   {
     "id": "org_mkt_26",
@@ -1215,7 +1217,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Meets Strict Global Organic Textile Standard (GOTS) · Low-Impact Non-Toxic Plant Dyes · Fair-Trade Sewn Apparel & Heavy Canvas Tote · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_11_org_mkt_26.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_09_org_mkt_26.mp4",
     "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_26.jpg"
   },
   {
@@ -1262,7 +1264,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Hypoallergenic GOTS Organic Cotton Knit Shell & Pure Organic Corn-Fiber Fill · Removable Peach Cotton Dress · Safe for Newborns+ · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_12_org_mkt_27.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_10_org_mkt_27.mp4",
     "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_27.jpg"
   },
   {
@@ -1308,7 +1310,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "GOTS-Certified Organic Cotton Infused with Sustainable Beeswax, Organic Jojoba Oil & Tree Resin · Washable for 1+ Year · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_11_org_mkt_28.mp4"
   },
   {
     "id": "org_mkt_29",
@@ -1355,7 +1358,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "100% Certified Organic & Directly Traded with Smallholder Mountain Cooperatives · Small-Batch Roasted · Compostable Bag · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_13_org_mkt_29.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_12_org_mkt_29.mp4",
     "cover_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_13_org_mkt_29.jpg"
   },
   {
@@ -1448,7 +1451,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Dry-Farmed Certified Biodynamic Estate Grapes · Gently Dealcoholized (<0.5% ABV) to Preserve Rich Terroir & Resveratrol · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_13_org_mkt_31.mp4"
   },
   {
     "id": "org_mkt_32",
@@ -1493,7 +1497,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Brewed with 100% Certified Organic Pacific Northwest Citra & Mosaic Hops + Regeneratively Grown Two-Row Barley (<0.5% ABV) · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_14_org_mkt_32.mp4"
   },
   {
     "id": "org_mkt_33",
@@ -1586,7 +1591,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Sun-Dried Montmorillonite French Green Detox Facial Clay (12 oz) + Pure Unrefined Pink Himalayan Soaking Crystals (16 oz) in Reusable Bamboo-Top Glass Jars · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_14_org_mkt_34.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_15_org_mkt_34.mp4",
     "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_34.jpg"
   },
   {
@@ -1679,7 +1684,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "18-in-1 Concentrated Organic Coconut, Olive, Hemp & Jojoba Oils · Zero Synthetic Detergents, SLS, or Foaming Agents · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_16_org_mkt_36.mp4"
   },
   {
     "id": "org_mkt_37",
@@ -1724,7 +1730,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "20% Non-Nano Clear Zinc Oxide + Unrefined Organic Shea, Chamomile & Red Raspberry Seed Oil · Water-Resistant 80 Min · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_17_org_mkt_37.mp4"
   },
   {
     "id": "org_mkt_38",
@@ -1771,7 +1778,7 @@ const ORGANIC_MARKET_ITEMS = [
     "description": "Clinically Studied Soil-Based Probiotics + Organic Fermented Prebiotic Botanicals · Supports Digestive, Vaginal & Immune Health · No Refrigeration Needed · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
     "is_organic_market": true,
-    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_15_org_mkt_38.mp4",
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_18_org_mkt_38.mp4",
     "cover_url": "https://bazaar-standalone.vercel.app/brand/organic/org_mkt_38.jpg"
   },
   {
@@ -1818,7 +1825,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "High-Potency Organic Vitamin D3 (5,000 IU), Cellular CoQ10 (100mg) & Plant-Sourced Glucosamine Chondroitin MSM for Bone, Heart & Joint Vitality · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_19_org_mkt_39.mp4"
   },
   {
     "id": "org_mkt_40",
@@ -1864,7 +1872,8 @@ const ORGANIC_MARKET_ITEMS = [
     "source_url": "https://bazaar-standalone.vercel.app/?cat=organic",
     "description": "Fermented Organic Whole-Food 45+ Daily Multivitamin Tablets + Non-GMO Sunflower Lecithin (1200mg) & Organic Black Elderberry Syrup · 250+ Banned Ingredients Standard · Certified Organic Selection on Bazaar & VibeLoop.",
     "verified_real": true,
-    "is_organic_market": true
+    "is_organic_market": true,
+    "video_url": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_20_org_mkt_40.mp4"
   }
 ];
 

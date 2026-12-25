@@ -79,7 +79,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Stone-Ground Organic Yellow Corn + Organic Tomato, Paprika & Hickory Smoke · Certified Gluten-Free & Non-GMO",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_03_org_mkt_03.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_01_org_mkt_03.mp4"
   },
   {
     "id": "org_mkt_04",
@@ -158,7 +158,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Pressed from Over 3 Pounds of Whole Certified Organic Cranberries per Bottle · Zero Added Sugar or Concentrates",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_04_org_mkt_06.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_02_org_mkt_06.mp4"
   },
   {
     "id": "org_mkt_07",
@@ -211,7 +211,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Chemical-Free Dry-Packed North Atlantic Wild Sea Scallops · Zero Added Phosphates or Water · Seafood Watch Top-Rated",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_05_org_mkt_08.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_03_org_mkt_08.mp4"
   },
   {
     "id": "org_mkt_09",
@@ -318,7 +318,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Certified Organic Garnet & Japanese Sweet Potatoes, Striped Delicata Winter Squash & Creamy Yukon Gold Potatoes",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_08_org_mkt_12.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_04_org_mkt_12.mp4"
   },
   {
     "id": "org_mkt_13",
@@ -422,7 +422,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Triple-Washed USDA Organic Baby Spinach, Lacinato Kale & Broccoli Microgreens · Ready for Salads & Green Smoothies",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_05_org_mkt_16.mp4"
   },
   {
     "id": "org_mkt_17",
@@ -501,7 +502,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Deep-Amber Yolks from Hens Roaming Lush Organic Family Pastures · Certified Humane & USDA Organic",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_09_org_mkt_19.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_06_org_mkt_19.mp4"
   },
   {
     "id": "org_mkt_20",
@@ -606,7 +607,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Never Heated Above Hive Temp · Retains Natural Pollen, Propolis & Living Enzymes · Reusable Wide-Mouth Glass Jar",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_10_org_mkt_23.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_07_org_mkt_23.mp4"
   },
   {
     "id": "org_mkt_24",
@@ -658,7 +659,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Complete Plant Omega-3, Fiber & Amino Acid Bulk Scoop Bundle · Zero Plastic Clamshells · USDA Organic",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_08_org_mkt_25.mp4"
   },
   {
     "id": "org_mkt_26",
@@ -685,7 +687,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Meets Strict Global Organic Textile Standard (GOTS) · Low-Impact Non-Toxic Plant Dyes · Fair-Trade Sewn Apparel & Heavy Canvas Tote",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_11_org_mkt_26.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_09_org_mkt_26.mp4"
   },
   {
     "id": "org_mkt_27",
@@ -712,7 +714,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Hypoallergenic GOTS Organic Cotton Knit Shell & Pure Organic Corn-Fiber Fill · Removable Peach Cotton Dress · Safe for Newborns+",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_12_org_mkt_27.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_10_org_mkt_27.mp4"
   },
   {
     "id": "org_mkt_28",
@@ -738,7 +740,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "GOTS-Certified Organic Cotton Infused with Sustainable Beeswax, Organic Jojoba Oil & Tree Resin · Washable for 1+ Year",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_11_org_mkt_28.mp4"
   },
   {
     "id": "org_mkt_29",
@@ -765,7 +768,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "100% Certified Organic & Directly Traded with Smallholder Mountain Cooperatives · Small-Batch Roasted · Compostable Bag",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_13_org_mkt_29.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_12_org_mkt_29.mp4"
   },
   {
     "id": "org_mkt_30",
@@ -817,7 +820,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Dry-Farmed Certified Biodynamic Estate Grapes · Gently Dealcoholized (<0.5% ABV) to Preserve Rich Terroir & Resveratrol",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_13_org_mkt_31.mp4"
   },
   {
     "id": "org_mkt_32",
@@ -843,7 +847,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Brewed with 100% Certified Organic Pacific Northwest Citra & Mosaic Hops + Regeneratively Grown Two-Row Barley (<0.5% ABV)",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_14_org_mkt_32.mp4"
   },
   {
     "id": "org_mkt_33",
@@ -896,7 +901,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Sun-Dried Montmorillonite French Green Detox Facial Clay (12 oz) + Pure Unrefined Pink Himalayan Soaking Crystals (16 oz) in Reusable Bamboo-Top Glass Jars",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_14_org_mkt_34.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_15_org_mkt_34.mp4"
   },
   {
     "id": "org_mkt_35",
@@ -948,7 +953,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "18-in-1 Concentrated Organic Coconut, Olive, Hemp & Jojoba Oils · Zero Synthetic Detergents, SLS, or Foaming Agents",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_16_org_mkt_36.mp4"
   },
   {
     "id": "org_mkt_37",
@@ -974,7 +980,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "20% Non-Nano Clear Zinc Oxide + Unrefined Organic Shea, Chamomile & Red Raspberry Seed Oil · Water-Resistant 80 Min",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_17_org_mkt_37.mp4"
   },
   {
     "id": "org_mkt_38",
@@ -1001,7 +1008,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "specs": "Clinically Studied Soil-Based Probiotics + Organic Fermented Prebiotic Botanicals · Supports Digestive, Vaginal & Immune Health · No Refrigeration Needed",
     "isLiveBazaarProduct": true,
     "isOrganicMarketProduct": true,
-    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/org_w5_15_org_mkt_38.mp4"
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_18_org_mkt_38.mp4"
   },
   {
     "id": "org_mkt_39",
@@ -1027,7 +1034,8 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "High-Potency Organic Vitamin D3 (5,000 IU), Cellular CoQ10 (100mg) & Plant-Sourced Glucosamine Chondroitin MSM for Bone, Heart & Joint Vitality",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_19_org_mkt_39.mp4"
   },
   {
     "id": "org_mkt_40",
@@ -1053,6 +1061,7 @@ export const ORGANIC_MARKET_PRODUCTS = [
     "productUrl": "https://bazaar-standalone.vercel.app/?cat=organic",
     "specs": "Fermented Organic Whole-Food 45+ Daily Multivitamin Tablets + Non-GMO Sunflower Lecithin (1200mg) & Organic Black Elderberry Syrup",
     "isLiveBazaarProduct": true,
-    "isOrganicMarketProduct": true
+    "isOrganicMarketProduct": true,
+    "videoUrl": "https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-kling-wave8/kling_w8_20_org_mkt_40.mp4"
   }
 ];

@@ -98,8 +98,13 @@ export async function GET(req: NextRequest) {
       .map((it) => String(it.id || ''))
       .filter((id) => id.startsWith('vid-omni-w7-'))
       .sort();
+    const wave8CommercialIds = allItems
+      .map((it) => String(it.id || ''))
+      .filter((id) => id.startsWith('vid-kling-w8-'))
+      .sort();
     const flagshipCommercialIds = Array.from(
       new Set([
+        ...wave8CommercialIds,
         ...wave7CommercialIds,
         ...wave6CommercialIds,
         'vid-kling-prod-01',
