@@ -1007,17 +1007,16 @@ export function VibeLoopTubeHub({
           const safeNextUrl = upgradeToFastStartUrl(nextAd.videoUrl);
           if (adVid.getAttribute('src') !== safeNextUrl) {
             adVid.src = safeNextUrl;
+            adVid.load();
           }
           adVid.currentTime = 0;
           adVid.volume = 1;
           adVid.muted = tubeAdMuted;
-          adVid.play().catch((err: any) => {
-            if (err?.name === 'NotAllowedError') {
-              tubeAutoMutedRef.current = true;
-              adVid.muted = true;
-              setTubeAdMuted(true);
-              adVid.play().catch(() => {});
-            }
+          adVid.play().catch(() => {
+            tubeAutoMutedRef.current = true;
+            adVid.muted = true;
+            setTubeAdMuted(true);
+            adVid.play().catch(() => {});
           });
         } catch {}
       }
@@ -1066,6 +1065,7 @@ export function VibeLoopTubeHub({
           ? spotCountOverride
           : resolveProgressiveAdCount(kind, cueSec, knownDur, {
               isYouTube: Boolean(activeYtId),
+              intervalMinutes: smartAdCfg.intervalMinutes,
             });
       const existing = tubePreloadedPodRef.current;
       if (
@@ -1204,6 +1204,7 @@ export function VibeLoopTubeHub({
           ? spotCountOverride
           : resolveProgressiveAdCount(kind, cueSec, knownDur, {
               isYouTube: Boolean(activeYtId),
+              intervalMinutes: smartAdCfg.intervalMinutes,
             });
 
       let prepared =
@@ -1297,17 +1298,16 @@ export function VibeLoopTubeHub({
           const safeFirstUrl = upgradeToFastStartUrl(firstAd.videoUrl);
           if (adVid.getAttribute('src') !== safeFirstUrl) {
             adVid.src = safeFirstUrl;
+            adVid.load();
           }
           adVid.currentTime = 0;
           adVid.volume = 1;
           adVid.muted = tubeAdMuted;
-          adVid.play().catch((err: any) => {
-            if (err?.name === 'NotAllowedError') {
-              tubeAutoMutedRef.current = true;
-              adVid.muted = true;
-              setTubeAdMuted(true);
-              adVid.play().catch(() => {});
-            }
+          adVid.play().catch(() => {
+            tubeAutoMutedRef.current = true;
+            adVid.muted = true;
+            setTubeAdMuted(true);
+            adVid.play().catch(() => {});
           });
         } catch {}
       }
@@ -1807,8 +1807,27 @@ export function VibeLoopTubeHub({
       return () => window.clearInterval(tagTimer);
     }
 
+    const ensureTubeAdPlaying = () => {
+      const el = tubeAdVideoRef.current;
+      if (!el || !tubeAdBreakActiveRef.current || tubeAdPhaseRef.current !== 'video' || el.ended) return;
+      if (el.paused) {
+        el.volume = 1;
+        el.muted = tubeAdMuted;
+        el.play().catch(() => {
+          tubeAutoMutedRef.current = true;
+          el.muted = true;
+          setTubeAdMuted(true);
+          el.play().catch(() => {});
+        });
+      }
+    };
+    ensureTubeAdPlaying();
+
     const vidTimer = window.setInterval(() => {
       const elNow = tubeAdVideoRef.current;
+      if (elNow && elNow.paused && !elNow.ended && elNow.readyState >= 2) {
+        ensureTubeAdPlaying();
+      }
       if (elNow && Number.isFinite(elNow.duration) && elNow.duration > 0.5) {
         const fullVidMs = Math.max(TUBE_AD_MIN_MS, Math.round(elNow.duration * 1000));
         const curMs = Math.round(elNow.currentTime * 1000);
@@ -2561,7 +2580,7 @@ export function VibeLoopTubeHub({
                               cursor: 'pointer',
                             }}
                           >
-                            🛍️ Start + Every {smartAdCfg.intervalMinutes}m
+                            🛍️ {smartAdCfg.intervalMinutes === 5 ? '5m (2) · 10m–1h (3)' : `Every ${smartAdCfg.intervalMinutes === 60 ? '1h' : `${smartAdCfg.intervalMinutes}m`} (3 ads)`}
                           </button>
                         )}
                         <div
@@ -3067,10 +3086,35 @@ export function VibeLoopTubeHub({
                         <video
                           ref={tubeAdVideoRef}
                           poster={adClip?.coverUrl || activeTvAdProduct?.imageUrl || undefined}
+                          autoPlay
                           playsInline
                           loop={false}
                           muted={!isOverlayVisible || tubeAdMuted}
                           preload="auto"
+                          onLoadedData={(e) => {
+                            if (!tubeAdBreakActiveRef.current || tubeAdPhaseRef.current !== 'video') return;
+                            const v = e.currentTarget;
+                            if (v.paused && !v.ended) {
+                              v.play().catch(() => {
+                                tubeAutoMutedRef.current = true;
+                                v.muted = true;
+                                setTubeAdMuted(true);
+                                v.play().catch(() => {});
+                              });
+                            }
+                          }}
+                          onCanPlay={(e) => {
+                            if (!tubeAdBreakActiveRef.current || tubeAdPhaseRef.current !== 'video') return;
+                            const v = e.currentTarget;
+                            if (v.paused && !v.ended) {
+                              v.play().catch(() => {
+                                tubeAutoMutedRef.current = true;
+                                v.muted = true;
+                                setTubeAdMuted(true);
+                                v.play().catch(() => {});
+                              });
+                            }
+                          }}
                           onLoadedMetadata={(e) => {
                             if (!tubeAdBreakActiveRef.current) return;
                             const v = e.currentTarget;
@@ -3363,7 +3407,9 @@ export function VibeLoopTubeHub({
                           Official Embed-Authorized YouTube Stream · Store Spotlights:{' '}
                           {smartAdCfg.subscriptionPlan === 'premium'
                             ? 'Off (Ad-Free)'
-                            : `Start + Every ${smartAdCfg.intervalMinutes}m`}
+                            : smartAdCfg.intervalMinutes === 5
+                              ? 'Start + 5m (2 ads) · 10m, 15m, 20m, 30m, 45m & 1h (3 ads)'
+                              : `Start + Every ${smartAdCfg.intervalMinutes === 60 ? '1h' : `${smartAdCfg.intervalMinutes}m`} (3 ads)`}
                         </span>
                         <a
                           href={`https://www.youtube.com/watch?v=${encodeURIComponent(activeYtId)}`}
@@ -3627,7 +3673,6 @@ export function VibeLoopTubeHub({
                   <VibeLoopSideAdRail
                     ads={sideAds}
                     isPlaying={true}
-                    pauseMotion={tubeAdBreakActive}
                     width={324}
                     stickyTop={68}
                     dataAttrName="data-vl-tube-yt-side-ad-rail"

@@ -7,6 +7,8 @@ import {
   calculateAdScheduleSummary,
   clearSmartAdDiagnostics,
   DEFAULT_SMART_AD_CONFIG,
+  formatAdIntervalLabel,
+  getAdCountForIntervalMin,
   loadSmartAdAnalytics,
   loadSmartAdConfig,
   loadSmartAdDiagnostics,
@@ -55,7 +57,7 @@ export function AdIntervalQuickControl({
   }, [open]);
 
   const isOff = cfg.subscriptionPlan === 'premium';
-  const badgeText = isOff ? 'Off' : `${cfg.intervalMinutes}m${suffixLabel}`;
+  const badgeText = isOff ? 'Off' : `${formatAdIntervalLabel(cfg.intervalMinutes)}${suffixLabel}`;
 
   return (
     <div ref={wrapRef} style={{ position: 'relative', display: 'inline-flex' }}>
@@ -63,7 +65,7 @@ export function AdIntervalQuickControl({
         type="button"
         data-vl-smart-ad-studio-btn="true"
         onClick={() => setOpen((o) => !o)}
-        title="Change product advert interval anytime between 5m, 10m, 15m, 20m, 25m, and 30m"
+        title="Change product advert interval (5m=2 ads, 10m/15m/20m/30m/45m/1h=3 ads)"
         style={{
           padding: '6px 11px',
           borderRadius: 999,
@@ -117,43 +119,53 @@ export function AdIntervalQuickControl({
                 color: isOff ? '#CBD5E1' : '#6EE7B7',
               }}
             >
-              {isOff ? 'Ad-Free' : `Every ${cfg.intervalMinutes}m`}
+              {isOff ? 'Ad-Free' : cfg.intervalMinutes === 5 ? '5m=2 · 10m–1h=3' : `${formatAdIntervalLabel(cfg.intervalMinutes)} · 3 ads`}
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
             {ALLOWED_AD_INTERVALS_MIN.map((m) => {
               const active = !isOff && Number(cfg.intervalMinutes) === m;
+              const adCnt = getAdCountForIntervalMin(m);
+              const lbl = formatAdIntervalLabel(m);
               return (
                 <button
                   key={m}
                   type="button"
                   onClick={() => {
                     setSmartAdIntervalMinutes(cfg, m);
-                    onNotify?.(`⏱️ Ad cadence set to every ${m} minutes (always starts with 1 opening advert)!`);
+                    onNotify?.(
+                      m === 5
+                        ? '⏱️ Ad cadence: 5m (2 ads) · 10m, 15m, 20m, 30m, 45m & 1h (3 ads each)!'
+                        : `⏱️ Ad cadence set to every ${lbl} (${adCnt} adverts per break + opening advert)!`
+                    );
                     setOpen(false);
                   }}
                   style={{
-                    padding: '8px 6px',
+                    padding: '7px 4px',
                     borderRadius: 10,
                     border: active ? '1.5px solid #10B981' : '1px solid #283453',
                     background: active ? 'rgba(16, 185, 129, 0.22)' : '#161E33',
                     color: active ? '#6EE7B7' : '#E2E8F0',
-                    fontSize: 12.5,
+                    fontSize: 11.5,
                     fontWeight: 900,
                     cursor: 'pointer',
                     textAlign: 'center',
+                    lineHeight: 1.2,
                   }}
                 >
-                  {m}m{m === 5 ? ' ★' : ''}
+                  <div>{lbl}{m === 5 ? ' ★' : ''}</div>
+                  <div style={{ fontSize: 9.5, fontWeight: 700, color: active ? '#A7F3D0' : '#94A3B8', marginTop: 1 }}>
+                    {adCnt} ads
+                  </div>
                 </button>
               );
             })}
           </div>
 
           <div style={{ fontSize: 11, color: '#94A3B8', lineHeight: 1.38 }}>
-            Always starts YouTube streams with <strong style={{ color: '#6EE7B7' }}>1 Bazaar/VibeLoop advert</strong>, then repeats every{' '}
-            <strong style={{ color: '#FDE68A' }}>{isOff ? '—' : `${cfg.intervalMinutes} min`}</strong>.
+            <strong style={{ color: '#6EE7B7' }}>5m = 2 adverts</strong> ·{' '}
+            <strong style={{ color: '#FDE68A' }}>10m, 15m, 20m, 30m, 45m &amp; 1h = 3 adverts</strong> each (plus 1 opening spotlight).
           </div>
 
           {onOpenFullStudio && (
@@ -283,9 +295,10 @@ export function SmartAdEngineConsole({
             Smart Ad Placement, Subscription Tiers &amp; Revenue Balance
           </h2>
           <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', maxWidth: 780 }}>
-            Balances advertising revenue, viewing experience, and audience retention — starting every YouTube stream with{' '}
-            <strong style={{ color: '#6EE7B7' }}>1 VibeLoop &amp; Sphera Bazaar product advert</strong> and repeating at your chosen{' '}
-            <strong style={{ color: '#FBBF24' }}>{cfg.intervalMinutes}-minute interval</strong> (switchable anytime between 5m, 10m, 15m, 20m, 25m, and 30m).
+            Balances advertising revenue, viewing experience, and audience retention — starting streams with{' '}
+            <strong style={{ color: '#6EE7B7' }}>1 VibeLoop &amp; Sphera Bazaar opening advert</strong>, then{' '}
+            <strong style={{ color: '#FBBF24' }}>2 adverts at 5m</strong> and{' '}
+            <strong style={{ color: '#FBBF24' }}>3 adverts at 10m, 15m, 20m, 30m, 45m &amp; 1h</strong>.
           </p>
         </div>
         <button
@@ -402,6 +415,8 @@ export function SmartAdEngineConsole({
           </span>
           {ALLOWED_AD_INTERVALS_MIN.map((m) => {
             const active = cfg.intervalMinutes === m && cfg.subscriptionPlan !== 'premium';
+            const adCnt = getAdCountForIntervalMin(m);
+            const lbl = formatAdIntervalLabel(m);
             return (
               <button
                 key={m}
@@ -410,7 +425,7 @@ export function SmartAdEngineConsole({
                   const next = setSmartAdIntervalMinutes(cfg, m);
                   setCfg(next);
                   setCalcIntervalMin(m);
-                  onNotify?.(`⏱️ Ad cadence set to every ${m} minutes (starts with 1 opening advert)`);
+                  onNotify?.(`⏱️ Ad cadence set to ${lbl} (${adCnt} adverts per break)`);
                 }}
                 style={{
                   padding: '6px 12px',
@@ -423,7 +438,7 @@ export function SmartAdEngineConsole({
                   cursor: 'pointer',
                 }}
               >
-                Every {m} min{m === 5 ? ' (Default)' : ''}
+                {lbl} · {adCnt} ads{m === 5 ? ' (Default)' : ''}
               </button>
             );
           })}
@@ -638,7 +653,7 @@ export function SmartAdEngineConsole({
               Advertising interval (minutes):
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {([5, 10, 15, 20, 25, 30] as AllowedAdIntervalMin[]).map((iv) => (
+              {ALLOWED_AD_INTERVALS_MIN.map((iv) => (
                 <button
                   key={iv}
                   type="button"
@@ -654,7 +669,7 @@ export function SmartAdEngineConsole({
                     cursor: 'pointer',
                   }}
                 >
-                  {iv}
+                  {formatAdIntervalLabel(iv)} ({getAdCountForIntervalMin(iv)})
                 </button>
               ))}
             </div>
@@ -746,7 +761,9 @@ export function SmartAdEngineConsole({
                       background: isCur ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
                     }}
                   >
-                    <td style={{ padding: '9px 10px', fontWeight: 800 }}>Every {row.intervalMin} minutes</td>
+                    <td style={{ padding: '9px 10px', fontWeight: 800 }}>
+                      {row.intervalMin === 60 ? 'Every 1 hour (60m)' : `Every ${row.intervalMin} minutes`}
+                    </td>
                     <td style={{ padding: '9px 10px', color: '#CBD5E1' }}>{row.recommendedBreakLabel}</td>
                     <td style={{ padding: '9px 10px', color: '#CBD5E1' }}>{row.ads30SecLabel}</td>
                     <td style={{ padding: '9px 10px', color: '#FDE68A', fontWeight: 800 }}>{row.twoHourTotalAdMin.toFixed(1)} min of ads</td>

@@ -734,7 +734,9 @@ export function WatchPartyHub({
         spotCountOverride:
           typeof spotCountOverride === 'number'
             ? spotCountOverride
-            : resolveProgressiveAdCount(kind),
+            : resolveProgressiveAdCount(kind, null, Number(activeVideo?.duration || 0), {
+                intervalMinutes: smartAdCfg.intervalMinutes,
+              }),
       });
       if (pod.length === 0) return;
 
@@ -2232,7 +2234,6 @@ export function WatchPartyHub({
             <VibeLoopSideAdRail
               ads={sideAds}
               isPlaying={true}
-              pauseMotion={partyAdBreakActive}
               width={320}
               stickyTop={76}
               dataAttrName="data-vl-watchparty-yt-side-rail"

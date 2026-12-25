@@ -9,6 +9,7 @@ import {
   DEFAULT_SMART_AD_CONFIG,
   loadSmartAdConfig,
   recordSmartAdEvent,
+  resolveProgressiveAdCount,
   selectDynamicAdPod,
   type SmartAdConfig,
 } from '@/lib/smart-ad-engine';
@@ -436,6 +437,15 @@ export function MusicBooksAudioHub({
         kind: reason === 'preroll' || reason === 'between_songs' ? 'preroll' : 'midroll',
         cfg: smartAdCfg,
         seedOffset: globalAdSeedRef.current++,
+        spotCountOverride:
+          reason === 'midroll'
+            ? resolveProgressiveAdCount(
+                'midroll',
+                listeningSecSinceAdRef.current || smartAdCfg.intervalMinutes * 60,
+                null,
+                { intervalMinutes: smartAdCfg.intervalMinutes }
+              )
+            : 1,
       });
       if (pod.length === 0) return false;
 
@@ -2836,7 +2846,6 @@ export function MusicBooksAudioHub({
         <VibeLoopSideAdRail
           ads={activeCompanionTrio}
           isPlaying={true}
-          pauseMotion={Boolean(adBreakActive)}
           width={316}
           stickyTop={74}
           onNextBatch={() => setDealStep((s) => s + 1)}

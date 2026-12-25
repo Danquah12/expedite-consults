@@ -1290,6 +1290,7 @@ export default function VibeLoopWebFeedPage() {
             ? spotCountOverride
             : resolveProgressiveAdCount(kind, null, Number(current?.duration || 0), {
                 isYouTube: Boolean(extractYouTubeId(current?.videoUrl)),
+                intervalMinutes: smartAdCfg.intervalMinutes,
               }),
       });
       if (pod.length === 0) return;
@@ -1775,10 +1776,13 @@ export default function VibeLoopWebFeedPage() {
             : false;
         if (isYt || naturalCut || currentPosSec >= decision.cueSec + (smartAdCfg.sceneDetectionEnabled ? 4 : 0)) {
           tvAdFiredSlotsRef.current.add(decision.cueSec);
-          const count = resolveProgressiveAdCount('midroll', decision.cueSec, totalDur, { isYouTube: isYt });
+          const count = resolveProgressiveAdCount('midroll', decision.cueSec, totalDur, {
+            isYouTube: isYt,
+            intervalMinutes: smartAdCfg.intervalMinutes,
+          });
           triggerSmartAdBreak(
             'midroll',
-            isYt ? `${Math.round(decision.cueSec / 60)}-Min Store Spotlight` : decision.cueSec <= 305 ? '5-Min Sponsor' : 'Mid-Video Sponsor',
+            `${Math.round(decision.cueSec / 60) === 60 ? '1-Hour' : `${Math.round(decision.cueSec / 60)}-Min`} Store Spotlight`,
             count
           );
         }
@@ -11294,7 +11298,6 @@ export default function VibeLoopWebFeedPage() {
               <VibeLoopSideAdRail
                 ads={sideAds}
                 isPlaying={true}
-                pauseMotion={tvAdBreakActive}
                 width={340}
                 minHeight={useTvStage ? 840 : 700}
                 stickyTop={76}

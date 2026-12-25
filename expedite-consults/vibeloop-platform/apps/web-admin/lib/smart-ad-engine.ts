@@ -8,7 +8,15 @@ export type SubscriptionAdPlanId =
   | 'plus'
   | 'premium';
 
-export type AllowedAdIntervalMin = 5 | 10 | 15 | 20 | 25 | 30;
+export type AllowedAdIntervalMin = 5 | 10 | 15 | 20 | 25 | 30 | 45 | 60;
+
+export function formatAdIntervalLabel(minutes: number): string {
+  return minutes === 60 ? '1h' : `${minutes}m`;
+}
+
+export function getAdCountForIntervalMin(minutes: number): number {
+  return minutes <= 5 ? 2 : 3;
+}
 
 export type AdBreakState =
   | 'IDLE'
@@ -99,15 +107,15 @@ export interface SubscriptionPlanSpec {
 export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
   {
     id: 'recommended_default',
-    name: 'Recommended Default (Start Advert + Every 5m on YouTube · 1-2-3 Cinema)',
+    name: 'Recommended Default (Start Ad · 5m=2 · 10m/15m/20m/30m/45m/1h=3)',
     badge: 'DEFAULT',
     priceLabel: '$0 / Free Stream',
     intervalMinutes: 5,
-    breakSeconds: 60,
+    breakSeconds: 90,
     preRollSeconds: 30,
     maxAdsPerBreak: 3,
     adFree: false,
-    description: 'Always starts with 1 VibeLoop & Bazaar product spotlight · Every 5 minutes during YouTube streams',
+    description: '1 opening spotlight · 2 ads at 5m · 3 ads at 10m, 15m, 20m, 30m, 45m & 1h',
   },
   {
     id: 'free',
@@ -115,11 +123,11 @@ export const SUBSCRIPTION_AD_PLANS: SubscriptionPlanSpec[] = [
     badge: 'FREE',
     priceLabel: '$0 / mo',
     intervalMinutes: 5,
-    breakSeconds: 60,
+    breakSeconds: 90,
     preRollSeconds: 30,
     maxAdsPerBreak: 3,
     adFree: false,
-    description: 'Starts with 1 product spotlight · Every 5 minutes during YouTube streams',
+    description: '1 opening spotlight · 2 ads at 5m · 3 ads at 10m, 15m, 20m, 30m, 45m & 1h',
   },
   {
     id: 'basic',
@@ -183,51 +191,59 @@ export interface RecommendedIntervalRow {
 export const RECOMMENDED_INTERVAL_TABLE: RecommendedIntervalRow[] = [
   {
     intervalMin: 5,
-    recommendedBreakLabel: '15–30 seconds',
-    ads30SecLabel: '1',
-    experience: 'Very frequent',
-    defaultBreakSec: 30,
-    twoHourTotalAdMin: 11.5,
+    recommendedBreakLabel: '20–30 seconds (2 ads)',
+    ads30SecLabel: '2 ads',
+    experience: 'Default milestone (5m=2, 10m–1h=3)',
+    defaultBreakSec: 90,
+    twoHourTotalAdMin: 6.5,
   },
   {
     intervalMin: 10,
-    recommendedBreakLabel: '30–60 seconds',
-    ads30SecLabel: '1–2',
-    experience: 'Moderate',
-    defaultBreakSec: 60,
-    twoHourTotalAdMin: 11.0,
+    recommendedBreakLabel: '30–45 seconds (3 ads)',
+    ads30SecLabel: '3 ads',
+    experience: 'High monetization',
+    defaultBreakSec: 90,
+    twoHourTotalAdMin: 8.25,
   },
   {
     intervalMin: 15,
-    recommendedBreakLabel: '60–90 seconds',
-    ads30SecLabel: '2–3',
+    recommendedBreakLabel: '30–60 seconds (3 ads)',
+    ads30SecLabel: '3 ads',
     experience: 'Balanced',
     defaultBreakSec: 90,
-    twoHourTotalAdMin: 10.5,
+    twoHourTotalAdMin: 5.25,
   },
   {
     intervalMin: 20,
-    recommendedBreakLabel: '60–120 seconds',
-    ads30SecLabel: '2–4',
+    recommendedBreakLabel: '30–60 seconds (3 ads)',
+    ads30SecLabel: '3 ads',
     experience: 'Very good',
     defaultBreakSec: 90,
-    twoHourTotalAdMin: 7.5,
-  },
-  {
-    intervalMin: 25,
-    recommendedBreakLabel: '90–120 seconds',
-    ads30SecLabel: '3–4',
-    experience: 'Excellent',
-    defaultBreakSec: 120,
-    twoHourTotalAdMin: 8.0,
+    twoHourTotalAdMin: 3.75,
   },
   {
     intervalMin: 30,
-    recommendedBreakLabel: '120–150 seconds',
-    ads30SecLabel: '4–5',
+    recommendedBreakLabel: '30–60 seconds (3 ads)',
+    ads30SecLabel: '3 ads',
     experience: 'Minimal interruptions',
-    defaultBreakSec: 135,
-    twoHourTotalAdMin: 6.75,
+    defaultBreakSec: 90,
+    twoHourTotalAdMin: 2.25,
+  },
+  {
+    intervalMin: 45,
+    recommendedBreakLabel: '30–60 seconds (3 ads)',
+    ads30SecLabel: '3 ads',
+    experience: 'Cinema Light',
+    defaultBreakSec: 90,
+    twoHourTotalAdMin: 1.5,
+  },
+  {
+    intervalMin: 60,
+    recommendedBreakLabel: '30–60 seconds (3 ads)',
+    ads30SecLabel: '3 ads',
+    experience: 'Ultra-light (1h)',
+    defaultBreakSec: 90,
+    twoHourTotalAdMin: 0.75,
   },
 ];
 
@@ -236,7 +252,7 @@ export const DEFAULT_SMART_AD_CONFIG: SmartAdConfig = {
   preRollEnabled: true,
   preRollMaxSeconds: 30,
   intervalMinutes: 5,
-  maxBreakSeconds: 60,
+  maxBreakSeconds: 90,
   maxAdsPerBreak: 3,
   sceneDetectionEnabled: true,
   maxAdLoadMinPerHour: 12,
@@ -267,7 +283,7 @@ export interface SmartAdAnalytics {
   updatedAt: string;
 }
 
-const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v6';
+const CONFIG_STORAGE_KEY = 'vl_smart_ad_config_v7';
 const ANALYTICS_STORAGE_KEY = 'vl_smart_ad_analytics_v1';
 const FREQ_HISTORY_KEY = 'vl_smart_ad_freq_history_v1';
 const DIAGNOSTICS_STORAGE_KEY = 'vl_smart_ad_diagnostics_v1';
@@ -294,21 +310,22 @@ export function saveSmartAdConfig(next: SmartAdConfig): SmartAdConfig {
   return next;
 }
 
-export const ALLOWED_AD_INTERVALS_MIN: AllowedAdIntervalMin[] = [5, 10, 15, 20, 25, 30];
+export const ALLOWED_AD_INTERVALS_MIN: AllowedAdIntervalMin[] = [5, 10, 15, 20, 30, 45, 60];
 
 export function setSmartAdIntervalMinutes(
   current: SmartAdConfig,
   minutes: AllowedAdIntervalMin
 ): SmartAdConfig {
-  const safeMin: AllowedAdIntervalMin = ALLOWED_AD_INTERVALS_MIN.includes(minutes) ? minutes : 5;
+  const validList: AllowedAdIntervalMin[] = [5, 10, 15, 20, 25, 30, 45, 60];
+  const safeMin: AllowedAdIntervalMin = validList.includes(minutes) ? minutes : 5;
   return saveSmartAdConfig({
     ...current,
     subscriptionPlan: safeMin === 5 ? 'recommended_default' : 'standard',
     preRollEnabled: true,
     preRollMaxSeconds: Math.max(30, current.preRollMaxSeconds || 30),
     intervalMinutes: safeMin,
-    maxBreakSeconds: Math.max(60, current.maxBreakSeconds || 60),
-    maxAdsPerBreak: Math.max(1, current.maxAdsPerBreak || 3),
+    maxBreakSeconds: Math.max(90, current.maxBreakSeconds || 90),
+    maxAdsPerBreak: Math.max(3, current.maxAdsPerBreak || 3),
     pauseAdsEnabled: true,
   });
 }
@@ -396,111 +413,79 @@ export function calculateAdScheduleSummary(
 }
 
 /**
- * Computes mid-roll cue points (in seconds) scaled dynamically to the real video duration
- * so short videos never get interrupted, medium episodes follow progressive 1-2-3 pacing,
- * and 30m–120m+ shows & movies space breaks cleanly every ~18–20 minutes (~3.3% ad load):
- * - Under 5m 30s (`< 330s`): 0 mid-roll breaks
- * - 5m 30s – 12m (`330s – 719s`): 1 break at `5:00` (`300s`)
- * - 12m – 30m (`720s – 1799s`): 2 breaks at `5:00` (`300s`) and middle (`~52%`)
- * - 30m – 61m (`1800s – 3660s`): 3 breaks at `5:00` (`300s`), `38%`, and `70%`
- * - Over 61m (`> 3660s` feature films): `5:00` (`300s`), `25:00` (`1500s`), then every `20m` (`+1200s`) stopping 3m before end credits
+ * Standard progressive mid-roll milestones (in seconds):
+ * - 5m  (300s)  -> 2 adverts
+ * - 10m (600s)  -> 3 adverts
+ * - 15m (900s)  -> 3 adverts
+ * - 20m (1200s) -> 3 adverts
+ * - 30m (1800s) -> 3 adverts
+ * - 45m (2700s) -> 3 adverts
+ * - 1h  (3600s) -> 3 adverts
+ * (For feature films > 1 hour, continues every 15 minutes with 3 adverts each, stopping 25s before end.)
  */
+export const DEFAULT_MILESTONE_CUES_SEC = [300, 600, 900, 1200, 1800, 2700, 3600];
+
 export function computeSmartMidRollScheduleSec(
   movieDurationSec: number,
   cfg: SmartAdConfig,
-  options?: { isYouTube?: boolean }
+  _options?: { isYouTube?: boolean }
 ): number[] {
   if (cfg.subscriptionPlan === 'premium' || cfg.maxBreakSeconds <= 0) return [];
   const durSec = Math.max(0, Number(movieDurationSec || 0));
+  const selectedIntervalMin = Number(cfg.intervalMinutes || 5);
 
-  // YouTube streams: consistently showcase VibeLoop & Sphera Bazaar products at the active interval (5m, 10m, 15m, 20m, 25m, or 30m)
-  if (options?.isYouTube) {
-    const ytStepSec = Math.max(300, Number(cfg.intervalMinutes || 5) * 60);
-    if (durSec < ytStepSec + 20) return [];
-    const ytCues: number[] = [];
-    for (let s = ytStepSec; s <= durSec - 25; s += ytStepSec) {
-      ytCues.push(Math.round(s));
+  // Default 5m Progressive Milestone Schedule (5m=2 ads, 10m=3, 15m=3, 20m=3, 30m=3, 45m=3, 1h=3, then every 15m)
+  if (selectedIntervalMin === 5) {
+    if (durSec < 320) return [];
+    const cues: number[] = [];
+    for (const milestone of DEFAULT_MILESTONE_CUES_SEC) {
+      if (milestone <= durSec - 25) {
+        cues.push(milestone);
+      }
     }
-    return ytCues;
+    for (let s = 4500; s <= durSec - 25; s += 900) {
+      cues.push(s);
+    }
+    return cues;
   }
 
-  const isProgressive123 = Number(cfg.intervalMinutes || 5) === 5;
-
-  if (isProgressive123) {
-    // Short videos under 5m 30s play completely uninterrupted during playback
-    if (durSec < 330) return [];
-    // Medium videos (5m 30s to <12m): single 1-advert break at 5:00
-    if (durSec < 720) return [300];
-    // Standard episodes (12m to <30m): 5:00 (1 ad) + midpoint ~52% (2 ads)
-    if (durSec < 1800) {
-      const midSec = Math.round(durSec * 0.52);
-      return midSec > 390 && durSec - midSec >= 90 ? [300, midSec] : [300];
-    }
-    // 30m to ~60m shows & documentaries: 5:00 (1 ad) + ~38% (1 ad) + ~70% (2 ads)
-    if (durSec <= 3660) {
-      const cue2 = Math.round(durSec * 0.38);
-      const cue3 = Math.round(durSec * 0.7);
-      const out = [300];
-      if (cue2 >= 600 && durSec - cue2 >= 180) out.push(cue2);
-      if (cue3 - (out[out.length - 1] || 300) >= 360 && durSec - cue3 >= 150) out.push(cue3);
-      return out;
-    }
-    // 61m to 150m+ full feature movies: 5:00 (1 ad), 25:00 (1 ad), then every 20 minutes (2 ads) until 3m before end
-    const movieCues: number[] = [300];
-    for (let s = 1500; s <= durSec - 180; s += 1200) {
-      movieCues.push(s);
-    }
-    return movieCues;
-  }
-
-  if (durSec < 90) return [];
-  const intervalSec = Math.max(60, Number(cfg.intervalMinutes || 15) * 60);
-  if (durSec < intervalSec + 25) {
-    const mid = Math.round(durSec * 0.5);
-    return mid >= 25 && durSec - mid >= 25 ? [mid] : [];
-  }
+  // Admin-selected fixed cadence (10m, 15m, 20m, 25m, 30m, 45m, or 1h/60m -> 3 adverts at every break)
+  const intervalSec = Math.max(300, selectedIntervalMin * 60);
+  if (durSec < intervalSec + 25) return [];
   const cues: number[] = [];
-  for (let s = intervalSec; s < durSec - 25; s += intervalSec) {
+  for (let s = intervalSec; s <= durSec - 25; s += intervalSec) {
     cues.push(Math.round(s));
   }
   return cues;
 }
 
 /**
- * Resolves the exact number of platform product adverts to show at a given break
- * scaled proportionally to `videoDurationSec` so viewers never feel overwhelmed:
- * - Closing break (`stage === 'closing'`):
- *   * `< 45s` micro-clips: `0` blocking closing ads (instant swipe/auto-next; side/corner card stays visible)
- *   * `45s – <5m` short videos: `1` closing advert
- *   * `5m – <12m` medium videos: `2` closing adverts (`1` at 5:00 + `2` at end = `3` total)
- *   * `12m+` episodes & movies: `3` closing adverts
- * - Mid-roll break (`stage === 'midroll'`):
- *   * `5:00` hook break (`cueSec <= 305`): `1` advert
- *   * Early second checkpoint (`<= 26m`) on `30m+` shows/movies: `1` advert
- *   * Deep mid-roll breaks: `2` adverts
+ * Resolves the exact number of platform product adverts to show at a given break:
+ * - Pre-roll (`0:00`): `1` opening advert
+ * - Mid-roll (`stage === 'midroll'`):
+ *   * `5:00` break (`cueSec <= 330`): **`2` adverts**
+ *   * `10:00`, `15:00`, `20:00`, `30:00`, `45:00`, `1:00:00` (and beyond, `cueSec > 330`): **`3` adverts**
+ * - Closing break (`stage === 'closing'`): scales smoothly (`0` for <45s, `1` for <5m, `2` for 5–10m, `3` for 10m+)
  */
 export function resolveProgressiveAdCount(
   stage: 'preroll' | 'midroll' | 'closing',
   cueSec?: number | null,
   videoDurationSec?: number | null,
-  options?: { isYouTube?: boolean }
+  options?: { isYouTube?: boolean; intervalMinutes?: number }
 ): number {
   const dur = typeof videoDurationSec === 'number' && Number.isFinite(videoDurationSec) ? videoDurationSec : 0;
   if (stage === 'preroll') return 1;
-  if (options?.isYouTube && stage === 'midroll') {
-    return 1;
-  }
   if (stage === 'closing') {
     if (dur > 0 && dur < 45) return 0;
     if (dur > 0 && dur < 300) return 1;
-    if (dur > 0 && dur < 720) return 2;
+    if (dur > 0 && dur < 600) return 2;
     return 3;
   }
   if (typeof cueSec === 'number' && cueSec > 0) {
-    if (cueSec <= 305) return 1;
-    if (dur >= 1800 && cueSec <= 1560) return 1;
+    return cueSec <= 330 ? 2 : 3;
   }
-  return 2;
+  if (options?.intervalMinutes === 5) return 2;
+  return 3;
 }
 
 export interface YouTubeLiveTelemetry {
