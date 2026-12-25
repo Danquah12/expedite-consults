@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 
     // 1. Try OpenAI if API key exists and is valid
     const apiKey = process.env.OPENAI_API_KEY?.trim();
-    if (apiKey && apiKey.startsWith('sk-')) {
+    if (apiKey && (apiKey.startsWith('sk-') || apiKey.startsWith('aig_live_'))) {
       try {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 9000);
@@ -59,7 +59,8 @@ Answer the user's question conversationally, objectively, and thoroughly. Use bu
         }
         messages.push({ role: 'user', content: question });
 
-        const openAiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+        const openAiBase = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+        const openAiRes = await fetch(`${openAiBase}/chat/completions`, {
           method: 'POST',
           signal: controller.signal,
           headers: {
