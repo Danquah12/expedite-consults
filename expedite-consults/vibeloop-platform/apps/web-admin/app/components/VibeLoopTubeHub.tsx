@@ -48,6 +48,9 @@ import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
 import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
 import { YouTubeChannelSyncModal } from './YouTubeChannelSyncModal';
 import { YouTubeAiCompanionPanel } from './YouTubeAiCompanionPanel';
+import { YouTubeWatchAndShopPins } from './YouTubeWatchAndShopPins';
+import { CuratedChannelsHub } from './CuratedChannelsHub';
+import { VibeLoopCoinsAndTriviaBar } from './VibeLoopCoinsAndTriviaBar';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -213,7 +216,7 @@ export function VibeLoopTubeHub({
   onSelectView: (v: VlViewMode) => void;
   onOpenProductInMarket?: (prod: any) => void;
 }) {
-  const [hubMode, setHubMode] = useState<'watch' | 'music' | 'podcasts'>('watch');
+  const [hubMode, setHubMode] = useState<'watch' | 'music' | 'podcasts' | 'curated'>('watch');
   const [category, setCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(initialVideoId || null);
@@ -1967,6 +1970,7 @@ export function VibeLoopTubeHub({
               { id: 'watch' as const, label: 'Watch' },
               { id: 'music' as const, label: 'Music' },
               { id: 'podcasts' as const, label: `Podcasts (${podcasts.length})` },
+              { id: 'curated' as const, label: '📚 Curated' },
             ].map((m) => (
               <button
                 key={m.id}
@@ -2309,8 +2313,24 @@ export function VibeLoopTubeHub({
         </div>
       )}
 
-      {/* PODCASTS MODE */}
-      {hubMode === 'podcasts' ? (
+      {/* CURATED CHANNELS MODE (Point #6: User-Curated Playlists That Pay Curators) */}
+      {hubMode === 'curated' ? (
+        <CuratedChannelsHub
+          videos={playableVideos}
+          onPlayVideo={(vid) => {
+            if (!vid) return;
+            setImportedVideos((prev) =>
+              prev.some((p) => p.id === vid.id) || playableVideos.some((p) => p.id === vid.id)
+                ? prev
+                : [vid, ...prev]
+            );
+            setSelectedVideoId(vid.id);
+            setHubMode('watch');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onNotify={onNotify}
+        />
+      ) : hubMode === 'podcasts' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div
             style={{
@@ -3744,6 +3764,38 @@ export function VibeLoopTubeHub({
                     } catch {}
                     onSelectView('watch_party');
                   }}
+                  onNotify={onNotify}
+                />
+
+                {/* Point #4: Interactive "Watch & Shop" Timestamped Product Pins (+25 Coins per Tag) */}
+                <YouTubeWatchAndShopPins
+                  video={activeVideo}
+                  products={attachableProducts}
+                  getCurrentPlaybackSec={() =>
+                    activeYtId
+                      ? Number(tubeEmbedElapsedSecRef.current || 0)
+                      : Number(tubeMainVideoRef.current?.currentTime || 0)
+                  }
+                  onSeekTo={(sec) => {
+                    const safeSec = Math.max(0, Math.round(sec));
+                    if (activeYtId && tubeYtIframeRef.current) {
+                      sendYouTubePlayerCommand(tubeYtIframeRef.current, 'seekTo', [safeSec, true]);
+                      tubeEmbedElapsedSecRef.current = safeSec;
+                    } else if (tubeMainVideoRef.current) {
+                      try {
+                        tubeMainVideoRef.current.currentTime = safeSec;
+                      } catch {}
+                    }
+                  }}
+                  onOpenProduct={(prod) => handleProductCta(prod)}
+                  onNotify={onNotify}
+                />
+
+                {/* Point #7: Gamified Live Polls, Trivia & Watch-to-Earn VibeLoop Coins Loop */}
+                <VibeLoopCoinsAndTriviaBar
+                  video={activeVideo}
+                  isPlaying={!tubeMainPaused && !tubeAdBreakActive}
+                  onGoToMarket={() => onSelectView('market')}
                   onNotify={onNotify}
                 />
               </div>

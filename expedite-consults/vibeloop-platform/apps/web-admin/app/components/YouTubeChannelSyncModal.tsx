@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { awardVibeLoopCoins } from '@/lib/vibeloop-coins-engine';
 
 export interface LinkedYouTubeChannelRecord {
   channelId: string;
@@ -152,8 +153,14 @@ export function YouTubeChannelSyncModal({
       if (Array.isArray(data.videos) && data.videos.length > 0) {
         onChannelSynced(data.videos, record);
       }
+      awardVibeLoopCoins({
+        amount: 50,
+        reason: `Synced YouTube channel ${data.channelName}`,
+        category: 'channel_sync',
+        dedupeKey: `yt-chan::${data.channelId}`,
+      });
       onNotify(
-        `🔗 Synced ${data.channelName} (${data.totalChannelVideos} embed-verified videos${selectedProduct ? ' + 10% Bazaar Affiliate tag' : ''}) into VL Tube!`
+        `🔗 Synced ${data.channelName} (${data.totalChannelVideos} embed-verified videos${selectedProduct ? ' + 10% Bazaar Affiliate tag' : ''}) — earned +50 VibeLoop Coins!`
       );
     } catch (e: any) {
       setError(e?.message || 'Network error while syncing YouTube channel.');

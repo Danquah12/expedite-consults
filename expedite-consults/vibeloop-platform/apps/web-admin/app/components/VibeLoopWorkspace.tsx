@@ -27,6 +27,7 @@ import {
 } from '@/lib/smart-ad-engine';
 import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
 import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
+import { VibeLoop247TvPanel } from './VibeLoop247TvPanel';
 
 function extractLiveHubYouTubeId(url?: string | null): string | null {
   if (!url) return null;
@@ -13431,6 +13432,13 @@ export function VibeLoopCenterHubView({
           )}
         </div>
       </div>
+
+      {/* Point #3: 24/7 Synchronized Thematic "VibeLoop TV" Channels (Everyone Watches the Same Moment Together + Live Chat + Watch-to-Earn Coins) */}
+      <VibeLoop247TvPanel
+        videos={videos}
+        onOpenProductInMarket={openHubProductInMarket}
+        onNotify={onNotify}
+      />
 
       {/* Category Live Rooms & Recorded TV Broadcasts Grid — Clicking ANY card displays it right on the LIVE Video Screen above! */}
       <div style={{ fontSize: 13, fontWeight: 800, color: '#94A3B8', padding: '0 4px' }}>

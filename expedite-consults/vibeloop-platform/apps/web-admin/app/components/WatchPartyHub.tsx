@@ -41,6 +41,8 @@ import {
 } from '@/lib/tab-video-diversity';
 import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
 import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
+import { awardVibeLoopCoins } from '@/lib/vibeloop-coins-engine';
+import { VibeLoopCoinsAndTriviaBar } from './VibeLoopCoinsAndTriviaBar';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -755,6 +757,15 @@ export function WatchPartyHub({
       });
       const d = await res.json().catch(() => ({}));
       if (Array.isArray(d?.polls)) setRoomPolls(d.polls);
+      const { awarded } = awardVibeLoopCoins({
+        amount: 15,
+        reason: `Voted in Watch Party poll (#${roomCode})`,
+        category: 'poll',
+        dedupeKey: `wp-poll::${pollId}`,
+      });
+      if (awarded) {
+        onNotify('🗳️ Vote recorded — earned +15 VibeLoop Coins!');
+      }
     } catch {}
   };
 
@@ -2773,6 +2784,13 @@ export function WatchPartyHub({
       </div>
 
       {/* Room Video Picker: Filtered to Match Active Room Theme (or Toggle All Library) */}
+      <VibeLoopCoinsAndTriviaBar
+        video={activeVideo}
+        isPlaying={!partyMainPaused && !partyAdBreakActive}
+        onGoToMarket={() => onSelectView('market')}
+        onNotify={onNotify}
+      />
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
