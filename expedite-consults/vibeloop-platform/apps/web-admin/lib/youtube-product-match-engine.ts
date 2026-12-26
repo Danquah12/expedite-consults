@@ -15,6 +15,7 @@ export interface ProductIntentCluster {
   shortRailHeader: string;
   videoTriggerRe: RegExp;
   adMatchRe: RegExp;
+  excludeAdRe?: RegExp;
   pillarPreference: 'bazaar' | 'bazaar_eat' | 'music_books';
 }
 
@@ -26,6 +27,7 @@ export interface DetectedYouTubeProductIntent {
   buyOursHeadline: string;
   shortRailHeader: string;
   adMatchRe: RegExp | null;
+  excludeAdRe?: RegExp | null;
   pillarPreference: 'bazaar' | 'bazaar_eat' | 'music_books';
 }
 
@@ -40,7 +42,8 @@ export const YOUTUBE_PRODUCT_CLUSTERS: ProductIntentCluster[] = [
     shortRailHeader: '⚡ Similar Power Gear · Buy Ours',
     videoTriggerRe:
       /\b(jackery|ecoflow|bluetti|bougerv|solar\s*panel|solar\s*generator|power\s*station|portable\s*power|off[- ]grid|battery\s*backup|camping\s*power)\b/i,
-    adMatchRe: /\b(jackery|ecoflow|bluetti|solar|power\s*station|explorer|sharge|100w|battery|portable\s*power)\b/i,
+    adMatchRe: /\b(jackery|ecoflow|bluetti|solar|power\s*station|homepower|river\s*3|delta\s*3|elite\s*200|explorer|sharge|100w\s*charging|portable\s*power)\b/i,
+    excludeAdRe: /\b(coffee\s*cup|mug|sticker|t-?shirt|hoodie|wreath|garland|christmas|steam\s*iron|soleplate)\b/i,
     pillarPreference: 'bazaar',
   },
   {
@@ -50,7 +53,8 @@ export const YOUTUBE_PRODUCT_CLUSTERS: ProductIntentCluster[] = [
     shortRailHeader: '🚗 Similar Car Care · Buy Ours',
     videoTriggerRe:
       /\b(chemical\s*guys|adam'?s\s*polish|detailing|car\s*wash|ceramic\s*coat|engine\s*bay|foam\s*cannon|wax|polish|interior\s*clean|porsche|hypercar|supercar|car\s*care|auto\s*detail)\b/i,
-    adMatchRe: /\b(chemical\s*guys|adam'?s|polish|wash|detail|ceramic|car|auto|wax|interior|clean)\b/i,
+    adMatchRe: /\b(chemical\s*guys|adam'?s\s*polish|car\s*care|car\s*wash|car\s*shampoo|detailing|detail\s*kit|scratch\s*free\s*wash|graphene\s*ceramic|ceramic\s*coat|foam\s*cannon|garage\s*&\s*auto|motor\s*vehicle|tire\s*shine|wax|polish|snowball|end\s*of\s*year\s*kit)\b/i,
+    excludeAdRe: /\b(t-?shirt|hoodie|sweatshirt|jacket|steam\s*iron|soleplate|garment|pendant|jewelry|ceramic\s*tray|coffee\s*cup|mug|sticker|hat|beanie|cookies|buffet|sneakers|food\s*wraps|castile)\b/i,
     pillarPreference: 'bazaar',
   },
   {
@@ -61,7 +65,8 @@ export const YOUTUBE_PRODUCT_CLUSTERS: ProductIntentCluster[] = [
     videoTriggerRe:
       /\b(skin\s*care|skincare|serum|cream|moisturizer|eye\s*patch|tranexamic|retinol|cleanser|sunscreen|spf|makeup|lip\s*gloss|blush|mascara|sephora|beauty|emptied|hair\s*gloss|beard|grooming|deodorant|lotion|shea\s*butter)\b/i,
     adMatchRe:
-      /\b(tower\s*28|colourpop|cocokind|versed|shea\s*yeleen|beardbrand|native|skin|serum|cream|gloss|blush|beauty|beard|hair|balm|butter|lotion|cleanser)\b/i,
+      /\b(tower\s*28|colourpop|cocokind|versed|shea\s*yeleen|beardbrand|native|skincare|skin\s*care|serum|moisturizer|recovery\s*cream|lip\s*gloss|blush|beauty\s*&\s*glow|beard|hair\s*gloss|balm|shea\s*butter|lotion|cleanser|cleanse)\b/i,
+    excludeAdRe: /\b(cookies\s*&\s*cream|ice\s*cream|kit\s*kat|car\s*wash|steam\s*iron|power\s*station|solar|keyboard|headset)\b/i,
     pillarPreference: 'bazaar',
   },
   {
@@ -72,7 +77,8 @@ export const YOUTUBE_PRODUCT_CLUSTERS: ProductIntentCluster[] = [
     videoTriggerRe:
       /\b(headset|headphones?|earbuds?|airpods|sony\s+wh|bose|keyboard|gaming\s*mouse|monitor|1000hz|pc\s*build|desk\s*setup|mechanical\s*key|controller|microphone|esports|gaming\s*gear|audio\s*review|speaker)\b/i,
     adMatchRe:
-      /\b(skullcandy|slyr|keychron|glorious|gmmk|hyperx|8bitdo|kontrolfreek|headset|headphone|keyboard|keypad|gaming|audio|wireless|mouse|mic)\b/i,
+      /\b(skullcandy|slyr|keychron|glorious|gmmk|hyperx|8bitdo|kontrolfreek|headset|headphone|keyboard|keypad|gaming|wireless\s*audio|mouse|mic)\b/i,
+    excludeAdRe: /\b(t-?shirt|hoodie|coffee\s*cup|sticker|wreath|garland|steam\s*iron|cookies|jollof|car\s*wash)\b/i,
     pillarPreference: 'bazaar',
   },
   {
@@ -83,7 +89,8 @@ export const YOUTUBE_PRODUCT_CLUSTERS: ProductIntentCluster[] = [
     videoTriggerRe:
       /\b(iphone|oneplus|samsung|galaxy|pixel|macbook|ipad|laptop|foldable|smartphone|phone\s*case|magsafe|charger|power\s*bank|usb-?c|wi-?fi|anker|gadget|unbox|meta\s*quest|smartwatch|tech\s*review|apple|android|dock|hub)\b/i,
     adMatchRe:
-      /\b(sharge|satechi|mous|quad\s*lock|moft|native\s*union|orbitkey|100w|charger|charging|case|magsafe|cable|adapter|stand|usb|hub|tech|keychron)\b/i,
+      /\b(sharge|satechi|mous|quad\s*lock|moft|native\s*union|orbitkey|100w|charger|charging\s*station|phone\s*case|magsafe|laptop\s*sleeve|usb-?c|hub|keychron|power\s*station)\b/i,
+    excludeAdRe: /\b(t-?shirt|hoodie|coffee\s*cup|sticker|wreath|garland|steam\s*iron|pillowcase|cookies|jollof)\b/i,
     pillarPreference: 'bazaar',
   },
   {
@@ -182,6 +189,7 @@ export function detectYouTubeProductIntent(contextText?: string | null): Detecte
       buyOursHeadline: bestCluster.buyOursHeadline,
       shortRailHeader: bestCluster.shortRailHeader,
       adMatchRe: bestCluster.adMatchRe,
+      excludeAdRe: bestCluster.excludeAdRe || null,
       pillarPreference: bestCluster.pillarPreference,
     };
   }
@@ -222,6 +230,10 @@ export function scoreAdForYouTubeProductIntent(
 ): number {
   if (!adItem?.linkedProduct?.title) return 0;
   const lp = adItem.linkedProduct;
+  const titleAndCat = `${lp.title || ''} ${lp.category || ''}`;
+  if (intent.excludeAdRe && intent.excludeAdRe.test(titleAndCat)) {
+    return 0;
+  }
   const adHay = `${lp.title || ''} ${lp.brand || ''} ${lp.category || ''} ${adItem.caption || ''} ${adItem.subCategory || ''}`;
 
   let score = 0;
@@ -231,10 +243,10 @@ export function scoreAdForYouTubeProductIntent(
     const hits = adHay.match(globalAdRe);
     if (hits && hits.length > 0) {
       score += 55 + Math.min(25, hits.length * 8);
-    }
-    const adPillar = String(adItem.pillar || lp.adPillar || 'bazaar');
-    if (adPillar === intent.pillarPreference) {
-      score += 12;
+      const adPillar = String(adItem.pillar || lp.adPillar || 'bazaar');
+      if (adPillar === intent.pillarPreference) {
+        score += 12;
+      }
     }
   }
 

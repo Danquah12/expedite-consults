@@ -1110,7 +1110,7 @@ export default function VibeLoopWebFeedPage() {
     if (ytIntent.matched) {
       const scored = differentPool
         .map((c, idx) => ({ c, idx, s: scoreAdForYouTubeProductIntent(c, ytIntent, ctxText) }))
-        .filter((x) => x.s >= 25)
+        .filter((x) => x.s >= 45)
         .sort((a, b) => b.s - a.s || a.idx - b.idx);
       if (scored.length > 0) {
         const picked = scored[(activeIndex + pipRotationStep) % Math.min(scored.length, 10)].c;

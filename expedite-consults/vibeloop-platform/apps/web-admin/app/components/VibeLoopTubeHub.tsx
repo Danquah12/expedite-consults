@@ -803,7 +803,7 @@ export function VibeLoopTubeHub({
     if (ytIntent.matched) {
       const scored = pool
         .map((c, idx) => ({ c, idx, s: scoreAdForYouTubeProductIntent(c, ytIntent, ctxText) }))
-        .filter((x) => x.s >= 25)
+        .filter((x) => x.s >= 45)
         .sort((a, b) => b.s - a.s || a.idx - b.idx);
       if (scored.length > 0) {
         const picked = scored[tubeCornerStep % Math.min(scored.length, 10)].c;
@@ -3554,21 +3554,21 @@ export function VibeLoopTubeHub({
                     justifyContent: 'space-between',
                     flexWrap: 'nowrap',
                     overflowX: 'auto',
-                    gap: 8,
+                    gap: 6,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                     <div
                       style={{
-                        width: 30,
-                        height: 30,
-                        borderRadius: 15,
+                        width: 28,
+                        height: 28,
+                        borderRadius: 14,
                         background: 'linear-gradient(135deg, #6366F1, #10B981)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontWeight: 900,
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: '#FFFFFF',
                         flexShrink: 0,
                       }}
@@ -3576,10 +3576,10 @@ export function VibeLoopTubeHub({
                       {activeCreator.charAt(0).toUpperCase()}
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 900, color: '#FFFFFF', whiteSpace: 'nowrap' }}>
-                        @{activeCreator} <span style={{ color: '#38BDF8', fontSize: 10.5 }}>✓</span>
+                      <div style={{ fontSize: 11.5, fontWeight: 900, color: '#FFFFFF', whiteSpace: 'nowrap' }}>
+                        @{activeCreator} <span style={{ color: '#38BDF8', fontSize: 10 }}>✓</span>
                       </div>
-                      <div style={{ fontSize: 10, color: '#94A3B8', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize: 9.5, color: '#94A3B8', whiteSpace: 'nowrap' }}>
                         {formatCompactCount(Number(activeVideo.viewsCount || 12400))} views ·{' '}
                         {formatDurationBadge(activeVideo.duration)}
                       </div>
@@ -3588,13 +3588,13 @@ export function VibeLoopTubeHub({
                       type="button"
                       onClick={() => toggleSubscribe(activeCreator)}
                       style={{
-                        marginLeft: 2,
-                        padding: '4px 11px',
+                        marginLeft: 1,
+                        padding: '4px 9px',
                         borderRadius: 999,
                         border: isSubscribed ? '1px solid #334155' : 'none',
                         background: isSubscribed ? '#1E293B' : '#FFFFFF',
                         color: isSubscribed ? '#E2E8F0' : '#0B0F1A',
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: 900,
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
@@ -3605,17 +3605,17 @@ export function VibeLoopTubeHub({
                   </div>
 
                   {/* Sleek Compact Action Pills (Guaranteed Single Line — Zero Crowding!) */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'nowrap', flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'nowrap', flexShrink: 0 }}>
                     <button
                       type="button"
                       onClick={() => toggleLike(activeVideo.id)}
                       style={{
-                        padding: '4px 9px',
+                        padding: '4px 7px',
                         borderRadius: 999,
                         border: isLiked ? '1px solid #38BDF8' : '1px solid #2A3554',
                         background: isLiked ? 'rgba(56, 189, 248, 0.18)' : '#171E31',
                         color: isLiked ? '#7DD3FC' : '#F8FAFC',
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: 800,
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
@@ -3628,12 +3628,12 @@ export function VibeLoopTubeHub({
                       onClick={() => toggleWatchLater(activeVideo.id)}
                       title="Save to Watch Later"
                       style={{
-                        padding: '4px 9px',
+                        padding: '4px 7px',
                         borderRadius: 999,
                         border: isSaved ? '1px solid #F59E0B' : '1px solid #2A3554',
                         background: isSaved ? 'rgba(245, 158, 11, 0.18)' : '#171E31',
                         color: isSaved ? '#FCD34D' : '#F8FAFC',
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: 800,
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
@@ -3660,12 +3660,12 @@ export function VibeLoopTubeHub({
                         onSelectView('watch_party');
                       }}
                       style={{
-                        padding: '4px 9px',
+                        padding: '4px 7px',
                         borderRadius: 999,
                         border: '1px solid rgba(52, 211, 153, 0.5)',
                         background: 'rgba(16, 185, 129, 0.14)',
                         color: '#6EE7B7',
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: 800,
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
@@ -3683,12 +3683,12 @@ export function VibeLoopTubeHub({
                         onSelectView('ai_studio');
                       }}
                       style={{
-                        padding: '4px 9px',
+                        padding: '4px 7px',
                         borderRadius: 999,
                         border: '1px solid rgba(129, 140, 248, 0.6)',
                         background: 'rgba(99, 102, 241, 0.2)',
                         color: '#E0E7FF',
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: 800,
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
@@ -3705,12 +3705,12 @@ export function VibeLoopTubeHub({
                         onNotify('🔗 Copied shareable VL Tube video link!');
                       }}
                       style={{
-                        padding: '4px 8px',
+                        padding: '4px 7px',
                         borderRadius: 999,
                         border: '1px solid #2A3554',
                         background: '#171E31',
                         color: '#F8FAFC',
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: 800,
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
@@ -3723,7 +3723,7 @@ export function VibeLoopTubeHub({
                         type="button"
                         onClick={() => handleProductCta(activeLinkedProd)}
                         style={{
-                          padding: '5px 11px',
+                          padding: '4px 9px',
                           borderRadius: 999,
                           border: 'none',
                           background:
@@ -3731,15 +3731,15 @@ export function VibeLoopTubeHub({
                               ? 'linear-gradient(90deg, #F97316, #EA580C)'
                               : 'linear-gradient(90deg, #10B981, #059669)',
                           color: activeLinkedProd.brand === 'BAZAAR EAT' ? '#FFFFFF' : '#042F2E',
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: 900,
                           cursor: 'pointer',
                           whiteSpace: 'nowrap',
                         }}
                       >
                         {activeLinkedProd.brand === 'BAZAAR EAT'
-                          ? `🍽️ $${Number(activeLinkedProd.priceUsd || 0).toFixed(2)} →`
-                          : `⚡ Shop $${Number(activeLinkedProd.priceUsd || 0).toFixed(2)} →`}
+                          ? `🍽️ $${Number(activeLinkedProd.priceUsd || 0).toFixed(2)}`
+                          : `⚡ Buy $${Number(activeLinkedProd.priceUsd || 0).toFixed(2)}`}
                       </button>
                     )}
                   </div>

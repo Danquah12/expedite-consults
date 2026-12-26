@@ -801,7 +801,7 @@ export function pickBalancedContextualAdTrio(params: {
         idx,
         simScore: scoreAdForYouTubeProductIntent(item, ytProductIntent, contextText),
       }))
-      .filter((x) => x.simScore >= 25)
+      .filter((x) => x.simScore >= 45)
       .sort((a, b) => b.simScore - a.simScore || a.idx - b.idx);
 
     if (scoredSimilar.length > 0) {
