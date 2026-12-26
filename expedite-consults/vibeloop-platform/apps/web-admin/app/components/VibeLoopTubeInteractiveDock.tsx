@@ -75,27 +75,29 @@ export function VibeLoopTubeInteractiveDock({
       data-vl-tube-interactive-dock="true"
       style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
     >
-      {/* Compact Single-Row Action Bar (Zero Clutter) */}
+      {/* Compact Single-Row Action Bar (Zero Wrapping, Zero Clutter) */}
       <div
+        className="vl-no-scrollbar"
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 7,
-          padding: '7px 10px',
+          flexWrap: 'nowrap',
+          overflowX: 'auto',
+          gap: 6,
+          padding: '6px 9px',
           borderRadius: 12,
           background: '#111729',
           border: '1px solid #222C47',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'nowrap', flexShrink: 0 }}>
           {[
             { id: 'about' as const, label: 'ℹ️ About', activeColor: '#94A3B8' },
             { id: 'ai' as const, label: '✨ AI Guide', activeColor: '#818CF8' },
             { id: 'notes' as const, label: '💬 Notes', activeColor: '#38BDF8' },
-            { id: 'shop' as const, label: '🛍️ Shop Pins', activeColor: '#34D399' },
-            { id: 'trivia' as const, label: '📊 Poll & Trivia', activeColor: '#C084FC' },
+            { id: 'shop' as const, label: '🛍️ Pins', activeColor: '#34D399' },
+            { id: 'trivia' as const, label: '📊 Trivia', activeColor: '#C084FC' },
           ].map((btn) => {
             const active = openPanel === btn.id;
             return (
@@ -105,7 +107,7 @@ export function VibeLoopTubeInteractiveDock({
                 data-vl-dock-tab={btn.id}
                 onClick={() => toggle(btn.id)}
                 style={{
-                  padding: '4px 10px',
+                  padding: '4px 9px',
                   borderRadius: 999,
                   border: active ? `1.5px solid ${btn.activeColor}` : '1px solid #273352',
                   background: active ? `${btn.activeColor}26` : '#172036',
@@ -113,6 +115,8 @@ export function VibeLoopTubeInteractiveDock({
                   fontSize: 11,
                   fontWeight: 800,
                   cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 4,
@@ -131,7 +135,7 @@ export function VibeLoopTubeInteractiveDock({
           onClick={() => toggle('coins')}
           title="Open VibeLoop Coins Wallet & Redeem for $5–$15 Bazaar / Bazaar Eat Discounts"
           style={{
-            padding: '4px 11px',
+            padding: '4px 10px',
             borderRadius: 999,
             border: openPanel === 'coins' ? '1.5px solid #FACC15' : '1px solid rgba(251, 191, 36, 0.5)',
             background: openPanel === 'coins' ? '#F59E0B' : 'rgba(245, 158, 11, 0.16)',
@@ -139,6 +143,8 @@ export function VibeLoopTubeInteractiveDock({
             fontSize: 11,
             fontWeight: 900,
             cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
           }}
         >
           🪙 {coinBalance.toLocaleString()} Coins {openPanel === 'coins' ? '▲' : '▾'}

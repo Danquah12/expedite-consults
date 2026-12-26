@@ -1934,31 +1934,32 @@ export function VibeLoopTubeHub({
         </div>
 
         {/* Compact Filter Input */}
-        <div style={{ flex: 1, minWidth: 190, maxWidth: 360, display: 'flex' }}>
+        <div style={{ flex: 1, minWidth: 130, maxWidth: 220, display: 'flex' }}>
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter VL Tube movies, channels, or topics…"
+            placeholder="Filter VL Tube…"
             style={{
               flex: 1,
-              padding: '7px 13px',
+              minWidth: 0,
+              padding: '6px 11px',
               borderRadius: 999,
               border: '1px solid #26314E',
               background: '#0B0F1C',
               color: '#F8FAFC',
-              fontSize: 12,
+              fontSize: 11.5,
               outline: 'none',
             }}
           />
         </div>
 
         {/* Calm Segmented Mode Toggle + Subtle Tools */}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
           <div
             style={{
               display: 'inline-flex',
-              padding: 3,
+              padding: 2,
               borderRadius: 999,
               background: '#0B0F1C',
               border: '1px solid #242E49',
@@ -1968,21 +1969,22 @@ export function VibeLoopTubeHub({
               { id: 'watch' as const, label: 'Watch' },
               { id: 'music' as const, label: 'Music' },
               { id: 'podcasts' as const, label: `Podcasts (${podcasts.length})` },
-              { id: 'curated' as const, label: '📚 Curated' },
+              { id: 'curated' as const, label: 'Curated' },
             ].map((m) => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setHubMode(m.id)}
                 style={{
-                  padding: '5px 11px',
+                  padding: '4px 9px',
                   borderRadius: 999,
                   border: 'none',
                   background: hubMode === m.id ? '#24304E' : 'transparent',
                   color: hubMode === m.id ? '#FFFFFF' : '#94A3B8',
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: 800,
                   cursor: 'pointer',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {m.label}
@@ -3504,36 +3506,39 @@ export function VibeLoopTubeHub({
 
                 {/* Channel Bar + Single-Row Uncluttered Action Pills */}
                 <div
+                  className="vl-no-scrollbar"
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    flexWrap: 'wrap',
+                    flexWrap: 'nowrap',
+                    overflowX: 'auto',
                     gap: 8,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
                     <div
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
+                        width: 30,
+                        height: 30,
+                        borderRadius: 15,
                         background: 'linear-gradient(135deg, #6366F1, #10B981)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontWeight: 900,
-                        fontSize: 13,
+                        fontSize: 12.5,
                         color: '#FFFFFF',
+                        flexShrink: 0,
                       }}
                     >
                       {activeCreator.charAt(0).toUpperCase()}
                     </div>
-                    <div>
-                      <div style={{ fontSize: 12.5, fontWeight: 900, color: '#FFFFFF' }}>
-                        @{activeCreator} <span style={{ color: '#38BDF8', fontSize: 11 }}>✓</span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12, fontWeight: 900, color: '#FFFFFF', whiteSpace: 'nowrap' }}>
+                        @{activeCreator} <span style={{ color: '#38BDF8', fontSize: 10.5 }}>✓</span>
                       </div>
-                      <div style={{ fontSize: 10.5, color: '#94A3B8' }}>
+                      <div style={{ fontSize: 10, color: '#94A3B8', whiteSpace: 'nowrap' }}>
                         {formatCompactCount(Number(activeVideo.viewsCount || 12400))} views ·{' '}
                         {formatDurationBadge(activeVideo.duration)}
                       </div>
@@ -3543,27 +3548,28 @@ export function VibeLoopTubeHub({
                       onClick={() => toggleSubscribe(activeCreator)}
                       style={{
                         marginLeft: 2,
-                        padding: '5px 12px',
+                        padding: '4px 11px',
                         borderRadius: 999,
                         border: isSubscribed ? '1px solid #334155' : 'none',
                         background: isSubscribed ? '#1E293B' : '#FFFFFF',
                         color: isSubscribed ? '#E2E8F0' : '#0B0F1A',
-                        fontSize: 11.5,
+                        fontSize: 11,
                         fontWeight: 900,
                         cursor: 'pointer',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       {isSubscribed ? '✓ Subscribed' : 'Subscribe'}
                     </button>
                   </div>
 
-                  {/* Sleek Compact Action Pills (Zero Crowding!) */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                  {/* Sleek Compact Action Pills (Guaranteed Single Line — Zero Crowding!) */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'nowrap', flexShrink: 0 }}>
                     <button
                       type="button"
                       onClick={() => toggleLike(activeVideo.id)}
                       style={{
-                        padding: '5px 10px',
+                        padding: '4px 9px',
                         borderRadius: 999,
                         border: isLiked ? '1px solid #38BDF8' : '1px solid #2A3554',
                         background: isLiked ? 'rgba(56, 189, 248, 0.18)' : '#171E31',
@@ -3571,6 +3577,7 @@ export function VibeLoopTubeHub({
                         fontSize: 11,
                         fontWeight: 800,
                         cursor: 'pointer',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       👍 {formatCompactCount(Number(activeVideo.likesCount || 0) + (isLiked ? 1 : 0))}
@@ -3580,7 +3587,7 @@ export function VibeLoopTubeHub({
                       onClick={() => toggleWatchLater(activeVideo.id)}
                       title="Save to Watch Later"
                       style={{
-                        padding: '5px 10px',
+                        padding: '4px 9px',
                         borderRadius: 999,
                         border: isSaved ? '1px solid #F59E0B' : '1px solid #2A3554',
                         background: isSaved ? 'rgba(245, 158, 11, 0.18)' : '#171E31',
@@ -3588,6 +3595,7 @@ export function VibeLoopTubeHub({
                         fontSize: 11,
                         fontWeight: 800,
                         cursor: 'pointer',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       {isSaved ? '✓ Saved' : '🔖 Save'}
@@ -3611,7 +3619,7 @@ export function VibeLoopTubeHub({
                         onSelectView('watch_party');
                       }}
                       style={{
-                        padding: '5px 10px',
+                        padding: '4px 9px',
                         borderRadius: 999,
                         border: '1px solid rgba(52, 211, 153, 0.5)',
                         background: 'rgba(16, 185, 129, 0.14)',
@@ -3619,6 +3627,7 @@ export function VibeLoopTubeHub({
                         fontSize: 11,
                         fontWeight: 800,
                         cursor: 'pointer',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       🎉 Party
@@ -3633,7 +3642,7 @@ export function VibeLoopTubeHub({
                         onSelectView('ai_studio');
                       }}
                       style={{
-                        padding: '5px 10px',
+                        padding: '4px 9px',
                         borderRadius: 999,
                         border: '1px solid rgba(129, 140, 248, 0.6)',
                         background: 'rgba(99, 102, 241, 0.2)',
@@ -3641,6 +3650,7 @@ export function VibeLoopTubeHub({
                         fontSize: 11,
                         fontWeight: 800,
                         cursor: 'pointer',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       ✨ Remix
@@ -3654,7 +3664,7 @@ export function VibeLoopTubeHub({
                         onNotify('🔗 Copied shareable VL Tube video link!');
                       }}
                       style={{
-                        padding: '5px 10px',
+                        padding: '4px 8px',
                         borderRadius: 999,
                         border: '1px solid #2A3554',
                         background: '#171E31',
@@ -3662,16 +3672,17 @@ export function VibeLoopTubeHub({
                         fontSize: 11,
                         fontWeight: 800,
                         cursor: 'pointer',
+                        whiteSpace: 'nowrap',
                       }}
                     >
-                      ↗ Share
+                      ↗
                     </button>
                     {activeLinkedProd && (
                       <button
                         type="button"
                         onClick={() => handleProductCta(activeLinkedProd)}
                         style={{
-                          padding: '6px 13px',
+                          padding: '5px 11px',
                           borderRadius: 999,
                           border: 'none',
                           background:
@@ -3679,14 +3690,15 @@ export function VibeLoopTubeHub({
                               ? 'linear-gradient(90deg, #F97316, #EA580C)'
                               : 'linear-gradient(90deg, #10B981, #059669)',
                           color: activeLinkedProd.brand === 'BAZAAR EAT' ? '#FFFFFF' : '#042F2E',
-                          fontSize: 11.5,
+                          fontSize: 11,
                           fontWeight: 900,
                           cursor: 'pointer',
+                          whiteSpace: 'nowrap',
                         }}
                       >
                         {activeLinkedProd.brand === 'BAZAAR EAT'
-                          ? `🍽️ Order ($${Number(activeLinkedProd.priceUsd || 0).toFixed(2)}) →`
-                          : `⚡ Shop ($${Number(activeLinkedProd.priceUsd || 0).toFixed(2)}) →`}
+                          ? `🍽️ $${Number(activeLinkedProd.priceUsd || 0).toFixed(2)} →`
+                          : `⚡ Shop $${Number(activeLinkedProd.priceUsd || 0).toFixed(2)} →`}
                       </button>
                     )}
                   </div>
