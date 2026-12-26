@@ -59,34 +59,61 @@ export function YouTubeWatchAndShopPins({
 
   // Auto-matched contextual starter pins (strictly outside YouTube's iframe) — ranks OUR closest Sphera Bazaar SKUs!
   const autoMatchedPins = useMemo<VideoProductPin[]>(() => {
-    const list = Array.isArray(products) ? products : [];
-    if (list.length === 0 || !video) return [];
-    const scored = list
-      .filter((p) => p?.title && p?.imageUrl)
-      .map((p, i) => {
-        const fakeAd = { caption: `${p.title} ${p.brand || ''} ${p.category || ''}`, linkedProduct: p, pillar: p.brand === 'BAZAAR EAT' ? 'bazaar_eat' : 'bazaar' };
-        let score = scoreAdForYouTubeProductIntent(fakeAd, ytIntent, contextStr);
-        score += ((i * 37 + vidId.length * 13) % 7);
-        return { p, score };
-      })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3);
+    const rawList = Array.isArray(products) ? products : [];
+    if (!video) return [];
+    const merged: any[] = [];
+    const seen = new Set<string>();
+    const addCandidate = (p: any) => {
+      if (!p?.title || !p?.imageUrl) return;
+      const key = String(p.id || p.sku || p.title).toLowerCase().trim();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      merged.push(p);
+    };
+    if (video?.linkedProduct?.title) addCandidate(video.linkedProduct);
+    for (const p of rawList) addCandidate(p);
+    if (merged.length === 0) return [];
 
-    return scored.map(({ p }, idx) => ({
-      id: `auto-pin-${vidId}-${p.id || idx}`,
-      timeSec: idx === 0 ? 15 : idx === 1 ? 75 : 160,
-      note: ytIntent.matched ? `Similar to video · Buy Ours` : 'Shop similar on Sphera Bazaar',
-      taggedBy: ytIntent.matched ? '✨ Similar · Buy Ours' : 'VibeLoop Smart Match',
-      product: {
-        id: String(p.id || p.sku || idx),
-        title: String(p.title),
-        priceUsd: Number(p.priceUsd || 24.99),
-        imageUrl: String(p.imageUrl || ''),
-        brand: String(p.brand || 'Sphera Bazaar'),
-        sku: String(p.sku || ''),
-        category: String(p.category || ''),
-      },
-    }));
+    const scored = merged
+      .map((p, i) => {
+        const fakeAd = {
+          caption: `${p.title} ${p.brand || ''} ${p.category || ''}`,
+          linkedProduct: p,
+          pillar: p.brand === 'BAZAAR EAT' ? 'bazaar_eat' : 'bazaar',
+        };
+        const rawScore = scoreAdForYouTubeProductIntent(fakeAd, ytIntent, contextStr);
+        const isPrimaryLinked =
+          video?.linkedProduct?.id && String(p.id || '') === String(video.linkedProduct.id);
+        const effectiveScore = isPrimaryLinked && ytIntent.matched ? Math.max(rawScore, 95) : rawScore;
+        return {
+          p,
+          rawScore: effectiveScore,
+          sortScore: effectiveScore + ((i * 37 + vidId.length * 13) % 7) * 0.01,
+        };
+      })
+      .sort((a, b) => b.sortScore - a.sortScore);
+
+    const strongSimilar = ytIntent.matched ? scored.filter((x) => x.rawScore >= 45) : [];
+    const chosen = (strongSimilar.length > 0 ? strongSimilar : scored).slice(0, 3);
+
+    return chosen.map(({ p, rawScore }, idx) => {
+      const isSimilar = ytIntent.matched && rawScore >= 45;
+      return {
+        id: `auto-pin-${vidId}-${p.id || idx}`,
+        timeSec: idx === 0 ? 15 : idx === 1 ? 75 : 160,
+        note: isSimilar ? 'Similar to video · Buy Ours' : 'Shop similar on Sphera Bazaar',
+        taggedBy: isSimilar ? '✨ Similar · Buy Ours' : 'VibeLoop Smart Match',
+        product: {
+          id: String(p.id || p.sku || idx),
+          title: String(p.title),
+          priceUsd: Number(p.priceUsd || 24.99),
+          imageUrl: String(p.imageUrl || ''),
+          brand: String(p.brand || 'Sphera Bazaar'),
+          sku: String(p.sku || ''),
+          category: String(p.category || ''),
+        },
+      };
+    });
   }, [products, video, vidId, ytIntent, contextStr]);
 
   useEffect(() => {
