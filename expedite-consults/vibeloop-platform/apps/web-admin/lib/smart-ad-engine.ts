@@ -629,7 +629,7 @@ export function buildYouTubeEmbedUrl(
  */
 export function sendYouTubePlayerCommand(
   iframe: HTMLIFrameElement | null,
-  func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute' | 'setVolume',
+  func: 'pauseVideo' | 'playVideo' | 'mute' | 'unMute' | 'setVolume' | 'seekTo',
   args: any[] = [],
   exitIframeFullscreen = false
 ): void {

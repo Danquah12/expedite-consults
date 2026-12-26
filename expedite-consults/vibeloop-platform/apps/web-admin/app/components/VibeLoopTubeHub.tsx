@@ -46,6 +46,8 @@ import {
 import { declusterVideoRegionsAndCreators } from '@/lib/tab-video-diversity';
 import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
 import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
+import { YouTubeChannelSyncModal } from './YouTubeChannelSyncModal';
+import { YouTubeAiCompanionPanel } from './YouTubeAiCompanionPanel';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -230,6 +232,7 @@ export function VibeLoopTubeHub({
 
   // Importer modal state
   const [importOpen, setImportOpen] = useState<boolean>(false);
+  const [channelSyncOpen, setChannelSyncOpen] = useState<boolean>(false);
   const [importUrlsText, setImportUrlsText] = useState<string>('');
   const [importTitle, setImportTitle] = useState<string>('');
   const [importCat, setImportCat] = useState<string>('movies');
@@ -2023,6 +2026,25 @@ export function VibeLoopTubeHub({
 
           <button
             type="button"
+            data-vl-link-yt-channel-btn="true"
+            onClick={() => setChannelSyncOpen(true)}
+            title="Link your YouTube channel to auto-sync embed-authorized videos & monetize with 10% Bazaar affiliate links"
+            style={{
+              padding: '6px 12px',
+              borderRadius: 999,
+              border: '1px solid rgba(56, 189, 248, 0.55)',
+              background: 'linear-gradient(90deg, rgba(56, 189, 248, 0.2), rgba(16, 185, 129, 0.2))',
+              color: '#E0F2FE',
+              fontSize: 11.5,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            🔗 Sync Channel
+          </button>
+
+          <button
+            type="button"
             onClick={() => setImportOpen((o) => !o)}
             style={{
               padding: '6px 12px',
@@ -3558,6 +3580,36 @@ export function VibeLoopTubeHub({
                     </button>
                     <button
                       type="button"
+                      data-vl-tube-watchparty-btn="true"
+                      onClick={() => {
+                        try {
+                          const code = `YT-${Math.floor(1000 + Math.random() * 9000)}`;
+                          sessionStorage.setItem(
+                            'vl_watch_party_staged_video_v1',
+                            JSON.stringify({
+                              ...activeVideo,
+                              roomCode: code,
+                            })
+                          );
+                        } catch {}
+                        onNotify('🎉 Launching synchronized Watch Party for this video!');
+                        onSelectView('watch_party');
+                      }}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        border: '1px solid rgba(52, 211, 153, 0.55)',
+                        background: 'rgba(16, 185, 129, 0.16)',
+                        color: '#6EE7B7',
+                        fontSize: 11.5,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🎉 Watch Party
+                    </button>
+                    <button
+                      type="button"
                       data-vl-tube-remix-btn="true"
                       onClick={() => {
                         stageVideoForAiRemix(activeVideo);
@@ -3658,6 +3710,42 @@ export function VibeLoopTubeHub({
                     {descExpanded ? 'Show less ▲' : 'Show more ▼'}
                   </div>
                 </div>
+
+                {/* Win #3: Gemini AI Video Companion (Summary, Jumpable Chapters, Multilingual Timestamped Notes, Reaction Video Launcher) */}
+                <YouTubeAiCompanionPanel
+                  video={activeVideo}
+                  getCurrentPlaybackSec={() =>
+                    activeYtId
+                      ? Number(tubeEmbedElapsedSecRef.current || 0)
+                      : Number(tubeMainVideoRef.current?.currentTime || 0)
+                  }
+                  onSeekTo={(sec) => {
+                    const safeSec = Math.max(0, Math.round(sec));
+                    if (activeYtId && tubeYtIframeRef.current) {
+                      sendYouTubePlayerCommand(tubeYtIframeRef.current, 'seekTo', [safeSec, true]);
+                      tubeEmbedElapsedSecRef.current = safeSec;
+                    } else if (tubeMainVideoRef.current) {
+                      try {
+                        tubeMainVideoRef.current.currentTime = safeSec;
+                        if (tubeMainVideoRef.current.paused) {
+                          tubeMainVideoRef.current.play().catch(() => {});
+                        }
+                      } catch {}
+                    }
+                  }}
+                  onLaunchAiReaction={() => onSelectView('ai_studio')}
+                  onLaunchWatchParty={() => {
+                    try {
+                      const code = `YT-${Math.floor(1000 + Math.random() * 9000)}`;
+                      sessionStorage.setItem(
+                        'vl_watch_party_staged_video_v1',
+                        JSON.stringify({ ...activeVideo, roomCode: code })
+                      );
+                    } catch {}
+                    onSelectView('watch_party');
+                  }}
+                  onNotify={onNotify}
+                />
               </div>
 
               {/* Full-Height Right Advert Rail beside VL Tube Theater Player (Zero Video Overlap) */}
@@ -4082,6 +4170,23 @@ export function VibeLoopTubeHub({
           </div>
         </div>
       )}
+      {/* Win #2: Creator "Link Your YouTube Channel" Modal */}
+      <YouTubeChannelSyncModal
+        open={channelSyncOpen}
+        onClose={() => setChannelSyncOpen(false)}
+        marketProducts={attachableProducts}
+        onChannelSynced={(syncedVids) => {
+          if (Array.isArray(syncedVids) && syncedVids.length > 0) {
+            setImportedVideos((prev) => {
+              const seen = new Set(syncedVids.map((v: any) => v.id));
+              return [...syncedVids, ...prev.filter((p) => !seen.has(p.id))];
+            });
+            setSelectedVideoId(syncedVids[0].id);
+            setHubMode('watch');
+          }
+        }}
+        onNotify={onNotify}
+      />
     </div>
   );
 }

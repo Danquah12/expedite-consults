@@ -217,6 +217,27 @@ export function WatchPartyHub({
   const [pickerSearch, setPickerSearch] = useState<string>('');
   const [showPartyChat, setShowPartyChat] = useState<boolean>(false);
 
+  // ── Win #1: Instant "Paste Any YouTube URL → Watch Party" + Live Synced Polls ──
+  const [customYoutubeVideo, setCustomYoutubeVideo] = useState<any | null>(null);
+  const [ytPasteInput, setYtPasteInput] = useState<string>('');
+  const [ytPartyTitleInput, setYtPartyTitleInput] = useState<string>('');
+  const [ytPartyPrivate, setYtPartyPrivate] = useState<boolean>(false);
+  const [ytPasteBusy, setYtPasteBusy] = useState<boolean>(false);
+  const [ytPasteError, setYtPasteError] = useState<string>('');
+  const [roomPolls, setRoomPolls] = useState<
+    Array<{
+      id: string;
+      question: string;
+      options: Array<{ id: string; label: string; votes: number }>;
+      myVoteOptionId: string | null;
+      totalVotes: number;
+      createdBy: string;
+    }>
+  >([]);
+  const [showPollCreator, setShowPollCreator] = useState<boolean>(false);
+  const [pollQuestionInput, setPollQuestionInput] = useState<string>('');
+  const [pollOptionsInput, setPollOptionsInput] = useState<string>('🔥 10/10 Must Watch, 👍 Solid Vibes, 🤔 Plot Twist Coming');
+
   // ── Watch Party Smart Ad Engine (10m Interval + Adaptive Short-Video Mid-Roll + Pre-Roll + Corner/Side Product Showcase) ──
   const [smartAdCfg, setSmartAdCfg] = useState<SmartAdConfig>(DEFAULT_SMART_AD_CONFIG);
   const [showPartyAdStudio, setShowPartyAdStudio] = useState<boolean>(false);
@@ -370,12 +391,52 @@ export function WatchPartyHub({
 
       const sp = new URLSearchParams(window.location.search);
       const urlRoom = sp.get('room') || sp.get('cowatch');
+      const urlYt = sp.get('yt');
       if (urlRoom) {
         setRoomCode(urlRoom.toUpperCase());
       } else {
         // Default each logged-in user/session to their own unique personal screening room until they share or join a room code!
         const roomTag = ((h >>> 0).toString(36).toUpperCase() + '000000').slice(0, 6);
         setRoomCode(`PARTY-${roomTag}`);
+      }
+
+      // Auto-load a staged Watch Party video from VL Tube ("🎉 Watch Together") or shared ?yt= invite link!
+      const stagedRaw = sessionStorage.getItem('vl_watch_party_staged_video_v1');
+      if (stagedRaw) {
+        sessionStorage.removeItem('vl_watch_party_staged_video_v1');
+        const staged = JSON.parse(stagedRaw);
+        if (staged?.videoUrl) {
+          initializedStarterRef.current = true;
+          setCustomYoutubeVideo(staged);
+          setActiveVideoId(String(staged.id));
+          if (staged.roomCode) setRoomCode(String(staged.roomCode).toUpperCase());
+        }
+      } else if (urlYt && /^[A-Za-z0-9_-]{11}$/.test(urlYt)) {
+        initializedStarterRef.current = true;
+        const quickVid = {
+          id: `yt-party-${urlYt}`,
+          videoUrl: `https://www.youtube.com/watch?v=${urlYt}`,
+          coverUrl: `https://i.ytimg.com/vi/${urlYt}/hqdefault.jpg`,
+          caption: 'Shared YouTube Watch Party',
+          authorName: 'YouTube Creator',
+          creatorUsername: 'youtube_party',
+          duration: 1800,
+        };
+        setCustomYoutubeVideo(quickVid);
+        setActiveVideoId(quickVid.id);
+        fetch('/api/v1/youtube-growth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'resolve_watch_party_url', url: urlYt }),
+        })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d?.ok && d.video) {
+              setCustomYoutubeVideo(d.video);
+              setActiveVideoId(d.video.id);
+            }
+          })
+          .catch(() => {});
       }
     } catch {}
     setPeerId(pid);
@@ -414,14 +475,18 @@ export function WatchPartyHub({
     ];
   }, [playableVideos, roomCode]);
 
-  const activeVideo = useMemo(
-    () =>
+  const activeVideo = useMemo(() => {
+    if (customYoutubeVideo && customYoutubeVideo.id === activeVideoId) {
+      return customYoutubeVideo;
+    }
+    return (
       playableVideos.find((v) => v.id === activeVideoId) ||
+      customYoutubeVideo ||
       roomThemedVideos[0] ||
       playableVideos[0] ||
-      null,
-    [playableVideos, roomThemedVideos, activeVideoId]
-  );
+      null
+    );
+  }, [playableVideos, roomThemedVideos, activeVideoId, customYoutubeVideo]);
 
   const scrollPartyPlayerToTop = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -495,6 +560,12 @@ export function WatchPartyHub({
         if (!res.ok || !alive) return;
         const d = await res.json();
         if (typeof d.viewersCount === 'number') setViewersCount(d.viewersCount);
+        if (d.customVideo && d.customVideo.videoUrl && d.customVideo.id !== customYoutubeVideo?.id) {
+          setCustomYoutubeVideo(d.customVideo);
+          if (!activeVideoId || (d.updatedBy && d.updatedBy !== peerId)) {
+            setActiveVideoId(d.customVideo.id);
+          }
+        }
         // Only adopt remote videoId if ANOTHER peer actively updated it recently
         if (
           d.videoId &&
@@ -507,6 +578,9 @@ export function WatchPartyHub({
         }
         if (Array.isArray(d.messages)) {
           setChatMessages(d.messages);
+        }
+        if (Array.isArray(d.polls)) {
+          setRoomPolls(d.polls);
         }
         if (Array.isArray(d.bursts)) {
           const fresh: Array<{ id: string; emoji: string }> = [];
@@ -565,6 +639,125 @@ export function WatchPartyHub({
     } catch {}
   };
 
+  const getPartyShareUrl = useCallback(
+    (codeOverride?: string, ytIdOverride?: string | null) => {
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://noctis.social';
+      const targetCode = codeOverride || roomCode;
+      const ytId = ytIdOverride !== undefined ? ytIdOverride : extractYtId(activeVideo?.videoUrl);
+      const qs = new URLSearchParams({ view: 'watch_party', room: targetCode });
+      if (ytId) qs.set('yt', ytId);
+      return `${origin}/?${qs.toString()}`;
+    },
+    [roomCode, activeVideo?.videoUrl]
+  );
+
+  const handleLaunchYoutubeWatchParty = async () => {
+    setYtPasteError('');
+    const raw = ytPasteInput.trim();
+    if (!raw) {
+      setYtPasteError('Paste any YouTube video, movie, premiere, shorts, or livestream URL.');
+      return;
+    }
+    setYtPasteBusy(true);
+    try {
+      const res = await fetch('/api/v1/youtube-growth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'resolve_watch_party_url', url: raw }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.video) {
+        setYtPasteError(data?.error || 'Could not load that YouTube URL.');
+        return;
+      }
+
+      const freshCode = `YT-${Math.floor(1000 + Math.random() * 9000)}`;
+      setRoomCode(freshCode);
+      setChatMessages([]);
+      setRoomPolls([]);
+      setCustomYoutubeVideo(data.video);
+      setActiveVideoId(data.video.id);
+      setYtPasteInput('');
+      scrollPartyPlayerToTop();
+
+      await fetch('/api/v1/cowatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          room: freshCode,
+          peer: peerId,
+          action: 'sync_state',
+          title: ytPartyTitleInput.trim() || data.video.caption,
+          isPrivate: ytPartyPrivate,
+          videoId: data.video.id,
+          customVideo: data.video,
+          isPlaying: true,
+          currentTime: 0,
+        }),
+      }).catch(() => {});
+
+      const shareLink = getPartyShareUrl(freshCode, data.ytId);
+      navigator.clipboard?.writeText(shareLink).catch(() => {});
+      onNotify(`🎉 Launched Watch Party #${freshCode} for "${data.video.caption.slice(0, 46)}" — invite link copied!`);
+    } catch (e: any) {
+      setYtPasteError(e?.message || 'Unable to create YouTube Watch Party right now.');
+    } finally {
+      setYtPasteBusy(false);
+    }
+  };
+
+  const handleCreatePoll = async (qOverride?: string, optsOverride?: string[]) => {
+    const q = (qOverride ?? pollQuestionInput).trim();
+    const opts =
+      optsOverride ||
+      pollOptionsInput
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 4);
+    if (!q || opts.length < 2) {
+      onNotify('Enter a poll question and at least 2 comma-separated options.');
+      return;
+    }
+    try {
+      const res = await fetch('/api/v1/cowatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          room: roomCode,
+          peer: peerId,
+          action: 'create_poll',
+          sender: displayName.trim() || 'Host',
+          question: q,
+          options: opts,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (Array.isArray(d?.polls)) setRoomPolls(d.polls);
+      setPollQuestionInput('');
+      setShowPollCreator(false);
+      onNotify('📊 Live Watch Party poll posted to everyone in the room!');
+    } catch {}
+  };
+
+  const handleVotePoll = async (pollId: string, optionId: string) => {
+    try {
+      const res = await fetch('/api/v1/cowatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          room: roomCode,
+          peer: peerId,
+          action: 'vote_poll',
+          pollId,
+          optionId,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (Array.isArray(d?.polls)) setRoomPolls(d.polls);
+    } catch {}
+  };
+
   const createNewRoom = () => {
     const code = `PARTY-${Math.floor(100 + Math.random() * 900)}`;
     switchRoom(code);
@@ -572,10 +765,22 @@ export function WatchPartyHub({
   };
 
   const copyInviteLink = () => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://noctis.social';
-    const link = `${origin}/?view=watch_party&room=${encodeURIComponent(roomCode)}`;
+    const link = getPartyShareUrl();
     navigator.clipboard?.writeText(link).catch(() => {});
     onNotify(`🔗 Copied Watch Party invite link for #${roomCode}!`);
+  };
+
+  const shareInviteWhatsApp = () => {
+    const link = getPartyShareUrl();
+    const title = String(activeVideo?.caption || 'Live Watch Party').replace(/#[a-zA-Z0-9_]+/g, '').trim().slice(0, 64);
+    const text = `🎉 Join my live VibeLoop Watch Party (#${roomCode}) — we're watching "${title}" together! ${link}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const shareInviteSms = () => {
+    const link = getPartyShareUrl();
+    const text = `Join my live VibeLoop Watch Party (#${roomCode}): ${link}`;
+    window.location.href = `sms:?&body=${encodeURIComponent(text)}`;
   };
 
   const basePickerPool = showAllLibrary ? playableVideos : roomThemedVideos;
@@ -1185,7 +1390,39 @@ export function WatchPartyHub({
               cursor: 'pointer',
             }}
           >
-            🔗 Copy Party Invite Link
+            🔗 Copy Invite
+          </button>
+          <button
+            type="button"
+            onClick={shareInviteWhatsApp}
+            style={{
+              padding: '9px 13px',
+              borderRadius: 10,
+              border: '1px solid rgba(34, 197, 94, 0.55)',
+              background: 'rgba(22, 163, 74, 0.2)',
+              color: '#86EFAC',
+              fontSize: 12,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            💬 WhatsApp
+          </button>
+          <button
+            type="button"
+            onClick={shareInviteSms}
+            style={{
+              padding: '9px 12px',
+              borderRadius: 10,
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: 'rgba(56, 189, 248, 0.14)',
+              color: '#BAE6FD',
+              fontSize: 12,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            📱 SMS
           </button>
           <button
             type="button"
@@ -1257,6 +1494,92 @@ export function WatchPartyHub({
       </div>
 
       {showPartyAdStudio && <SmartAdEngineConsole compact onNotify={onNotify} />}
+
+      {/* Win #1: Paste ANY YouTube Link → Instant Synced Watch Party Launcher */}
+      <div
+        data-vl-youtube-watchparty-launcher="true"
+        style={{
+          padding: '13px 16px',
+          borderRadius: 15,
+          background: 'linear-gradient(90deg, rgba(239, 68, 68, 0.14), rgba(15, 23, 42, 0.94) 48%, rgba(16, 185, 129, 0.14))',
+          border: '1px solid rgba(248, 113, 113, 0.4)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ fontSize: 13, fontWeight: 900, color: '#FFFFFF' }}>
+            🎬 Paste Any YouTube Link → Start an Instant Watch Party
+          </div>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: '#CBD5E1', fontWeight: 700, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={ytPartyPrivate}
+              onChange={(e) => setYtPartyPrivate(e.target.checked)}
+            />
+            🔒 Invite-Only Private Lounge
+          </label>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input
+            value={ytPasteInput}
+            onChange={(e) => setYtPasteInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleLaunchYoutubeWatchParty();
+            }}
+            placeholder="Paste any YouTube movie, premiere, sports highlight, sermon, or live stream URL…"
+            style={{
+              flex: 2,
+              minWidth: 250,
+              padding: '10px 13px',
+              borderRadius: 10,
+              border: '1px solid #334155',
+              background: '#080C17',
+              color: '#FFFFFF',
+              fontSize: 12.5,
+              outline: 'none',
+            }}
+          />
+          <input
+            value={ytPartyTitleInput}
+            onChange={(e) => setYtPartyTitleInput(e.target.value)}
+            placeholder="Room title (optional)"
+            style={{
+              flex: 1,
+              minWidth: 160,
+              padding: '10px 12px',
+              borderRadius: 10,
+              border: '1px solid #334155',
+              background: '#080C17',
+              color: '#F8FAFC',
+              fontSize: 12.5,
+              outline: 'none',
+            }}
+          />
+          <button
+            type="button"
+            onClick={handleLaunchYoutubeWatchParty}
+            disabled={ytPasteBusy}
+            style={{
+              padding: '10px 18px',
+              borderRadius: 10,
+              border: 'none',
+              background: 'linear-gradient(135deg, #EF4444, #F59E0B)',
+              color: '#FFFFFF',
+              fontSize: 12.5,
+              fontWeight: 900,
+              cursor: ytPasteBusy ? 'wait' : 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {ytPasteBusy ? '⟳ Verifying…' : '🚀 Launch YouTube Party'}
+          </button>
+        </div>
+        {ytPasteError && (
+          <div style={{ fontSize: 12, color: '#FCA5A5', fontWeight: 700 }}>{ytPasteError}</div>
+        )}
+      </div>
 
       {/* Featured Community Rooms (Switching Rooms Immediately Loads Its Curated Stream & Playlist!) */}
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
@@ -2087,6 +2410,22 @@ export function WatchPartyHub({
                 >
                   💬 Party Chat ({chatMessages.length})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPollCreator((s) => !s)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 9,
+                    border: showPollCreator ? '1px solid #F59E0B' : '1px solid #2E3A59',
+                    background: showPollCreator ? 'rgba(245, 158, 11, 0.2)' : '#1A233A',
+                    color: showPollCreator ? '#FDE68A' : '#E2E8F0',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  📊 Live Poll ({roomPolls.length})
+                </button>
               </div>
 
               {lp && (
@@ -2116,6 +2455,191 @@ export function WatchPartyHub({
             </div>
           </div>
         </div>
+
+        {/* Synchronized Live Watch Party Polls */}
+        {(showPollCreator || roomPolls.length > 0) && (
+          <div
+            data-vl-watchparty-polls="true"
+            style={{
+              padding: 14,
+              borderRadius: 16,
+              background: '#12192D',
+              border: '1px solid rgba(251, 191, 36, 0.35)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 900, color: '#FDE68A' }}>
+                📊 Live Room Polls · #{roomCode}
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCreatePoll('How are we rating this stream so far?', [
+                      '🔥 10/10 Classic',
+                      '👍 Really Good',
+                      '⚡ Switch Next Video',
+                    ])
+                  }
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    border: '1px solid #334155',
+                    background: '#1B2542',
+                    color: '#E2E8F0',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ⚡ Quick Rating Poll
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCreatePoll('What should we watch next together?', [
+                      '🎬 Action / Thriller',
+                      '🌍 Nollywood / Comedy',
+                      '🎧 Music / Concert',
+                      '🍽️ Food & Bazaar Drops',
+                    ])
+                  }
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    border: '1px solid #334155',
+                    background: '#1B2542',
+                    color: '#E2E8F0',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ⚡ Vote Next Video
+                </button>
+              </div>
+            </div>
+
+            {showPollCreator && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <input
+                  value={pollQuestionInput}
+                  onChange={(e) => setPollQuestionInput(e.target.value)}
+                  placeholder="Ask the room a question…"
+                  style={{
+                    flex: 1,
+                    minWidth: 190,
+                    padding: '8px 11px',
+                    borderRadius: 9,
+                    border: '1px solid #334155',
+                    background: '#080C17',
+                    color: '#F8FAFC',
+                    fontSize: 12,
+                  }}
+                />
+                <input
+                  value={pollOptionsInput}
+                  onChange={(e) => setPollOptionsInput(e.target.value)}
+                  placeholder="Options separated by commas"
+                  style={{
+                    flex: 1,
+                    minWidth: 210,
+                    padding: '8px 11px',
+                    borderRadius: 9,
+                    border: '1px solid #334155',
+                    background: '#080C17',
+                    color: '#F8FAFC',
+                    fontSize: 12,
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => handleCreatePoll()}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 9,
+                    border: 'none',
+                    background: '#F59E0B',
+                    color: '#1E1B08',
+                    fontSize: 12,
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Post Poll
+                </button>
+              </div>
+            )}
+
+            {roomPolls.slice(-2).map((poll) => (
+              <div
+                key={poll.id}
+                style={{
+                  padding: 11,
+                  borderRadius: 12,
+                  background: '#0B1020',
+                  border: '1px solid #222D4A',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 900, color: '#FFFFFF' }}>{poll.question}</div>
+                  <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 700 }}>
+                    {poll.totalVotes} vote{poll.totalVotes === 1 ? '' : 's'}
+                  </span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 6 }}>
+                  {poll.options.map((opt) => {
+                    const pct = poll.totalVotes > 0 ? Math.round((opt.votes / poll.totalVotes) * 100) : 0;
+                    const chosen = poll.myVoteOptionId === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleVotePoll(poll.id, opt.id)}
+                        style={{
+                          position: 'relative',
+                          overflow: 'hidden',
+                          padding: '8px 10px',
+                          borderRadius: 9,
+                          border: chosen ? '1.5px solid #10B981' : '1px solid #2A3554',
+                          background: '#131B31',
+                          color: '#F8FAFC',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: 6,
+                        }}
+                      >
+                        <span
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            width: `${pct}%`,
+                            background: chosen ? 'rgba(16, 185, 129, 0.28)' : 'rgba(56, 189, 248, 0.16)',
+                            pointerEvents: 'none',
+                          }}
+                        />
+                        <span style={{ position: 'relative', zIndex: 1 }}>{opt.label}</span>
+                        <span style={{ position: 'relative', zIndex: 1, color: chosen ? '#6EE7B7' : '#94A3B8' }}>
+                          {pct}%
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Collapsible Bottom Live Room Chat Panel (Hidden by default so Watch Party stays Cinema-Wide!) */}
         {showPartyChat && (

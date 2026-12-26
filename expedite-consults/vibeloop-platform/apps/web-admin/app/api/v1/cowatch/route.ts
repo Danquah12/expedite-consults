@@ -19,10 +19,31 @@ interface CoWatchChatMsg {
   at: number;
 }
 
+export interface CoWatchCustomVideo {
+  id: string;
+  videoUrl: string;
+  coverUrl?: string;
+  caption: string;
+  authorName?: string;
+  creatorUsername?: string;
+  duration?: number;
+}
+
+export interface CoWatchPoll {
+  id: string;
+  question: string;
+  options: Array<{ id: string; label: string; votes: number }>;
+  voterChoices: Record<string, string>;
+  createdBy: string;
+  createdAt: number;
+}
+
 interface CoWatchRoom {
   room: string;
   title?: string;
+  isPrivate?: boolean;
   videoId: string;
+  customVideo?: CoWatchCustomVideo | null;
   isPlaying: boolean;
   currentTime: number;
   updatedBy: string;
@@ -30,6 +51,7 @@ interface CoWatchRoom {
   peers: Record<string, number>;
   bursts: CoWatchBurst[];
   messages: CoWatchChatMsg[];
+  polls: CoWatchPoll[];
 }
 
 const g = globalThis as any;
@@ -48,6 +70,7 @@ function getRoomsMap(): Map<string, CoWatchRoom> {
                 ...r,
                 messages: Array.isArray(r.messages) ? r.messages : [],
                 bursts: Array.isArray(r.bursts) ? r.bursts : [],
+                polls: Array.isArray(r.polls) ? r.polls : [],
                 peers: r.peers && typeof r.peers === 'object' ? r.peers : {},
               });
             }
@@ -63,7 +86,7 @@ function getRoomsMap(): Map<string, CoWatchRoom> {
 function saveRoomsMap(map: Map<string, CoWatchRoom>) {
   try {
     mkdirSync(tmpdir(), { recursive: true });
-    writeFileSync(ROOMS_FILE, JSON.stringify(Array.from(map.values()).slice(-60)), 'utf8');
+    writeFileSync(ROOMS_FILE, JSON.stringify(Array.from(map.values()).slice(-80)), 'utf8');
   } catch {}
 }
 
@@ -73,7 +96,20 @@ function pruneRoom(room: CoWatchRoom) {
     if (now - seenAt > 18_000) delete room.peers[peerId];
   }
   room.bursts = (room.bursts || []).filter((b) => now - b.at < 12_000).slice(-24);
-  room.messages = (room.messages || []).slice(-60);
+  room.messages = (room.messages || []).slice(-80);
+  room.polls = (room.polls || []).slice(-6);
+}
+
+function serializePolls(polls: CoWatchPoll[], peer: string) {
+  return (polls || []).map((p) => ({
+    id: p.id,
+    question: p.question,
+    options: p.options,
+    myVoteOptionId: p.voterChoices?.[peer] || null,
+    totalVotes: p.options.reduce((acc, o) => acc + Number(o.votes || 0), 0),
+    createdBy: p.createdBy,
+    createdAt: p.createdAt,
+  }));
 }
 
 export async function GET(req: NextRequest) {
@@ -82,12 +118,14 @@ export async function GET(req: NextRequest) {
 
   if (sp.get('list') === '1') {
     const rooms = Array.from(map.values())
+      .filter((r) => !r.isPrivate)
       .map((r) => {
         pruneRoom(r);
         return {
           room: r.room,
           title: r.title || `Room #${r.room}`,
           videoId: r.videoId,
+          customVideo: r.customVideo || null,
           isPlaying: r.isPlaying,
           viewersCount: Math.max(1, Object.keys(r.peers).length),
           updatedAt: r.updatedAt,
@@ -113,6 +151,7 @@ export async function GET(req: NextRequest) {
     room = {
       room: roomCode,
       videoId,
+      customVideo: null,
       isPlaying: true,
       currentTime: Number.isFinite(t) ? t : 0,
       updatedBy: peer,
@@ -120,6 +159,7 @@ export async function GET(req: NextRequest) {
       peers: { [peer]: now },
       bursts: [],
       messages: [],
+      polls: [],
     };
     map.set(roomCode, room);
   } else {
@@ -133,7 +173,9 @@ export async function GET(req: NextRequest) {
     ok: true,
     room: room.room,
     title: room.title || `Room #${room.room}`,
+    isPrivate: Boolean(room.isPrivate),
     videoId: room.videoId,
+    customVideo: room.customVideo || null,
     isPlaying: room.isPlaying,
     currentTime: room.currentTime,
     updatedBy: room.updatedBy,
@@ -141,6 +183,7 @@ export async function GET(req: NextRequest) {
     viewersCount: Math.max(1, Object.keys(room.peers).length),
     bursts: room.bursts,
     messages: room.messages || [],
+    polls: serializePolls(room.polls || [], peer),
   });
 }
 
@@ -160,8 +203,10 @@ export async function POST(req: NextRequest) {
   if (!room) {
     room = {
       room: roomCode,
-      title: body.title ? String(body.title).slice(0, 60) : undefined,
+      title: body.title ? String(body.title).slice(0, 72) : undefined,
+      isPrivate: Boolean(body.isPrivate),
       videoId: String(body.videoId || ''),
+      customVideo: null,
       isPlaying: body.isPlaying !== false,
       currentTime: Number(body.currentTime || 0),
       updatedBy: peer,
@@ -169,11 +214,13 @@ export async function POST(req: NextRequest) {
       peers: { [peer]: now },
       bursts: [],
       messages: [],
+      polls: [],
     };
     map.set(roomCode, room);
   } else {
     room.peers[peer] = now;
-    if (body.title) room.title = String(body.title).slice(0, 60);
+    if (body.title) room.title = String(body.title).slice(0, 72);
+    if (typeof body.isPrivate === 'boolean') room.isPrivate = body.isPrivate;
   }
 
   if (action === 'burst') {
@@ -196,8 +243,59 @@ export async function POST(req: NextRequest) {
         at: now,
       });
     }
+  } else if (action === 'create_poll') {
+    const question = String(body.question || '').trim().slice(0, 120);
+    const rawOptions: string[] = Array.isArray(body.options)
+      ? body.options.map((o: any) => String(o || '').trim().slice(0, 48)).filter(Boolean).slice(0, 4)
+      : [];
+    if (question && rawOptions.length >= 2) {
+      room.polls = room.polls || [];
+      room.polls.push({
+        id: `poll-${now.toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        question,
+        options: rawOptions.map((label, idx) => ({
+          id: `opt-${idx}`,
+          label,
+          votes: 0,
+        })),
+        voterChoices: {},
+        createdBy: String(body.sender || 'Host').trim().slice(0, 32),
+        createdAt: now,
+      });
+    }
+  } else if (action === 'vote_poll') {
+    const pollId = String(body.pollId || '').trim();
+    const optionId = String(body.optionId || '').trim();
+    const poll = (room.polls || []).find((p) => p.id === pollId);
+    if (poll && poll.options.some((o) => o.id === optionId)) {
+      const prevOptId = poll.voterChoices[peer];
+      if (prevOptId !== optionId) {
+        if (prevOptId) {
+          const prevOpt = poll.options.find((o) => o.id === prevOptId);
+          if (prevOpt && prevOpt.votes > 0) prevOpt.votes -= 1;
+        }
+        const nextOpt = poll.options.find((o) => o.id === optionId);
+        if (nextOpt) nextOpt.votes += 1;
+        poll.voterChoices[peer] = optionId;
+      }
+    }
   } else {
     if (body.videoId) room.videoId = String(body.videoId);
+    if (body.customVideo && typeof body.customVideo === 'object' && body.customVideo.videoUrl) {
+      room.customVideo = {
+        id: String(body.customVideo.id || body.videoId || `yt-party-${now.toString(36)}`),
+        videoUrl: String(body.customVideo.videoUrl),
+        coverUrl: body.customVideo.coverUrl ? String(body.customVideo.coverUrl) : undefined,
+        caption: String(body.customVideo.caption || 'YouTube Watch Party').slice(0, 180),
+        authorName: body.customVideo.authorName ? String(body.customVideo.authorName).slice(0, 60) : undefined,
+        creatorUsername: body.customVideo.creatorUsername
+          ? String(body.customVideo.creatorUsername).slice(0, 40)
+          : undefined,
+        duration: Number(body.customVideo.duration || 600),
+      };
+    } else if (body.clearCustomVideo) {
+      room.customVideo = null;
+    }
     if (typeof body.isPlaying === 'boolean') room.isPlaying = body.isPlaying;
     if (typeof body.currentTime === 'number' && Number.isFinite(body.currentTime)) {
       room.currentTime = Math.max(0, body.currentTime);
@@ -213,7 +311,9 @@ export async function POST(req: NextRequest) {
     ok: true,
     room: room.room,
     title: room.title || `Room #${room.room}`,
+    isPrivate: Boolean(room.isPrivate),
     videoId: room.videoId,
+    customVideo: room.customVideo || null,
     isPlaying: room.isPlaying,
     currentTime: room.currentTime,
     updatedBy: room.updatedBy,
@@ -221,5 +321,6 @@ export async function POST(req: NextRequest) {
     viewersCount: Math.max(1, Object.keys(room.peers).length),
     bursts: room.bursts,
     messages: room.messages || [],
+    polls: serializePolls(room.polls || [], peer),
   });
 }
