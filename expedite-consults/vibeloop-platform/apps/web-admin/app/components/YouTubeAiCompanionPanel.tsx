@@ -57,6 +57,7 @@ function fmtTimestamp(sec: number): string {
 
 export function YouTubeAiCompanionPanel({
   video,
+  initialTab = 'summary',
   getCurrentPlaybackSec,
   onSeekTo,
   onLaunchAiReaction,
@@ -64,13 +65,14 @@ export function YouTubeAiCompanionPanel({
   onNotify,
 }: {
   video: any;
+  initialTab?: 'summary' | 'notes' | 'react';
   getCurrentPlaybackSec: () => number;
   onSeekTo: (sec: number) => void;
   onLaunchAiReaction: () => void;
   onLaunchWatchParty?: () => void;
   onNotify: (msg: string) => void;
 }) {
-  const [activeTab, setActiveTab] = useState<'summary' | 'notes' | 'react'>('summary');
+  const [activeTab, setActiveTab] = useState<'summary' | 'notes' | 'react'>(initialTab);
   const [loadingAi, setLoadingAi] = useState(false);
   const [companion, setCompanion] = useState<AiCompanionData | null>(null);
   const [companionVideoId, setCompanionVideoId] = useState<string>('');

@@ -13,16 +13,20 @@ import {
 export function VibeLoopCoinsAndTriviaBar({
   video,
   isPlaying = true,
+  initialRedeemOpen = false,
+  viewSection = 'all',
   onGoToMarket,
   onNotify,
 }: {
   video: any;
   isPlaying?: boolean;
+  initialRedeemOpen?: boolean;
+  viewSection?: 'all' | 'wallet_only' | 'trivia_only';
   onGoToMarket?: () => void;
   onNotify: (msg: string) => void;
 }) {
   const [coinsState, setCoinsState] = useState<VibeLoopCoinsState>(() => getVibeLoopCoinsState());
-  const [redeemOpen, setRedeemOpen] = useState(false);
+  const [redeemOpen, setRedeemOpen] = useState(initialRedeemOpen || viewSection === 'wallet_only');
   const [pollVotedIdx, setPollVotedIdx] = useState<number | null>(null);
   const [pollVotes, setPollVotes] = useState<number[]>([18, 12, 7]);
   const [triviaPickedIdx, setTriviaPickedIdx] = useState<number | null>(null);
@@ -258,6 +262,7 @@ export function VibeLoopCoinsAndTriviaBar({
       )}
 
       {/* Side-by-Side Live Video Poll (+15 Coins) + Quick Trivia (+35 Coins) */}
+      {viewSection !== 'wallet_only' && (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
         {/* Live Poll */}
         <div
@@ -377,6 +382,7 @@ export function VibeLoopCoinsAndTriviaBar({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }

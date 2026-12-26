@@ -3367,6 +3367,7 @@ export function VibeLoopCenterHubView({
   const [followedMap, setFollowedMap] = useState<Record<string, boolean>>({});
 
   // LIVE Hub category & selected stage video
+  const [liveHubMode, setLiveHubMode] = useState<'rooms' | 'tv_247'>('rooms');
   const [liveCategory, setLiveCategory] = useState('For You');
   const [selectedLiveChannelId, setSelectedLiveChannelId] = useState<string | null>(null);
   const [liveStageMuted, setLiveStageMuted] = useState<boolean>(false);
@@ -3379,11 +3380,11 @@ export function VibeLoopCenterHubView({
   const [tubeInitialVideoId, setTubeInitialVideoId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (view !== 'live_hub') return;
+    if (view !== 'live_hub' || liveHubMode !== 'rooms') return;
     return attachVideoFreezeWatchdog(() => liveStageVideoRef.current, {
-      shouldBePlaying: () => view === 'live_hub',
+      shouldBePlaying: () => view === 'live_hub' && liveHubMode === 'rooms',
     });
-  }, [view]);
+  }, [view, liveHubMode]);
 
   useEffect(() => {
     if (view !== 'live_hub') {
@@ -13175,8 +13176,37 @@ export function VibeLoopCenterHubView({
       }}
     >
       <div className="vl-no-scrollbar" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
+        <button
+          type="button"
+          data-vl-live-247-tab="true"
+          onClick={() => {
+            setLiveHubMode('tv_247');
+            try {
+              liveStageVideoRef.current?.pause();
+              sendYouTubePlayerCommand(liveStageYtIframeRef.current, 'pauseVideo');
+            } catch {}
+            onNotify('📺 Switched LIVE Hub to 24/7 Synchronized VibeLoop TV (6 Live Channels)!');
+          }}
+          style={{
+            padding: '8px 15px',
+            borderRadius: 999,
+            border: liveHubMode === 'tv_247' ? '1.5px solid #38BDF8' : '1px solid rgba(56, 189, 248, 0.45)',
+            background: liveHubMode === 'tv_247' ? 'linear-gradient(135deg, #0284C7, #10B981)' : 'rgba(56, 189, 248, 0.14)',
+            color: '#FFFFFF',
+            fontSize: 12.5,
+            fontWeight: 900,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          <span>📺 24/7 VibeLoop TV</span>
+          <span style={{ fontSize: 10, opacity: 0.88 }}>(6 CH)</span>
+        </button>
         {liveCategories.map((cat) => {
-          const active = liveCategory === cat;
+          const active = liveHubMode === 'rooms' && liveCategory === cat;
           const catCount =
             cat === 'For You'
               ? allLiveHubPool.length
@@ -13187,6 +13217,7 @@ export function VibeLoopCenterHubView({
               type="button"
               data-vl-live-cat={cat}
               onClick={() => {
+                setLiveHubMode('rooms');
                 setLiveCategory(cat);
                 const targetCh =
                   cat === 'For You'
@@ -13219,6 +13250,15 @@ export function VibeLoopCenterHubView({
         })}
       </div>
 
+      {/* Clean Mode Switch: Either 24/7 Synchronized VibeLoop TV OR Live Creator Broadcast Rooms (Never 2 Competing Players!) */}
+      {liveHubMode === 'tv_247' ? (
+        <VibeLoop247TvPanel
+          videos={videos}
+          onOpenProductInMarket={openHubProductInMarket}
+          onNotify={onNotify}
+        />
+      ) : (
+      <>
       {/* Main Featured Live Broadcast Stage for the Selected Category or Clicked Broadcast */}
       <div
         ref={liveHubStageRef}
@@ -13433,13 +13473,6 @@ export function VibeLoopCenterHubView({
         </div>
       </div>
 
-      {/* Point #3: 24/7 Synchronized Thematic "VibeLoop TV" Channels (Everyone Watches the Same Moment Together + Live Chat + Watch-to-Earn Coins) */}
-      <VibeLoop247TvPanel
-        videos={videos}
-        onOpenProductInMarket={openHubProductInMarket}
-        onNotify={onNotify}
-      />
-
       {/* Category Live Rooms & Recorded TV Broadcasts Grid — Clicking ANY card displays it right on the LIVE Video Screen above! */}
       <div style={{ fontSize: 13, fontWeight: 800, color: '#94A3B8', padding: '0 4px' }}>
         📺 Click any broadcast below to display and play it directly on the <strong>LIVE Video Screen</strong> above:
@@ -13561,6 +13594,8 @@ export function VibeLoopCenterHubView({
           );
         })}
       </div>
+      </>
+      )}
     </div>
   );
 }

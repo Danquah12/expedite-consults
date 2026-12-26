@@ -47,10 +47,8 @@ import { declusterVideoRegionsAndCreators } from '@/lib/tab-video-diversity';
 import { upgradeToFastStartUrl } from '@/lib/faststart-video-upgrades';
 import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
 import { YouTubeChannelSyncModal } from './YouTubeChannelSyncModal';
-import { YouTubeAiCompanionPanel } from './YouTubeAiCompanionPanel';
-import { YouTubeWatchAndShopPins } from './YouTubeWatchAndShopPins';
 import { CuratedChannelsHub } from './CuratedChannelsHub';
-import { VibeLoopCoinsAndTriviaBar } from './VibeLoopCoinsAndTriviaBar';
+import { VibeLoopTubeInteractiveDock } from './VibeLoopTubeInteractiveDock';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -3731,9 +3729,11 @@ export function VibeLoopTubeHub({
                   </div>
                 </div>
 
-                {/* Win #3: Gemini AI Video Companion (Summary, Jumpable Chapters, Multilingual Timestamped Notes, Reaction Video Launcher) */}
-                <YouTubeAiCompanionPanel
+                {/* Clean Single-Row Interactive Dock (AI Guide · Notes & Translate · Watch & Shop · Poll & Trivia · Coins) — Collapsed by default for zero clutter! */}
+                <VibeLoopTubeInteractiveDock
                   video={activeVideo}
+                  products={attachableProducts}
+                  isPlaying={!tubeMainPaused && !tubeAdBreakActive}
                   getCurrentPlaybackSec={() =>
                     activeYtId
                       ? Number(tubeEmbedElapsedSecRef.current || 0)
@@ -3753,6 +3753,7 @@ export function VibeLoopTubeHub({
                       } catch {}
                     }
                   }}
+                  onOpenProduct={(prod) => handleProductCta(prod)}
                   onLaunchAiReaction={() => onSelectView('ai_studio')}
                   onLaunchWatchParty={() => {
                     try {
@@ -3764,37 +3765,6 @@ export function VibeLoopTubeHub({
                     } catch {}
                     onSelectView('watch_party');
                   }}
-                  onNotify={onNotify}
-                />
-
-                {/* Point #4: Interactive "Watch & Shop" Timestamped Product Pins (+25 Coins per Tag) */}
-                <YouTubeWatchAndShopPins
-                  video={activeVideo}
-                  products={attachableProducts}
-                  getCurrentPlaybackSec={() =>
-                    activeYtId
-                      ? Number(tubeEmbedElapsedSecRef.current || 0)
-                      : Number(tubeMainVideoRef.current?.currentTime || 0)
-                  }
-                  onSeekTo={(sec) => {
-                    const safeSec = Math.max(0, Math.round(sec));
-                    if (activeYtId && tubeYtIframeRef.current) {
-                      sendYouTubePlayerCommand(tubeYtIframeRef.current, 'seekTo', [safeSec, true]);
-                      tubeEmbedElapsedSecRef.current = safeSec;
-                    } else if (tubeMainVideoRef.current) {
-                      try {
-                        tubeMainVideoRef.current.currentTime = safeSec;
-                      } catch {}
-                    }
-                  }}
-                  onOpenProduct={(prod) => handleProductCta(prod)}
-                  onNotify={onNotify}
-                />
-
-                {/* Point #7: Gamified Live Polls, Trivia & Watch-to-Earn VibeLoop Coins Loop */}
-                <VibeLoopCoinsAndTriviaBar
-                  video={activeVideo}
-                  isPlaying={!tubeMainPaused && !tubeAdBreakActive}
                   onGoToMarket={() => onSelectView('market')}
                   onNotify={onNotify}
                 />

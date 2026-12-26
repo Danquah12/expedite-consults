@@ -221,6 +221,8 @@ export function WatchPartyHub({
 
   // ── Win #1: Instant "Paste Any YouTube URL → Watch Party" + Live Synced Polls ──
   const [customYoutubeVideo, setCustomYoutubeVideo] = useState<any | null>(null);
+  const [showYtLauncher, setShowYtLauncher] = useState<boolean>(false);
+  const [showCoinsDrawer, setShowCoinsDrawer] = useState<boolean>(false);
   const [ytPasteInput, setYtPasteInput] = useState<string>('');
   const [ytPartyTitleInput, setYtPartyTitleInput] = useState<string>('');
   const [ytPartyPrivate, setYtPartyPrivate] = useState<boolean>(false);
@@ -680,6 +682,7 @@ export function WatchPartyHub({
       setCustomYoutubeVideo(data.video);
       setActiveVideoId(data.video.id);
       setYtPasteInput('');
+      setShowYtLauncher(false);
       scrollPartyPlayerToTop();
 
       await fetch('/api/v1/cowatch', {
@@ -1437,6 +1440,23 @@ export function WatchPartyHub({
           </button>
           <button
             type="button"
+            data-vl-watchparty-yt-toggle="true"
+            onClick={() => setShowYtLauncher((s) => !s)}
+            style={{
+              padding: '9px 14px',
+              borderRadius: 10,
+              border: showYtLauncher ? '1.5px solid #F59E0B' : '1px solid rgba(248, 113, 113, 0.55)',
+              background: showYtLauncher ? 'rgba(245, 158, 11, 0.24)' : 'rgba(239, 68, 68, 0.18)',
+              color: '#FEE2E2',
+              fontSize: 12.5,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            🎬 {showYtLauncher ? 'Close YouTube Bar' : '+ YouTube URL'}
+          </button>
+          <button
+            type="button"
             onClick={createNewRoom}
             style={{
               padding: '9px 14px',
@@ -1506,7 +1526,8 @@ export function WatchPartyHub({
 
       {showPartyAdStudio && <SmartAdEngineConsole compact onNotify={onNotify} />}
 
-      {/* Win #1: Paste ANY YouTube Link → Instant Synced Watch Party Launcher */}
+      {/* Win #1: On-Demand "Paste ANY YouTube Link → Watch Party" Bar (Zero Clutter When Closed!) */}
+      {showYtLauncher && (
       <div
         data-vl-youtube-watchparty-launcher="true"
         style={{
@@ -1591,6 +1612,7 @@ export function WatchPartyHub({
           <div style={{ fontSize: 12, color: '#FCA5A5', fontWeight: 700 }}>{ytPasteError}</div>
         )}
       </div>
+      )}
 
       {/* Featured Community Rooms (Switching Rooms Immediately Loads Its Curated Stream & Playlist!) */}
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
@@ -2437,6 +2459,22 @@ export function WatchPartyHub({
                 >
                   📊 Live Poll ({roomPolls.length})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCoinsDrawer((s) => !s)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 9,
+                    border: showCoinsDrawer ? '1px solid #FACC15' : '1px solid #2E3A59',
+                    background: showCoinsDrawer ? 'rgba(245, 158, 11, 0.24)' : '#1A233A',
+                    color: showCoinsDrawer ? '#FEF08A' : '#E2E8F0',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  🪙 Coins &amp; Trivia
+                </button>
               </div>
 
               {lp && (
@@ -2783,14 +2821,17 @@ export function WatchPartyHub({
         })()}
       </div>
 
-      {/* Room Video Picker: Filtered to Match Active Room Theme (or Toggle All Library) */}
-      <VibeLoopCoinsAndTriviaBar
-        video={activeVideo}
-        isPlaying={!partyMainPaused && !partyAdBreakActive}
-        onGoToMarket={() => onSelectView('market')}
-        onNotify={onNotify}
-      />
+      {/* On-Demand Coins, Trivia & Bazaar Redemption Drawer (Hidden by default for zero clutter!) */}
+      {showCoinsDrawer && (
+        <VibeLoopCoinsAndTriviaBar
+          video={activeVideo}
+          isPlaying={!partyMainPaused && !partyAdBreakActive}
+          onGoToMarket={() => onSelectView('market')}
+          onNotify={onNotify}
+        />
+      )}
 
+      {/* Room Video Picker: Filtered to Match Active Room Theme (or Toggle All Library) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
