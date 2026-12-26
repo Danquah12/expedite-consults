@@ -8,6 +8,10 @@ import { OMNI_WAVE7_VL_MARKET_VIDEOS } from './omni-wave7-vl-market-videos';
 import { KLING_WAVE8_VL_MARKET_VIDEOS } from './kling-wave8-vl-market-videos';
 import { KLING_WAVE9_VL_MARKET_VIDEOS } from './kling-wave9-vl-market-videos';
 import { upgradeToFastStartUrl } from './faststart-video-upgrades';
+import {
+  detectYouTubeProductIntent,
+  scoreAdForYouTubeProductIntent,
+} from './youtube-product-match-engine';
 
 export type AdPillar = 'bazaar' | 'bazaar_eat' | 'music_books';
 export type MusicBooksTargetTab = 'music' | 'audiobooks' | 'books' | 'podcasts';
@@ -43,6 +47,9 @@ export interface UniversalPlatformAdItem {
   coverUrl: string;
   duration: number;
   caption: string;
+  isSimilarProductMatch?: boolean;
+  buyOursPitch?: string;
+  shortRailHeader?: string;
   linkedProduct: UniversalAdLinkedProduct;
 }
 
@@ -780,6 +787,41 @@ export function pickBalancedContextualAdTrio(params: {
     usedIds.add(pid);
     if (primarySpot.subCategory) usedSubCats.add(primarySpot.subCategory);
     result.push(primarySpot);
+  }
+
+  // YouTube-to-Sphera-Bazaar "Similar Product · Buy Ours" Intent Matcher:
+  // Whenever a YouTube video showcases, reviews, unboxes, or advertises a product/category,
+  // prioritize OUR closest similar Sphera Bazaar / Organic Market / Bazaar Eat / Music & Books commercials!
+  const ytProductIntent = detectYouTubeProductIntent(contextText);
+  if (ytProductIntent.matched && result.length < 3) {
+    const scoredSimilar = videoOnlyPool
+      .filter((a) => !excluded.has(a.id.toLowerCase()))
+      .map((item, idx) => ({
+        item,
+        idx,
+        simScore: scoreAdForYouTubeProductIntent(item, ytProductIntent, contextText),
+      }))
+      .filter((x) => x.simScore >= 25)
+      .sort((a, b) => b.simScore - a.simScore || a.idx - b.idx);
+
+    if (scoredSimilar.length > 0) {
+      // Allow clicking "↻ Next 3" to cycle cleanly across the top similar matches
+      const windowSize = Math.min(scoredSimilar.length, 15);
+      const startSlot = Math.abs(stepOffset) % windowSize;
+      for (let k = 0; k < windowSize && result.length < 3; k++) {
+        const cand = scoredSimilar[(startSlot + k) % windowSize].item;
+        const pid = String(cand.linkedProduct.id || cand.id).toLowerCase();
+        if (usedIds.has(pid)) continue;
+        usedIds.add(pid);
+        usedSubCats.add(cand.subCategory);
+        result.push({
+          ...cand,
+          isSimilarProductMatch: true,
+          buyOursPitch: ytProductIntent.buyOursHeadline,
+          shortRailHeader: ytProductIntent.shortRailHeader,
+        });
+      }
+    }
   }
 
   const bazaarPreferRe = isCulinaryCtx

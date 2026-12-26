@@ -16,6 +16,9 @@ export interface SideAdRailCommercial {
   coverUrl?: string | null;
   hasDedicatedMotionVideo?: boolean;
   pillar?: 'bazaar' | 'bazaar_eat' | 'music_books';
+  isSimilarProductMatch?: boolean;
+  buyOursPitch?: string;
+  shortRailHeader?: string;
   linkedProduct?: {
     id?: string | number;
     title?: string;
@@ -338,17 +341,22 @@ export function VibeLoopSideAdRail({
             }}
           />
           <span
+            title={
+              ads.find((a) => a.isSimilarProductMatch)?.buyOursPitch ||
+              'VibeLoop & Sphera Bazaar · Bazaar Eat · Music & Books'
+            }
             style={{
               fontSize: 11,
               fontWeight: 800,
-              color: '#CBD5E1',
+              color: ads.some((a) => a.isSimilarProductMatch) ? '#6EE7B7' : '#CBD5E1',
               letterSpacing: '0.02em',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
             }}
           >
-            Bazaar · Eat · Music &amp; Books
+            {ads.find((a) => a.isSimilarProductMatch)?.shortRailHeader ||
+              'Bazaar · Eat · Music & Books'}
           </span>
         </div>
         <button
@@ -387,7 +395,15 @@ export function VibeLoopSideAdRail({
           const pillar = resolveAdPillar(lp);
           const pillarBadge = resolveAdPillarBadge(lp);
           const priceLabel = formatAdPriceLabel(lp);
-          const ctaLabel = formatAdCtaLabel(lp);
+          const isSimilar = Boolean(adItem.isSimilarProductMatch);
+          const baseCta = formatAdCtaLabel(lp);
+          const ctaLabel = isSimilar
+            ? pillar === 'bazaar_eat'
+              ? 'Order Ours →'
+              : pillar === 'music_books'
+                ? baseCta
+                : 'Buy Ours →'
+            : baseCta;
           const isHovered = hoveredIdx === idx;
           const hasMotionVideo = Boolean(adItem.videoUrl);
           const heroImg = String(lp.imageUrl || adItem.coverUrl || '');
@@ -426,7 +442,11 @@ export function VibeLoopSideAdRail({
               onClick={() => onSelectAd(adItem)}
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx((cur) => (cur === idx ? null : cur))}
-              title={`${pillarBadge}: ${lp.title} (${priceLabel})`}
+              title={
+                isSimilar
+                  ? `${adItem.buyOursPitch || 'Similar to this video — Buy Ours on Sphera Bazaar'} · ${lp.title} (${priceLabel})`
+                  : `${pillarBadge}: ${lp.title} (${priceLabel})`
+              }
               style={{
                 flex: minHeight ? '1 1 0' : undefined,
                 borderRadius: 12,
@@ -485,7 +505,7 @@ export function VibeLoopSideAdRail({
                   <SideRailStudioShowcase imageUrl={heroImg} title={lp.title} pillar={pillar} />
                 )}
 
-                {/* Top-Left Pillar Tag (Small & Clean — Never Obscures Product) */}
+                {/* Top-Left Pillar / Similar-Product Match Tag (Small & Clean — Never Obscures Product) */}
                 <span
                   style={{
                     position: 'absolute',
@@ -494,9 +514,11 @@ export function VibeLoopSideAdRail({
                     zIndex: 2,
                     padding: '2px 7px',
                     borderRadius: 999,
-                    background: 'rgba(8, 12, 24, 0.82)',
-                    border: '1px solid rgba(148, 163, 184, 0.32)',
-                    color: '#F1F5F9',
+                    background: isSimilar ? 'rgba(6, 78, 59, 0.9)' : 'rgba(8, 12, 24, 0.82)',
+                    border: isSimilar
+                      ? '1px solid rgba(52, 211, 153, 0.72)'
+                      : '1px solid rgba(148, 163, 184, 0.32)',
+                    color: isSimilar ? '#A7F3D0' : '#F1F5F9',
                     fontSize: 9.5,
                     fontWeight: 800,
                     maxWidth: '82%',
@@ -506,7 +528,7 @@ export function VibeLoopSideAdRail({
                     pointerEvents: 'none',
                   }}
                 >
-                  {pillarBadge}
+                  {isSimilar ? '✨ Similar · Buy Ours' : pillarBadge}
                 </span>
               </div>
 

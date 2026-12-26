@@ -2,6 +2,10 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { awardVibeLoopCoins } from '@/lib/vibeloop-coins-engine';
+import {
+  detectYouTubeProductIntent,
+  scoreAdForYouTubeProductIntent,
+} from '@/lib/youtube-product-match-engine';
 
 export interface VideoProductPin {
   id: string;
@@ -50,24 +54,18 @@ export function YouTubeWatchAndShopPins({
   const [pinNote, setPinNote] = useState('');
 
   const vidId = String(video?.id || '');
+  const contextStr = `${video?.caption || ''} ${(video?.hashtags || []).join(' ')} ${video?.linkedProduct?.title || ''}`;
+  const ytIntent = useMemo(() => detectYouTubeProductIntent(contextStr), [contextStr]);
 
-  // Auto-matched contextual starter pins (outside YouTube's iframe)
+  // Auto-matched contextual starter pins (strictly outside YouTube's iframe) — ranks OUR closest Sphera Bazaar SKUs!
   const autoMatchedPins = useMemo<VideoProductPin[]>(() => {
     const list = Array.isArray(products) ? products : [];
     if (list.length === 0 || !video) return [];
-    const hay = `${video.caption || ''} ${(video.hashtags || []).join(' ')}`.toLowerCase();
-    const keywords = hay.split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
     const scored = list
       .filter((p) => p?.title && p?.imageUrl)
       .map((p, i) => {
-        const pHay = `${p.title || ''} ${p.brand || ''} ${p.category || ''}`.toLowerCase();
-        let score = 0;
-        for (const kw of keywords.slice(0, 12)) {
-          if (pHay.includes(kw)) score += 10;
-        }
-        if (/food|cook|chef|eat|kitchen/.test(hay) && /eat|organic|spice|honey|chai|tea|snack/.test(pHay)) score += 18;
-        if (/tech|ai|desk|code|music|audio/.test(hay) && /charger|keyboard|headset|sharge|satechi|audio|mous/.test(pHay)) score += 18;
-        // Deterministic rotation fallback so every video shows distinct real items
+        const fakeAd = { caption: `${p.title} ${p.brand || ''} ${p.category || ''}`, linkedProduct: p, pillar: p.brand === 'BAZAAR EAT' ? 'bazaar_eat' : 'bazaar' };
+        let score = scoreAdForYouTubeProductIntent(fakeAd, ytIntent, contextStr);
         score += ((i * 37 + vidId.length * 13) % 7);
         return { p, score };
       })
@@ -77,8 +75,8 @@ export function YouTubeWatchAndShopPins({
     return scored.map(({ p }, idx) => ({
       id: `auto-pin-${vidId}-${p.id || idx}`,
       timeSec: idx === 0 ? 15 : idx === 1 ? 75 : 160,
-      note: idx === 0 ? 'Matched to this video theme' : 'Shop similar on Sphera Bazaar',
-      taggedBy: 'VibeLoop Smart Match',
+      note: ytIntent.matched ? `Similar to video · Buy Ours` : 'Shop similar on Sphera Bazaar',
+      taggedBy: ytIntent.matched ? '✨ Similar · Buy Ours' : 'VibeLoop Smart Match',
       product: {
         id: String(p.id || p.sku || idx),
         title: String(p.title),
@@ -89,7 +87,7 @@ export function YouTubeWatchAndShopPins({
         category: String(p.category || ''),
       },
     }));
-  }, [products, video, vidId]);
+  }, [products, video, vidId, ytIntent, contextStr]);
 
   useEffect(() => {
     if (!vidId) return;
@@ -190,10 +188,16 @@ export function YouTubeWatchAndShopPins({
               fontWeight: 900,
             }}
           >
-            🛍️ WATCH &amp; SHOP · TIMESTAMPED PRODUCT PINS
+            {ytIntent.matched ? `🛍️ ${ytIntent.categoryLabel.toUpperCase()} · BUY OURS` : '🛍️ WATCH & SHOP · BUY OURS'}
           </span>
-          <span style={{ fontSize: 11.5, color: '#94A3B8', fontWeight: 700 }}>
-            Spot gear, outfits, food or books? Tag them to earn <strong style={{ color: '#FDE68A' }}>+25 Coins</strong>!
+          <span style={{ fontSize: 11.5, color: '#CBD5E1', fontWeight: 700 }}>
+            {ytIntent.matched ? (
+              <strong style={{ color: '#6EE7B7' }}>{ytIntent.buyOursHeadline}</strong>
+            ) : (
+              <>
+                Spot gear, outfits, food or books? Tag them to earn <strong style={{ color: '#FDE68A' }}>+25 Coins</strong>!
+              </>
+            )}
           </span>
         </div>
 
@@ -383,7 +387,7 @@ export function YouTubeWatchAndShopPins({
                     cursor: 'pointer',
                   }}
                 >
-                  Shop →
+                  Buy Ours →
                 </button>
               </div>
             </div>

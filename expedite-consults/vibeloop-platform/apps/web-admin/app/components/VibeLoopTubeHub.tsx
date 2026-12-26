@@ -49,6 +49,10 @@ import { attachVideoFreezeWatchdog } from '@/lib/video-playback-resilience';
 import { YouTubeChannelSyncModal } from './YouTubeChannelSyncModal';
 import { CuratedChannelsHub } from './CuratedChannelsHub';
 import { VibeLoopTubeInteractiveDock } from './VibeLoopTubeInteractiveDock';
+import {
+  detectYouTubeProductIntent,
+  scoreAdForYouTubeProductIntent,
+} from '@/lib/youtube-product-match-engine';
 
 const VIBELOOP_SPHERA_TAG_AUDIO_URL =
   'https://eqgjsfuutytnzhec.public.blob.vercel-storage.com/vibeloop-organic-v1/vibeloop_sphera_bazaar_tag_v1.mp3';
@@ -60,6 +64,7 @@ const LIKES_KEY = 'vl_tube_likes_v1';
 
 const TUBE_CATEGORIES = [
   { id: 'all', label: 'All' },
+  { id: 'yt_product_reviews', label: '🛍️ Buy Ours · Reviews' },
   { id: 'full_movies_2026', label: '🍿 Full Movies (2026)' },
   { id: 'nollywood_africa', label: '🌍 Nollywood & Africa' },
   { id: 'hollywood_cinema', label: '🎬 Hollywood Movies' },
@@ -114,6 +119,15 @@ function matchesTubeCategory(v: any, cat: string, watchLaterSet: Set<string>): b
   if (cat === 'all') return true;
   if (cat === 'watch_later') return watchLaterSet.has(v.id) || Boolean(v.bookmarkedByMe);
   const text = `${v.caption || ''} ${(v.hashtags || []).join(' ')} ${v.creatorUsername || ''} ${v.linkedProduct?.title || ''} ${v.linkedProduct?.category || ''} ${v.linkedProduct?.brand || ''}`.toLowerCase();
+  if (cat === 'yt_product_reviews') {
+    const id = String(v?.id || '');
+    return (
+      id.startsWith('vid-ytprod-') ||
+      id.startsWith('vid-ytshop-') ||
+      text.includes('#ytproductmatch') ||
+      (Boolean(extractYouTubeId(v?.videoUrl)) && detectYouTubeProductIntent(text).isStrongProductVideo)
+    );
+  }
   if (cat === 'full_movies_2026') {
     const id = String(v?.id || '');
     return (
@@ -784,8 +798,25 @@ export function VibeLoopTubeHub({
     const midId = String(tubeAdCurrentCommercial?.id || '');
     const pool = tubeCommercialPool.filter((c) => c.id !== curId && (!midId || c.id !== midId));
     if (pool.length === 0) return tubeCommercialPool[0] || null;
+    const ctxText = `${activeVideo?.caption || ''} ${(activeVideo?.hashtags || []).join(' ')}`;
+    const ytIntent = detectYouTubeProductIntent(ctxText);
+    if (ytIntent.matched) {
+      const scored = pool
+        .map((c, idx) => ({ c, idx, s: scoreAdForYouTubeProductIntent(c, ytIntent, ctxText) }))
+        .filter((x) => x.s >= 25)
+        .sort((a, b) => b.s - a.s || a.idx - b.idx);
+      if (scored.length > 0) {
+        const picked = scored[tubeCornerStep % Math.min(scored.length, 10)].c;
+        return {
+          ...picked,
+          isSimilarProductMatch: true,
+          buyOursPitch: ytIntent.buyOursHeadline,
+          shortRailHeader: ytIntent.shortRailHeader,
+        };
+      }
+    }
     return pool[tubeCornerStep % pool.length] || pool[0];
-  }, [tubeCommercialPool, activeVideo?.id, tubeAdCurrentCommercial?.id, tubeCornerStep]);
+  }, [tubeCommercialPool, activeVideo?.id, activeVideo?.caption, activeVideo?.hashtags, tubeAdCurrentCommercial?.id, tubeCornerStep]);
 
   const activeCornerProduct = activeCornerCommercial?.linkedProduct || null;
   const activeTvAdProduct = (tubeAdCurrentCommercial || activeCornerCommercial)?.linkedProduct || null;
@@ -2541,12 +2572,15 @@ export function VibeLoopTubeHub({
                             />
                           )}
                           <span style={{ color: '#6EE7B7', fontWeight: 900, fontSize: 9.5, flexShrink: 0 }}>
-                            {resolveAdPillarBadge(activeCornerProduct)}
+                            {activeCornerCommercial?.isSimilarProductMatch
+                              ? '✨ Similar · Buy Ours'
+                              : resolveAdPillarBadge(activeCornerProduct)}
                           </span>
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {activeCornerProduct.title}
                           </span>
                           <span style={{ color: '#FEF08A', fontWeight: 900, flexShrink: 0 }}>
+                            {activeCornerCommercial?.isSimilarProductMatch ? 'Buy Ours · ' : ''}
                             {formatAdPriceLabel(activeCornerProduct)} →
                           </span>
                         </button>
@@ -3272,21 +3306,26 @@ export function VibeLoopTubeHub({
                                   style={{
                                     padding: '2px 7px',
                                     borderRadius: 999,
-                                    background: '#F59E0B',
-                                    color: '#090D16',
+                                    background: (adClip as any)?.isSimilarProductMatch ? '#10B981' : '#F59E0B',
+                                    color: (adClip as any)?.isSimilarProductMatch ? '#022C22' : '#090D16',
                                     fontSize: 10,
                                     fontWeight: 900,
                                     whiteSpace: 'nowrap',
                                   }}
                                 >
-                                  <span className="vl-ad-break-verbose">SPONSORED · </span>
+                                  <span className="vl-ad-break-verbose">
+                                    {(adClip as any)?.isSimilarProductMatch ? 'SIMILAR · BUY OURS · ' : 'SPONSORED · '}
+                                  </span>
                                   {tubeAdPhase === 'outro_tag'
                                     ? `${Math.max(1, tubeAdPodQueueRef.current.length)} DEALS`
                                     : `AD ${Math.min(Math.max(1, tubeAdPodQueueRef.current.length), tubeAdPodIndexRef.current + 1)}/${Math.max(1, tubeAdPodQueueRef.current.length)}`}
                                 </span>
                                 <span style={{ fontSize: 11.5, fontWeight: 800, color: '#FEF3C7', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                   <span className="vl-ad-break-verbose">
-                                    Get it on VibeLoop &amp; Sphera Bazaar · {tubePendingNextVideoId ? 'Next video' : 'Movie'} continues in{' '}
+                                    {(adClip as any)?.isSimilarProductMatch
+                                      ? `${(adClip as any)?.buyOursPitch || 'Similar item available — Buy Ours on Sphera Bazaar'} · `
+                                      : `Get it on VibeLoop & Sphera Bazaar · ${tubePendingNextVideoId ? 'Next video' : 'Movie'} continues in `}
+                                    {(adClip as any)?.isSimilarProductMatch ? `${tubePendingNextVideoId ? 'Next' : 'Video'} in ` : ''}
                                   </span>
                                   {secsLeft}s
                                 </span>
@@ -3372,7 +3411,9 @@ export function VibeLoopTubeHub({
                                 )}
                                 <div style={{ minWidth: 0 }}>
                                   <div className="vl-ad-break-subtext" style={{ fontSize: 10, fontWeight: 800, color: '#6EE7B7', letterSpacing: '0.04em' }}>
-                                    {resolveAdPillarBadge(activeTvAdProduct)}
+                                    {(adClip as any)?.isSimilarProductMatch
+                                      ? `✨ SIMILAR TO THIS VIDEO · BUY OURS (${resolveAdPillarBadge(activeTvAdProduct)})`
+                                      : resolveAdPillarBadge(activeTvAdProduct)}
                                   </div>
                                   <div className="vl-ad-break-title" style={{ fontSize: 13, fontWeight: 800, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                     {activeTvAdProduct.title}
@@ -3400,7 +3441,7 @@ export function VibeLoopTubeHub({
                                   flexShrink: 0,
                                 }}
                               >
-                                ⚡ <span className="vl-ad-break-verbose">{formatAdCtaLabel(activeTvAdProduct).replace(/\s*→$/, '')} · </span>{formatAdPriceLabel(activeTvAdProduct)} →
+                                ⚡ <span className="vl-ad-break-verbose">{(adClip as any)?.isSimilarProductMatch ? 'Buy Ours · ' : `${formatAdCtaLabel(activeTvAdProduct).replace(/\s*→$/, '')} · `}</span>{formatAdPriceLabel(activeTvAdProduct)} →
                               </button>
                             </div>
                             )}

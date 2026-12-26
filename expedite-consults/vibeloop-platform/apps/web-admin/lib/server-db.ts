@@ -20,6 +20,7 @@ import type { VideoEffectsConfig, VideoFilterPreset } from './video-effects';
 import { BAZAAR_CATALOG_VIDEOS } from './bazaar-catalog-videos';
 import { OMNI_WAVE2_VIDEOS } from './omni-wave2-videos';
 import { OMNI_WAVE3_VIDEOS } from './omni-wave3-videos';
+import { YOUTUBE_PRODUCT_SHOWCASE_VIDEOS } from './youtube-product-showcase-videos';
 import { OMNI_WAVE6_ALL_PILLARS_VIDEOS } from './omni-wave6-all-pillars-videos';
 import { OMNI_WAVE7_VL_MARKET_VIDEOS } from './omni-wave7-vl-market-videos';
 import { KLING_WAVE8_VL_MARKET_VIDEOS } from './kling-wave8-vl-market-videos';
@@ -2514,6 +2515,48 @@ function normalizeLoadedDb(parsed: DevDatabase): DevDatabase {
       existing.duration = isEat ? 9 : 10;
       existing.linkedProduct = linkedProduct;
       existing.soundTrackId = 'original';
+    }
+  }
+
+  // Register Live-Verified YouTube Product Reviews, Unboxings & Gear Demos paired with OUR closest Sphera Bazaar SKUs ("Buy Ours")
+  for (let i = 0; i < YOUTUBE_PRODUCT_SHOWCASE_VIDEOS.length; i++) {
+    const yp = YOUTUBE_PRODUCT_SHOWCASE_VIDEOS[i];
+    const assignedCreatorId = diverseCreatorPool[(i + 7) % diverseCreatorPool.length] || uMaya;
+    const caption = `🛍️ ${yp.title} — ${yp.buyOursPitch} ${yp.hashtags.map((h) => `#${h}`).join(' ')}`;
+    const videoUrl = `https://www.youtube.com/watch?v=${yp.ytId}`;
+    const coverUrl = `https://i.ytimg.com/vi/${yp.ytId}/hqdefault.jpg`;
+    const existing = existingById.get(yp.id);
+    if (!existing) {
+      const pubIso = new Date(Date.now() - (i + 3) * 28 * 60 * 1000).toISOString();
+      const created: StoredVideo = {
+        id: yp.id,
+        creatorId: assignedCreatorId,
+        caption,
+        hashtags: yp.hashtags,
+        visibility: 'public',
+        status: 'published',
+        videoUrl,
+        coverUrl,
+        duration: yp.duration,
+        hue1: 215,
+        hue2: 160,
+        viewsCount: yp.viewsCount,
+        completionRate: 0.94,
+        likesCount: yp.likesCount,
+        commentsCount: 0,
+        bookmarksCount: Math.round(yp.likesCount * 0.14),
+        sharesCount: Math.round(yp.likesCount * 0.08),
+        soundTrackId: 'original',
+        linkedProduct: yp.linkedProduct,
+        publishedAt: pubIso,
+      };
+      parsed.videos.push(created);
+      existingById.set(yp.id, created);
+    } else {
+      existing.caption = caption;
+      existing.videoUrl = videoUrl;
+      existing.coverUrl = coverUrl;
+      existing.linkedProduct = yp.linkedProduct;
     }
   }
 

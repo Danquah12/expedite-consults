@@ -37,6 +37,8 @@ export function VibeLoopThreeProductOutroGrid({
           ...lp,
           imageUrl: lp.imageUrl || item?.coverUrl || '',
           videoUrl: item?.videoUrl || lp?.videoUrl || '',
+          isSimilarProductMatch: Boolean(item?.isSimilarProductMatch || lp?.isSimilarProductMatch),
+          buyOursPitch: item?.buyOursPitch || lp?.buyOursPitch,
         });
       }
       if (out.length >= 3) break;
@@ -64,6 +66,8 @@ export function VibeLoopThreeProductOutroGrid({
             ...lp,
             imageUrl: lp.imageUrl || extra.coverUrl || '',
             videoUrl: extra.videoUrl || '',
+            isSimilarProductMatch: Boolean(extra.isSimilarProductMatch),
+            buyOursPitch: extra.buyOursPitch,
           });
         }
       }
@@ -109,8 +113,15 @@ export function VibeLoopThreeProductOutroGrid({
           textOverflow: 'ellipsis',
         }}
       >
-        ✨ {products.length === 1 ? 'FEATURED SPOTLIGHT' : `FEATURED ${products.length} SPOTLIGHTS`}
-        <span className="vl-ad-break-verbose"> · BAZAAR · BAZAAR EAT · MUSIC &amp; BOOKS</span>
+        ✨{' '}
+        {products.some((p) => p?.isSimilarProductMatch)
+          ? 'SIMILAR TO THIS VIDEO · BUY OURS ON SPHERA BAZAAR'
+          : products.length === 1
+            ? 'FEATURED SPOTLIGHT'
+            : `FEATURED ${products.length} SPOTLIGHTS`}
+        {!products.some((p) => p?.isSimilarProductMatch) && (
+          <span className="vl-ad-break-verbose"> · BAZAAR · BAZAAR EAT · MUSIC &amp; BOOKS</span>
+        )}
       </div>
 
       <div
@@ -126,9 +137,15 @@ export function VibeLoopThreeProductOutroGrid({
       >
         {products.map((prod, idx) => {
           const pillar = resolveAdPillar(prod);
-          const badge = resolveAdPillarBadge(prod);
+          const badge = prod?.isSimilarProductMatch ? '✨ Similar · Buy Ours' : resolveAdPillarBadge(prod);
           const priceLabel = formatAdPriceLabel(prod);
-          const ctaVerb = formatAdCtaLabel(prod).replace(/\s*→$/, '');
+          const ctaVerb = prod?.isSimilarProductMatch
+            ? pillar === 'bazaar_eat'
+              ? 'Order Ours'
+              : pillar === 'music_books'
+                ? formatAdCtaLabel(prod).replace(/\s*→$/, '')
+                : 'Buy Ours'
+            : formatAdCtaLabel(prod).replace(/\s*→$/, '');
           const ctaBg =
             pillar === 'bazaar_eat'
               ? 'linear-gradient(135deg, #F97316, #EA580C)'

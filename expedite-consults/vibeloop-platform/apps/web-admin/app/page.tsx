@@ -95,6 +95,10 @@ import {
   useUniversalPlatformAdPool,
 } from '@/lib/universal-platform-ad-catalog';
 import {
+  detectYouTubeProductIntent,
+  scoreAdForYouTubeProductIntent,
+} from '@/lib/youtube-product-match-engine';
+import {
   CURATED_MARKET_STUDIO_PRODUCTS,
   VibeLoopBottomPlayerBar,
   VibeLoopCenterHubView,
@@ -1101,6 +1105,23 @@ export default function VibeLoopWebFeedPage() {
       return true;
     });
     if (differentPool.length === 0) return null;
+    const ctxText = `${current?.caption || ''} ${(current?.hashtags || []).join(' ')}`;
+    const ytIntent = detectYouTubeProductIntent(ctxText);
+    if (ytIntent.matched) {
+      const scored = differentPool
+        .map((c, idx) => ({ c, idx, s: scoreAdForYouTubeProductIntent(c, ytIntent, ctxText) }))
+        .filter((x) => x.s >= 25)
+        .sort((a, b) => b.s - a.s || a.idx - b.idx);
+      if (scored.length > 0) {
+        const picked = scored[(activeIndex + pipRotationStep) % Math.min(scored.length, 10)].c;
+        return {
+          ...picked,
+          isSimilarProductMatch: true,
+          buyOursPitch: ytIntent.buyOursHeadline,
+          shortRailHeader: ytIntent.shortRailHeader,
+        };
+      }
+    }
     const idx = (activeIndex * 5 + 3 + pipRotationStep) % differentPool.length;
     return differentPool[idx] || null;
   }, [current, pipCommercialPool, activeIndex, pipRotationStep, tvAdCurrentCommercial?.id]);
@@ -8061,12 +8082,15 @@ export default function VibeLoopWebFeedPage() {
                               />
                             )}
                             <span style={{ color: '#6EE7B7', fontWeight: 900, fontSize: 9.5, flexShrink: 0 }}>
-                              {resolveAdPillarBadge(activePipProduct)}
+                              {(activePipCommercial as any)?.isSimilarProductMatch
+                                ? '✨ Similar · Buy Ours'
+                                : resolveAdPillarBadge(activePipProduct)}
                             </span>
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {activePipProduct.title}
                             </span>
                             <span style={{ color: '#FDE68A', fontWeight: 900, flexShrink: 0 }}>
+                              {(activePipCommercial as any)?.isSimilarProductMatch ? 'Buy Ours · ' : ''}
                               {formatAdPriceLabel(activePipProduct)} →
                             </span>
                           </button>
@@ -9010,20 +9034,25 @@ export default function VibeLoopWebFeedPage() {
                             style={{
                               padding: '2px 7px',
                               borderRadius: 999,
-                              background: '#F59E0B',
-                              color: '#090D16',
+                              background: (adClip as any)?.isSimilarProductMatch ? '#10B981' : '#F59E0B',
+                              color: (adClip as any)?.isSimilarProductMatch ? '#022C22' : '#090D16',
                               fontSize: 10,
                               fontWeight: 900,
                               letterSpacing: '0.04em',
                               whiteSpace: 'nowrap',
                             }}
                           >
+                            {(adClip as any)?.isSimilarProductMatch ? 'SIMILAR · BUY OURS · ' : ''}
                             {tvAdPhase === 'outro_tag'
                               ? `${Math.max(1, tvAdPodQueueRef.current.length)} DEALS`
                               : `AD ${Math.min(Math.max(1, tvAdPodQueueRef.current.length), tvAdPodIndexRef.current + 1)}/${Math.max(1, tvAdPodQueueRef.current.length)}`}
                           </span>
                           <span style={{ fontSize: 11.5, fontWeight: 800, color: '#FEF3C7', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            <span className="vl-ad-break-verbose">Get it on VibeLoop &amp; Sphera Bazaar · Continues in </span>
+                            <span className="vl-ad-break-verbose">
+                              {(adClip as any)?.isSimilarProductMatch
+                                ? `${(adClip as any)?.buyOursPitch || 'Similar item available — Buy Ours on Sphera Bazaar'} · Video in `
+                                : 'Get it on VibeLoop & Sphera Bazaar · Continues in '}
+                            </span>
                             {secsLeft}s
                           </span>
                         </div>
@@ -9133,7 +9162,9 @@ export default function VibeLoopWebFeedPage() {
                             )}
                             <div style={{ minWidth: 0 }}>
                               <div className="vl-ad-break-subtext" style={{ fontSize: 10, fontWeight: 900, color: '#6EE7B7', letterSpacing: '0.04em' }}>
-                                AVAILABLE ON VIBELOOP &amp; SPHERA BAZAAR · {activeTvAdProduct.brand}
+                                {(adClip as any)?.isSimilarProductMatch
+                                  ? `✨ SIMILAR TO THIS VIDEO · BUY OURS (${activeTvAdProduct.brand})`
+                                  : `AVAILABLE ON VIBELOOP & SPHERA BAZAAR · ${activeTvAdProduct.brand}`}
                               </div>
                               <div
                                 className="vl-ad-break-title"
@@ -9149,7 +9180,9 @@ export default function VibeLoopWebFeedPage() {
                                 {activeTvAdProduct.title}
                               </div>
                               <div className="vl-ad-break-subtext" style={{ fontSize: 10.5, fontWeight: 700, color: '#FDE68A' }}>
-                                Get this product today on VibeLoop &amp; Sphera Bazaar
+                                {(adClip as any)?.isSimilarProductMatch
+                                  ? (adClip as any)?.buyOursPitch || 'Similar to the item featured here — Buy Ours on Sphera Bazaar'
+                                  : 'Get this product today on VibeLoop & Sphera Bazaar'}
                               </div>
                             </div>
                           </div>
@@ -9176,7 +9209,7 @@ export default function VibeLoopWebFeedPage() {
                               boxShadow: '0 6px 18px rgba(16, 185, 129, 0.4)',
                             }}
                           >
-                            ⚡ <span className="vl-ad-break-verbose">{formatAdCtaLabel(activeTvAdProduct).replace(/\s*→$/, '')} · </span>{formatAdPriceLabel(activeTvAdProduct)} →
+                            ⚡ <span className="vl-ad-break-verbose">{(adClip as any)?.isSimilarProductMatch ? 'Buy Ours · ' : `${formatAdCtaLabel(activeTvAdProduct).replace(/\s*→$/, '')} · `}</span>{formatAdPriceLabel(activeTvAdProduct)} →
                           </button>
                         </div>
                       )}

@@ -1,4 +1,8 @@
 // VibeLoop Smart Ad Placement, Monetization, Subscription Tiers, Scene Detection & Analytics Engine
+import {
+  detectYouTubeProductIntent,
+  scoreAdForYouTubeProductIntent,
+} from './youtube-product-match-engine';
 
 export type SubscriptionAdPlanId =
   | 'recommended_default'
@@ -1308,8 +1312,9 @@ export function selectDynamicAdPod(params: {
   const isActionOrTravel = /action|martial|kungfu|spy|thriller|cars|western|adventure|sports/.test(movieText);
   const isMusicOrAudio = /music|concert|jazz|musical|dance|afro|amapiano|song|podcast/.test(movieText);
   const isStoryOrDrama = /romance|drama|mystery|horror|classic|history|documentary|book|interview|business/.test(movieText);
+  const ytProductIntent = detectYouTubeProductIntent(movieText);
 
-  // Score each offering with wide deterministic session rotation (0..38 pts) + deep unseen boost (+75 pts) + contextual fit (+14 pts)
+  // Score each offering with wide deterministic session rotation + deep unseen boost + high-priority YouTube similar-product match!
   const scored = candidates.map((ad, idx) => {
     const rotHash = (((idx + 1) * 2654435761 + (seedOffset + 1) * 2246822519) >>> 0) % 380;
     let score = rotHash * 0.1; // 0..38.0 smooth rotation across entire 700+ catalog!
@@ -1318,6 +1323,14 @@ export function selectDynamicAdPod(params: {
     const lp = ad.linkedProduct || {};
     const pillar = String(ad.pillar || lp.adPillar || (lp.brand === 'BAZAAR EAT' ? 'bazaar_eat' : 'bazaar'));
     const adText = `${ad.caption || ''} ${lp.title || ''} ${lp.brand || ''} ${ad.subCategory || ''}`.toLowerCase();
+
+    // High-priority boost when the active YouTube video advertises/reviews products similar to OUR Sphera Bazaar SKUs!
+    const ytMatchScore = ytProductIntent.matched
+      ? scoreAdForYouTubeProductIntent(ad, ytProductIntent, movieText)
+      : 0;
+    if (ytMatchScore >= 30) {
+      score += 55 + Math.round(ytMatchScore * 0.65);
+    }
 
     if (isFoodOrLifestyle && (pillar === 'bazaar_eat' || /eat|organic|honey|chai|kitchen|food|pasta|chips|juice|flour|dinner|culinary/.test(adText))) {
       score += 15;
@@ -1335,7 +1348,7 @@ export function selectDynamicAdPod(params: {
       score += 14;
     }
 
-    return { ad, score, pillar, subCat: String(ad.subCategory || lp.category || pillar) };
+    return { ad, score, pillar, subCat: String(ad.subCategory || lp.category || pillar), ytMatchScore };
   });
 
   scored.sort((a, b) => b.score - a.score);
@@ -1348,20 +1361,31 @@ export function selectDynamicAdPod(params: {
 
   // Pass 0 prioritizes spreading across distinct subcategories & pillars inside multi-ad pods
   for (let pass = 0; pass < 2 && pod.length < maxCount; pass++) {
-    for (const { ad, pillar, subCat } of scored) {
+    for (const { ad, pillar, subCat, ytMatchScore } of scored) {
       if (pod.length >= maxCount) break;
       const prodKey = String(ad.linkedProduct?.id || ad.id);
       if (usedProdIds.has(prodKey)) continue;
       if (pass === 0) {
-        if (usedSubCats.has(subCat)) continue;
-        // In a 2- or 3-ad pod, cap any single non-bazaar pillar to 1 spot and bazaar to 2 spots so pods mix Bazaar + Eat + Music/Books!
+        if (usedSubCats.has(subCat) && ytMatchScore < 45) continue;
+        // In a 2- or 3-ad pod, keep multi-pillar diversity unless the video strongly matches a specific Bazaar product niche!
         const pCount = usedPillars.get(pillar) || 0;
-        if (pillar !== 'bazaar' && pCount >= 1) continue;
-        if (pillar === 'bazaar' && maxCount >= 2 && pCount >= Math.max(1, maxCount - 1)) continue;
+        if (ytMatchScore < 45) {
+          if (pillar !== 'bazaar' && pCount >= 1) continue;
+          if (pillar === 'bazaar' && maxCount >= 2 && pCount >= Math.max(1, maxCount - 1)) continue;
+        }
       }
       const dur = Math.max(8, Math.min(30, Number(ad.duration || (ad.videoUrl ? 11 : 9))));
       if (pod.length > 0 && totalSec + dur + 4 > maxPodSeconds) continue;
-      pod.push(ad);
+      pod.push(
+        ytProductIntent.matched && ytMatchScore >= 30
+          ? {
+              ...ad,
+              isSimilarProductMatch: true,
+              buyOursPitch: ytProductIntent.buyOursHeadline,
+              shortRailHeader: ytProductIntent.shortRailHeader,
+            }
+          : ad
+      );
       usedProdIds.add(prodKey);
       usedSubCats.add(subCat);
       usedPillars.set(pillar, (usedPillars.get(pillar) || 0) + 1);
