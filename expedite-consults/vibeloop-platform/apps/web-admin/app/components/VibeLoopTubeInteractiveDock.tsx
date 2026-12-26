@@ -6,7 +6,7 @@ import { YouTubeAiCompanionPanel } from './YouTubeAiCompanionPanel';
 import { YouTubeWatchAndShopPins } from './YouTubeWatchAndShopPins';
 import { VibeLoopCoinsAndTriviaBar } from './VibeLoopCoinsAndTriviaBar';
 
-type DockPanelId = null | 'ai' | 'notes' | 'shop' | 'trivia' | 'coins';
+type DockPanelId = null | 'about' | 'ai' | 'notes' | 'shop' | 'trivia' | 'coins';
 
 /**
  * Single-row, zero-clutter interactive dock for VL Tube.
@@ -89,11 +89,12 @@ export function VibeLoopTubeInteractiveDock({
           border: '1px solid #222C47',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
           {[
+            { id: 'about' as const, label: 'ℹ️ About', activeColor: '#94A3B8' },
             { id: 'ai' as const, label: '✨ AI Guide', activeColor: '#818CF8' },
-            { id: 'notes' as const, label: '💬 Notes & Translate', activeColor: '#38BDF8' },
-            { id: 'shop' as const, label: '🛍️ Watch & Shop', activeColor: '#34D399' },
+            { id: 'notes' as const, label: '💬 Notes', activeColor: '#38BDF8' },
+            { id: 'shop' as const, label: '🛍️ Shop Pins', activeColor: '#34D399' },
             { id: 'trivia' as const, label: '📊 Poll & Trivia', activeColor: '#C084FC' },
           ].map((btn) => {
             const active = openPanel === btn.id;
@@ -104,21 +105,21 @@ export function VibeLoopTubeInteractiveDock({
                 data-vl-dock-tab={btn.id}
                 onClick={() => toggle(btn.id)}
                 style={{
-                  padding: '5px 11px',
+                  padding: '4px 10px',
                   borderRadius: 999,
                   border: active ? `1.5px solid ${btn.activeColor}` : '1px solid #273352',
                   background: active ? `${btn.activeColor}26` : '#172036',
                   color: active ? '#FFFFFF' : '#CBD5E1',
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: 800,
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 5,
+                  gap: 4,
                 }}
               >
                 <span>{btn.label}</span>
-                <span style={{ fontSize: 9.5, opacity: 0.7 }}>{active ? '▲' : '▾'}</span>
+                <span style={{ fontSize: 9, opacity: 0.7 }}>{active ? '▲' : '▾'}</span>
               </button>
             );
           })}
@@ -130,12 +131,12 @@ export function VibeLoopTubeInteractiveDock({
           onClick={() => toggle('coins')}
           title="Open VibeLoop Coins Wallet & Redeem for $5–$15 Bazaar / Bazaar Eat Discounts"
           style={{
-            padding: '5px 12px',
+            padding: '4px 11px',
             borderRadius: 999,
             border: openPanel === 'coins' ? '1.5px solid #FACC15' : '1px solid rgba(251, 191, 36, 0.5)',
             background: openPanel === 'coins' ? '#F59E0B' : 'rgba(245, 158, 11, 0.16)',
             color: openPanel === 'coins' ? '#1E1B08' : '#FDE68A',
-            fontSize: 11.5,
+            fontSize: 11,
             fontWeight: 900,
             cursor: 'pointer',
           }}
@@ -145,6 +146,25 @@ export function VibeLoopTubeInteractiveDock({
       </div>
 
       {/* On-Demand Single Active Drawer (Only 1 Open at a Time!) */}
+      {openPanel === 'about' && (
+        <div
+          data-vl-tube-about-drawer="true"
+          style={{
+            padding: '12px 14px',
+            borderRadius: 12,
+            background: '#111729',
+            border: '1px solid #222C47',
+            fontSize: 12.5,
+            color: '#CBD5E1',
+            lineHeight: 1.5,
+          }}
+        >
+          <div style={{ fontWeight: 800, color: '#F8FAFC', marginBottom: 4 }}>
+            {Number(video?.viewsCount || 12400).toLocaleString()} views · Widescreen HD
+          </div>
+          <div>{video?.caption}</div>
+        </div>
+      )}
       {(openPanel === 'ai' || openPanel === 'notes') && (
         <YouTubeAiCompanionPanel
           key={`companion-${openPanel}`}
