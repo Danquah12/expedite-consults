@@ -365,7 +365,7 @@ if __name__ == '__main__':
             <span>Python 3.10+ / Scikit-Learn</span>
           </div>
 
-          <pre className="p-4 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed bg-[#060d17] max-h-[500px] overflow-y-auto">
+          <pre className="p-4 text-xs vl-code overflow-x-auto leading-relaxed max-h-[500px] overflow-y-auto rounded-none border-x-0 border-b-0">
             <code>{PYTHON_CODE}</code>
           </pre>
         </div>

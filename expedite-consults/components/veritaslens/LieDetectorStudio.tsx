@@ -62,7 +62,7 @@ export const LieDetectorStudio: React.FC = () => {
       });
       const now = new Date();
       setLastSyncedAt(now);
-      setSyncNotice(`✅ Ingested latest breaking political claims & video hearings across 14 newsrooms! (Next auto-refresh in 30m)`);
+      setSyncNotice(`Ingested latest breaking political claims and video hearings across 14 newsrooms. Next auto-refresh in 30m.`);
       setTimeout(() => setSyncNotice(null), 6000);
     } catch (err) {
       console.error('Failed to sync live lie detector cases:', err);
@@ -107,15 +107,15 @@ export const LieDetectorStudio: React.FC = () => {
   const getVerdictBadge = (verdict: DeceptionAnalysisResult['verdict']) => {
     switch (verdict) {
       case 'TRUE':
-        return <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-950 border border-emerald-700 text-emerald-300 flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> VERIFIED TRUE</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-semibold vl-badge-ok flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> Verified</span>;
       case 'MOSTLY_TRUE':
-        return <span className="px-3 py-1 rounded-full text-xs font-black bg-cyan-950 border border-cyan-700 text-cyan-300 flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> MOSTLY TRUE</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-semibold vl-badge-ok flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> Mostly true</span>;
       case 'HALF_TRUTH':
-        return <span className="px-3 py-1 rounded-full text-xs font-black bg-amber-950 border border-amber-700 text-amber-300 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> HALF TRUTH</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-semibold vl-badge-warn flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Half truth</span>;
       case 'MISLEADING':
-        return <span className="px-3 py-1 rounded-full text-xs font-black bg-orange-950 border border-orange-700 text-orange-300 flex items-center gap-1.5"><AlertOctagon className="w-3.5 h-3.5" /> MISLEADING / PIVOT</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-semibold vl-badge-warn flex items-center gap-1.5"><AlertOctagon className="w-3.5 h-3.5" /> Misleading</span>;
       case 'FABRICATED':
-        return <span className="px-3 py-1 rounded-full text-xs font-black bg-rose-950 border border-rose-700 text-rose-300 flex items-center gap-1.5"><ShieldAlert className="w-3.5 h-3.5" /> FABRICATED / FALSE</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-semibold vl-badge-bad flex items-center gap-1.5"><ShieldAlert className="w-3.5 h-3.5" /> False</span>;
     }
   };
 
@@ -137,24 +137,21 @@ export const LieDetectorStudio: React.FC = () => {
       )}
 
       {/* Top Banner & Studio Mode Switcher */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl relative overflow-hidden">
-        <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-rose-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="vl-surface rounded-xl p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Activity className="w-5 h-5 text-rose-400 animate-pulse" />
-              <h2 className="text-lg font-bold text-white">
-                Multi-Modal AI Lie & Deception Detection Studio
+          <div className="max-w-2xl">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className="vl-display text-xl font-semibold text-[var(--vl-fg)]">
+                Broadcast &amp; Claim Verification
               </h2>
-              {/* 30m Auto-Sync Badge */}
-              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-950/80 border border-rose-700/80 text-rose-300 text-[11px] font-mono font-bold shadow-sm">
-                <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
-                <span>LIVE 30m Auto-Sync:</span>
-                <span className="text-rose-200">{formattedSyncTime}</span>
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full vl-badge-neutral text-[11px] font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--vl-ok)] inline-block" />
+                <span>Auto-sync:</span>
+                <span className="vl-mono">{formattedSyncTime}</span>
               </div>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Cross-era lie detection engine continuously syncing breaking 2025–2026 political claims and hearings every 30 minutes against statutory dockets.
+            <p className="text-sm text-[var(--vl-muted)] mt-1">
+              Review breaking statements and hearings against official public records and statutory dockets.
             </p>
           </div>
 
@@ -163,37 +160,37 @@ export const LieDetectorStudio: React.FC = () => {
             <button
               onClick={handleSyncLiveClaims}
               disabled={isSyncing}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md disabled:opacity-50"
-              title="Force Immediate 30-Minute News Re-Sync"
+              className="px-3 py-2 rounded-lg vl-btn-secondary border text-xs font-medium transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Refresh claims from live feeds"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-rose-400 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>{isSyncing ? 'Syncing...' : 'Refresh Claims'}</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span>{isSyncing ? 'Syncing...' : 'Refresh claims'}</span>
             </button>
 
             {/* Mode Switcher: Video vs Text */}
-            <div className="flex items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800 shadow-inner">
+            <div className="flex items-center gap-1 vl-surface-2 p-1 rounded-lg">
               <button
                 onClick={() => setStudioMode('video')}
-                className={`px-4 py-2 rounded-lg text-xs font-mono font-bold transition flex items-center gap-2 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border ${
                   studioMode === 'video'
-                    ? 'bg-gradient-to-r from-rose-600 to-indigo-600 text-white shadow-md shadow-rose-600/30'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'vl-btn-primary'
+                    : 'border-transparent text-[var(--vl-muted)] hover:text-[var(--vl-fg)]'
                 }`}
               >
-                <Video className="w-4 h-4" />
-                <span>🎥 Watch Video & Broadcast Polygraph</span>
+                <Video className="w-3.5 h-3.5" />
+                <span>Broadcast review</span>
               </button>
 
               <button
                 onClick={() => setStudioMode('text')}
-                className={`px-4 py-2 rounded-lg text-xs font-mono font-bold transition flex items-center gap-2 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border ${
                   studioMode === 'text'
-                    ? 'bg-slate-800 text-white border border-slate-700 shadow-md'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'vl-btn-primary'
+                    : 'border-transparent text-[var(--vl-muted)] hover:text-[var(--vl-fg)]'
                 }`}
               >
-                <FileText className="w-4 h-4" />
-                <span>📝 Text Claims & Custom Polygraph</span>
+                <FileText className="w-3.5 h-3.5" />
+                <span>Text claims</span>
               </button>
             </div>
           </div>
@@ -231,7 +228,7 @@ export const LieDetectorStudio: React.FC = () => {
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-rose-400"></span>
-              🔴 Breaking 2025–2026 ({PRESET_DECEPTION_CASES.filter(c => c.era === 'CURRENT_2026').length})
+              Breaking 2025–2026 ({PRESET_DECEPTION_CASES.filter(c => c.era === 'CURRENT_2026').length})
             </button>
             <button
               onClick={() => setEraFilter('HISTORIC_ARCHIVE')}
@@ -240,7 +237,7 @@ export const LieDetectorStudio: React.FC = () => {
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-purple-400"></span>
-              🏛️ Landmark Historic ({PRESET_DECEPTION_CASES.filter(c => c.era === 'HISTORIC_ARCHIVE').length})
+              Historic archive ({PRESET_DECEPTION_CASES.filter(c => c.era === 'HISTORIC_ARCHIVE').length})
             </button>
           </div>
         </div>
@@ -294,7 +291,7 @@ export const LieDetectorStudio: React.FC = () => {
                     {currentAnalysis.category}
                   </span>
                   <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-slate-950 text-slate-400">
-                    {currentAnalysis.era === 'CURRENT_2026' ? '🔴 Contemporary Breaking' : '🏛️ Historic Archive'}
+                    {currentAnalysis.era === 'CURRENT_2026' ? 'Recent statement' : 'Historic archive'}
                   </span>
                 </div>
                 <h3 className="text-sm font-bold text-white">{currentAnalysis.speaker}</h3>
@@ -397,24 +394,24 @@ export const LieDetectorStudio: React.FC = () => {
 
             {/* Main Score Display */}
             <div className="text-center space-y-1">
-              <div className="text-5xl font-black font-mono tracking-tight" style={{
-                color: currentAnalysis.veracityScore >= 80 ? '#10b981' : currentAnalysis.veracityScore >= 50 ? '#f59e0b' : '#f43f5e'
+              <div className="text-5xl font-bold vl-display tracking-tight" style={{
+                color: currentAnalysis.veracityScore >= 80 ? 'var(--vl-ok)' : currentAnalysis.veracityScore >= 50 ? 'var(--vl-warn)' : 'var(--vl-bad)'
               }}>
                 {currentAnalysis.veracityScore}%
               </div>
-              <div className="text-xs font-mono uppercase text-slate-400">
-                {currentAnalysis.veracityScore >= 80 ? 'HIGH VERACITY' : currentAnalysis.veracityScore >= 50 ? 'CONTESTED / PARTIAL' : 'DECEPTION DETECTED'}
+              <div className="text-xs font-medium text-[var(--vl-muted)]">
+                {currentAnalysis.veracityScore >= 80 ? 'Verified against record' : currentAnalysis.veracityScore >= 50 ? 'Contested / partial' : 'Contradicted by record'}
               </div>
             </div>
 
             {/* Polygraph Horizontal Bar */}
             <div className="space-y-1">
-              <div className="w-full bg-slate-950 h-3 rounded-full overflow-hidden p-0.5 border border-slate-800">
+              <div className="w-full vl-surface-2 h-3 rounded-full overflow-hidden p-0.5">
                 <div 
                   className="h-full rounded-full transition-all duration-500"
                   style={{
                     width: `${currentAnalysis.veracityScore}%`,
-                    backgroundColor: currentAnalysis.veracityScore >= 80 ? '#10b981' : currentAnalysis.veracityScore >= 50 ? '#f59e0b' : '#f43f5e'
+                    backgroundColor: currentAnalysis.veracityScore >= 80 ? 'var(--vl-ok)' : currentAnalysis.veracityScore >= 50 ? 'var(--vl-warn)' : 'var(--vl-bad)'
                   }}
                 ></div>
               </div>
@@ -503,10 +500,10 @@ export const LieDetectorStudio: React.FC = () => {
             <button
               onClick={handleRunCustomAnalysis}
               disabled={isAnalyzing || !customInputText.trim()}
-              className="w-full py-2.5 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 disabled:opacity-50 text-white rounded-lg text-xs font-mono font-bold uppercase transition cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-rose-600/20"
+              className="w-full py-2.5 vl-btn-primary border disabled:opacity-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-2"
             >
               <Activity className="w-4 h-4" />
-              <span>{isAnalyzing ? 'Scanning Multi-Signals...' : 'Run Lie Detector'}</span>
+              <span>{isAnalyzing ? 'Analyzing statement...' : 'Check statement'}</span>
             </button>
           </div>
         </div>

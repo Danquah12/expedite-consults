@@ -74,7 +74,7 @@ export const ArticleSummaryModal: React.FC<ArticleSummaryModalProps> = ({
   const biasLabel = article.biasAlignment || 'Center';
 
   const handleCopySummary = () => {
-    const textToCopy = `📰 [VeritasLens News Summary]
+    const textToCopy = `[VeritasLens News Summary]
 Outlet: ${article.outletName} (${biasLabel})
 Headline: "${cleanTitle}"
 Spin Rating: ${spinPct}% | Lexical Load: ${(article.lexicalLoad || 0).toFixed(2)}
@@ -245,7 +245,7 @@ VeritasLens Intelligence: https://portal.expediteconsults.com/veritaslens`;
                 title="Send this news summary to phone"
               >
                 <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
-                <span>📱 Send to Phone</span>
+                <span>Send to phone</span>
               </button>
             )}
 
@@ -259,7 +259,7 @@ VeritasLens Intelligence: https://portal.expediteconsults.com/veritaslens`;
                 title="Broadcast this article to LinkedIn or X"
               >
                 <Share2 className="w-3.5 h-3.5 text-blue-400" />
-                <span>📢 Share</span>
+                <span>Share</span>
               </button>
             )}
           </div>

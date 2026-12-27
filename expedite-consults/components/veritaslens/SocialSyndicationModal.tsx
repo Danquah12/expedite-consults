@@ -43,42 +43,42 @@ export const SocialSyndicationModal: React.FC<SocialSyndicationModalProps> = ({
   const outletsReporting = Array.from(new Set(cluster.articles?.map(a => a.outletName) || [cluster.rawWireSource])).join(', ');
   
   // Format Post Copy for different platforms showing ACTUAL original news source
-  const linkedinCopy = `🚨 Daily Media Blindspot Report | VeritasLens Intelligence
+  const linkedinCopy = `Daily Media Blindspot Report | VeritasLens Intelligence
 
-📊 Partisan Divergence Detected:
+Partisan Divergence Detected:
 "${cluster.representativeTitle}"
 
 • Left Media Coverage: ${cluster.leftCoveragePct}%
 • Center Neutral Wire: ${cluster.centerCoveragePct}%
 • Right Media Coverage: ${cluster.rightCoveragePct}%
 
-🏛️ Unspun Fact (${cluster.rawWireSource}):
+Unspun Fact (${cluster.rawWireSource}):
 "${cluster.rawWireFact}"
 
-📰 Original News Outlets Reporting:
+Original News Outlets Reporting:
 ${outletsReporting}
 
-🔗 Read Original News Source:
+Read Original News Source:
 ${originalSourceUrl}
 
-🏛️ Primary Ground Truth Docket:
+Primary Ground Truth Docket:
 ${cluster.groundTruthSource} (${cluster.groundTruthType || 'Official Record'})
 ${cluster.groundTruthUrl || originalSourceUrl}
 
-Explore interactive blindspot dockets & live polygraph analysis:
+Explore interactive blindspot dockets & live broadcast review:
 ${portalUrl}`;
 
-  const twitterCopy = `🚨 Daily Blindspot Alert: "${cluster.representativeTitle.slice(0, 85)}..."
+  const twitterCopy = `Daily Blindspot Alert: "${cluster.representativeTitle.slice(0, 85)}..."
 
 Left: ${cluster.leftCoveragePct}% | Right: ${cluster.rightCoveragePct}%
 
-🏛️ Unspun Fact (${cluster.rawWireSource}):
+Unspun Fact (${cluster.rawWireSource}):
 ${cluster.rawWireFact.slice(0, 95)}...
 
-📰 Original Source: ${originalSourceOutlet}
-🔗 Read Source: ${originalSourceUrl}`;
+Original Source: ${originalSourceOutlet}
+Read Source: ${originalSourceUrl}`;
 
-  const facebookCopy = `🚨 VeritasLens Daily Blindspot Report
+  const facebookCopy = `VeritasLens Daily Blindspot Report
 
 Story: "${cluster.representativeTitle}"
 Coverage: Left ${cluster.leftCoveragePct}% | Center ${cluster.centerCoveragePct}% | Right ${cluster.rightCoveragePct}%
@@ -86,25 +86,25 @@ Coverage: Left ${cluster.leftCoveragePct}% | Center ${cluster.centerCoveragePct}
 Unspun Fact (${cluster.rawWireSource}):
 ${cluster.rawWireFact}
 
-📰 Original News Source: ${outletsReporting}
-🔗 Read Original News Article:
+Original News Source: ${outletsReporting}
+Read Original News Article:
 ${originalSourceUrl}
 
-🏛️ Official Docket Evidence:
+Official Docket Evidence:
 ${cluster.groundTruthSource} (${cluster.groundTruthUrl || originalSourceUrl})`;
 
-  const whatsappCopy = `*🚨 VeritasLens Blindspot Briefing:*
+  const whatsappCopy = `*VeritasLens Blindspot Briefing:*
 
 *Story:* "${cluster.representativeTitle}"
 *Coverage:* Left ${cluster.leftCoveragePct}% | Center ${cluster.centerCoveragePct}% | Right ${cluster.rightCoveragePct}%
 
-*🏛️ Unspun Fact (${cluster.rawWireSource}):*
+*Unspun Fact (${cluster.rawWireSource}):*
 ${cluster.rawWireFact}
 
-*📰 Original News Source:* ${originalSourceOutlet}
-*🔗 Read Original Article:* ${originalSourceUrl}
+*Original News Source:* ${originalSourceOutlet}
+*Read Original Article:* ${originalSourceUrl}
 
-*🏛️ Official Ground Truth Docket:*
+*Official Ground Truth Docket:*
 ${cluster.groundTruthSource}
 ${cluster.groundTruthUrl || originalSourceUrl}`;
 
@@ -253,7 +253,7 @@ ${portalUrl}`;
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>💼 LinkedIn Post</span>
+            <span>LinkedIn Post</span>
           </button>
 
           <button
@@ -275,7 +275,7 @@ ${portalUrl}`;
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>👥 Facebook Page</span>
+            <span>Facebook Page</span>
           </button>
 
           <button
@@ -286,7 +286,7 @@ ${portalUrl}`;
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>💬 WhatsApp</span>
+            <span>WhatsApp</span>
           </button>
 
           <button
@@ -297,7 +297,7 @@ ${portalUrl}`;
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>📧 Email Briefing</span>
+            <span>Email Briefing</span>
           </button>
         </div>
 
@@ -340,7 +340,7 @@ ${portalUrl}`;
             className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono font-bold transition flex items-center gap-2 cursor-pointer border border-slate-700"
           >
             {copiedSuccess ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-slate-400" />}
-            <span>{copiedSuccess ? '✅ Copied to Clipboard!' : 'Copy Formatted Text'}</span>
+            <span>{copiedSuccess ? 'Copied to clipboard' : 'Copy formatted text'}</span>
           </button>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -373,7 +373,7 @@ ${portalUrl}`;
             >
               <Share2 className="w-4 h-4" />
               <span>
-                {selectedPlatform === 'linkedin' ? '📋 Copy & Open LinkedIn' :
+                {selectedPlatform === 'linkedin' ? 'Copy & open LinkedIn' :
                  selectedPlatform === 'twitter' ? '1-Click Tweet on 𝕏' :
                  selectedPlatform === 'facebook' ? '1-Click Post to Facebook' :
                  selectedPlatform === 'whatsapp' ? '1-Click Share to WhatsApp' :

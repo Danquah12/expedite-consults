@@ -1,8 +1,23 @@
 import type { Metadata } from 'next';
+import { Newsreader, Source_Sans_3 } from 'next/font/google';
+import './veritas-desk.css';
+
+const newsreader = Newsreader({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-vl-display',
+});
+
+const sourceSans = Source_Sans_3({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-vl-sans',
+});
 
 export const metadata: Metadata = {
-  title: 'VeritasLens | Enterprise Media Credibility & Information Intelligence Platform',
-  description: 'Next-generation Information Intelligence, Fact Verification, Kafka Ingestion, BERT Claim Classification, Knowledge Graph Lineage & Brand Safety Platform.'
+  title: 'VeritasLens — Source Verification & Media Coverage',
+  description:
+    'Independent source verification, media coverage comparison, broadcast claim review, and transparent citation lineage.',
 };
 
 export default function VeritasLayout({
@@ -11,7 +26,7 @@ export default function VeritasLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-cyan-500 selection:text-black">
+    <div className={`${newsreader.variable} ${sourceSans.variable} min-h-screen antialiased`}>
       {children}
     </div>
   );

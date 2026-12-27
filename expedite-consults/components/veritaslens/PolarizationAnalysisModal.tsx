@@ -98,7 +98,7 @@ export const PolarizationAnalysisModal: React.FC<PolarizationAnalysisModalProps>
                     cy="50"
                     r="40"
                     fill="none"
-                    stroke="#1e293b"
+                    stroke="var(--vl-border)"
                     strokeWidth="12"
                     strokeDasharray="125.6"
                     strokeDashoffset="0"
@@ -118,9 +118,9 @@ export const PolarizationAnalysisModal: React.FC<PolarizationAnalysisModalProps>
                   />
                   <defs>
                     <linearGradient id="polarizationGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#10b981" />
-                      <stop offset="50%" stopColor="#f59e0b" />
-                      <stop offset="100%" stopColor="#ef4444" />
+                      <stop offset="0%" stopColor="var(--vl-ok)" />
+                      <stop offset="50%" stopColor="var(--vl-warn)" />
+                      <stop offset="100%" stopColor="var(--vl-bad)" />
                     </linearGradient>
                   </defs>
                 </svg>

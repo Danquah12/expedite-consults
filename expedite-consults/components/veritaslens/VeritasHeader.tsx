@@ -40,14 +40,31 @@ export type VeritasTab =
   | 'public-report'
   | 'python-cli';
 
-export type VeritasTheme = 
-  | 'navy' 
-  | 'sapphire' 
-  | 'emerald' 
-  | 'twilight' 
-  | 'crimson' 
-  | 'obsidian' 
+export type VeritasTheme =
+  | 'sand'
+  | 'white'
+  | 'midnight'
+  | 'nordic'
+  | 'emerald'
+  | 'navy'
+  | 'sapphire'
+  | 'twilight'
+  | 'crimson'
+  | 'obsidian'
   | 'light';
+
+export const DESK_THEME_OPTIONS: {
+  id: VeritasTheme;
+  label: string;
+  note: string;
+  swatch: string;
+}[] = [
+  { id: 'sand', label: 'Warm Sand', note: 'Editorial warm parchment', swatch: '#efeae0' },
+  { id: 'white', label: 'Clean White', note: 'Crisp high-contrast paper', swatch: '#ffffff' },
+  { id: 'midnight', label: 'Dark Midnight', note: 'Calm deep slate', swatch: '#1c2433' },
+  { id: 'nordic', label: 'Nordic Blue', note: 'Muted Arctic tone', swatch: '#1d4e89' },
+  { id: 'emerald', label: 'Editorial Emerald', note: 'Soft cooling green', swatch: '#1f6b4a' },
+];
 
 export const THEME_OPTIONS: { id: VeritasTheme; label: string; bgClass: string; borderClass: string; dotColor: string }[] = [
   { id: 'navy', label: 'Executive Navy', bgClass: 'bg-[#0f172a]', borderClass: 'border-blue-500', dotColor: 'bg-blue-500' },
@@ -57,6 +74,20 @@ export const THEME_OPTIONS: { id: VeritasTheme; label: string; bgClass: string; 
   { id: 'crimson', label: 'Imperial Crimson', bgClass: 'bg-[#2b0d17]', borderClass: 'border-rose-500', dotColor: 'bg-rose-400' },
   { id: 'obsidian', label: 'OLED Obsidian', bgClass: 'bg-[#000000]', borderClass: 'border-slate-600', dotColor: 'bg-slate-400' },
   { id: 'light', label: 'Clean Ivory Light', bgClass: 'bg-[#f1f5f9]', borderClass: 'border-slate-400', dotColor: 'bg-slate-700' },
+];
+
+const VERITAS_NAV_ITEMS: { id: VeritasTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'lie-detector', label: 'Broadcast & Claims', icon: Scale },
+  { id: 'hot-topics', label: 'Hot Topics', icon: Flame },
+  { id: 'blindspots', label: 'Blindspots', icon: Activity },
+  { id: 'tv-scorecard', label: 'TV Scorecards', icon: Tv },
+  { id: 'investigations', label: 'Investigations', icon: Search },
+  { id: 'public-report', label: 'News Diet & Reports', icon: BookOpen },
+  { id: 'brand-safety', label: 'Brand Safety', icon: ShieldCheck },
+  { id: 'graph', label: 'Source Lineage', icon: Network },
+  { id: 'classifier', label: 'Claim Classifier', icon: Cpu },
+  { id: 'pipeline', label: 'Event Stream', icon: Layers },
+  { id: 'python-cli', label: 'CLI Pipeline', icon: FileCode2 },
 ];
 
 interface VeritasHeaderProps {
@@ -99,6 +130,179 @@ export const VeritasHeader: React.FC<VeritasHeaderProps> = ({
       setFormattedSyncTime(lastSyncedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     }
   }, [lastSyncedAt]);
+
+  if (!isGhanaMode) {
+    const activeDeskTheme = DESK_THEME_OPTIONS.find(t => t.id === currentTheme) || DESK_THEME_OPTIONS[0];
+    return (
+      <header className="bg-[var(--vl-surface)] border-b border-[var(--vl-border)] text-[var(--vl-fg)] sticky top-0 z-50">
+        {/* Quiet editorial status strip */}
+        <div className="bg-[var(--vl-surface-2)] border-b border-[var(--vl-border)] px-4 md:px-6 py-1.5 text-xs text-[var(--vl-muted)]">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-1.5 font-medium text-[var(--vl-fg)]">
+                <span className="h-2 w-2 rounded-full bg-[var(--vl-ok)] inline-block" />
+                <span>Live desk</span>
+              </div>
+              <span className="text-[var(--vl-border)] hidden sm:inline">|</span>
+              <span>
+                US Polarization: <strong className="font-semibold text-[var(--vl-fg)]">71.4 / 100</strong>
+              </span>
+              <span className="text-[var(--vl-border)] hidden md:inline">|</span>
+              <span className="hidden sm:inline">
+                Updated <strong className="font-medium text-[var(--vl-fg)] vl-mono">{formattedSyncTime}</strong> (auto-sync every 30m)
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              {dlqCount > 0 && (
+                <button
+                  onClick={() => onTabChange('pipeline')}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded vl-badge-warn text-[11px] font-medium cursor-pointer"
+                >
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>{dlqCount} queue alerts</span>
+                </button>
+              )}
+
+              {activeLearningCount > 0 && (
+                <button
+                  onClick={() => onTabChange('classifier')}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded vl-badge-neutral text-[11px] font-medium cursor-pointer hover:text-[var(--vl-fg)]"
+                >
+                  <span>Review queue: {activeLearningCount}</span>
+                </button>
+              )}
+
+              {onThemeChange && (
+                <div className="relative">
+                  <button
+                    onClick={() => setIsThemePickerOpen(!isThemePickerOpen)}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--vl-border)] bg-[var(--vl-surface)] hover:bg-[var(--vl-bg)] text-[var(--vl-fg)] transition text-xs font-medium cursor-pointer"
+                    title="Change theme"
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full border border-[var(--vl-border)] inline-block"
+                      style={{ backgroundColor: activeDeskTheme.swatch }}
+                    />
+                    <span className="hidden sm:inline text-[var(--vl-muted)]">Theme:</span>
+                    <span>{activeDeskTheme.label}</span>
+                  </button>
+
+                  {isThemePickerOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setIsThemePickerOpen(false)}
+                      />
+                      <div className="absolute right-0 mt-2 w-64 bg-[var(--vl-surface)] border border-[var(--vl-border)] rounded-xl shadow-lg p-2 z-50 space-y-1">
+                        <div className="text-[11px] font-semibold text-[var(--vl-muted)] px-2.5 py-1 border-b border-[var(--vl-border)]">
+                          Appearance
+                        </div>
+                        {DESK_THEME_OPTIONS.map(opt => {
+                          const isSelected = currentTheme === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              onClick={() => {
+                                onThemeChange(opt.id);
+                                setIsThemePickerOpen(false);
+                              }}
+                              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[var(--vl-surface-2)] text-[var(--vl-fg)] font-semibold'
+                                  : 'text-[var(--vl-fg)] hover:bg-[var(--vl-surface-2)]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className="w-4 h-4 rounded-full border border-[var(--vl-border)] shrink-0"
+                                  style={{ backgroundColor: opt.swatch }}
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs leading-tight">{opt.label}</div>
+                                  <div className="text-[11px] text-[var(--vl-muted)] font-normal leading-tight">
+                                    {opt.note}
+                                  </div>
+                                </div>
+                              </div>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-[var(--vl-primary)] shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {onOpenMobileAlert && (
+                <button
+                  onClick={onOpenMobileAlert}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--vl-border)] bg-[var(--vl-surface)] hover:bg-[var(--vl-bg)] text-[var(--vl-fg)] transition text-xs font-medium cursor-pointer"
+                  title="Send breaking alert to phone"
+                >
+                  <Smartphone className="w-3.5 h-3.5 text-[var(--vl-primary)]" />
+                  <span>Phone alerts</span>
+                </button>
+              )}
+
+              <div
+                suppressHydrationWarning
+                className="text-[var(--vl-muted)] text-[11px] vl-mono hidden lg:block min-w-[148px] text-right"
+              >
+                {timeString}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Masthead & unified single-accent tab navigation */}
+        <div className="max-w-7xl mx-auto px-4 md:px-6 pt-3 pb-0 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => onTabChange('lie-detector')}
+              className="flex items-center gap-3 cursor-pointer text-left group"
+              title="Return to Broadcast & Claims"
+            >
+              <div className="h-9 w-9 rounded-lg bg-[var(--vl-primary)] text-[var(--vl-primary-fg)] flex items-center justify-center shrink-0">
+                <Scale className="w-4 h-4" />
+              </div>
+              <div>
+                <h1 className="vl-display text-xl font-semibold tracking-tight text-[var(--vl-fg)] leading-tight group-hover:text-[var(--vl-primary)] transition-colors">
+                  VeritasLens
+                </h1>
+                <p className="text-xs text-[var(--vl-muted)] leading-tight">
+                  Source verification, media coverage &amp; claim review
+                </p>
+              </div>
+            </button>
+          </div>
+
+          <nav className="flex flex-wrap items-center gap-1 pb-2.5">
+            {VERITAS_NAV_ITEMS.map(item => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => onTabChange(item.id)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11.5px] transition cursor-pointer whitespace-nowrap border ${
+                    isActive
+                      ? 'vl-tab-active font-semibold'
+                      : 'border-transparent text-[var(--vl-muted)] hover:text-[var(--vl-fg)] hover:bg-[var(--vl-surface-2)] font-medium'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="bg-slate-950 border-b border-slate-800 text-slate-100 sticky top-0 z-50">

@@ -1,0 +1,611 @@
+/* Desk Note editorial palette & typography scoped strictly to /veritaslens */
+
+.veritas-desk,
+.veritas-desk[data-vl-theme="sand"] {
+  --vl-bg: #efeae0;
+  --vl-surface: #fdfbf7;
+  --vl-surface-2: #f4efe5;
+  --vl-fg: #12100d;
+  --vl-muted: #4a4239;
+  --vl-primary: #7c381c;
+  --vl-primary-fg: #ffffff;
+  --vl-primary-soft: color-mix(in srgb, #7c381c 9%, #fdfbf7);
+  --vl-border: #d5c9b8;
+  --vl-ok: #1f5c3e;
+  --vl-ok-bg: #e8f2ec;
+  --vl-ok-border: #bdd6c7;
+  --vl-warn: #854d0e;
+  --vl-warn-bg: #f6efe0;
+  --vl-warn-border: #dcc8a1;
+  --vl-bad: #8c2d23;
+  --vl-bad-bg: #f6e9e6;
+  --vl-bad-border: #dbb8b2;
+  --vl-left: #35557a;
+  --vl-center: #6b6258;
+  --vl-right: #8c3b2b;
+  --vl-overlay: rgba(18, 16, 13, 0.42);
+}
+
+.veritas-desk[data-vl-theme="white"] {
+  --vl-bg: #f3f4f6;
+  --vl-surface: #ffffff;
+  --vl-surface-2: #f8f9fa;
+  --vl-fg: #0d0d0d;
+  --vl-muted: #3b3b3b;
+  --vl-primary: #111111;
+  --vl-primary-fg: #ffffff;
+  --vl-primary-soft: #efefef;
+  --vl-border: #d1d5db;
+  --vl-ok: #1c5439;
+  --vl-ok-bg: #eaf2ee;
+  --vl-ok-border: #bed6c9;
+  --vl-warn: #7c4a0d;
+  --vl-warn-bg: #f7f1e3;
+  --vl-warn-border: #dccaa6;
+  --vl-bad: #842b22;
+  --vl-bad-bg: #f6eae8;
+  --vl-bad-border: #dab9b4;
+  --vl-left: #2f4f73;
+  --vl-center: #5f6368;
+  --vl-right: #873728;
+  --vl-overlay: rgba(13, 13, 13, 0.4);
+}
+
+.veritas-desk[data-vl-theme="midnight"] {
+  --vl-bg: #0f1520;
+  --vl-surface: #1a2333;
+  --vl-surface-2: #141c2a;
+  --vl-fg: #f8fafc;
+  --vl-muted: #cbd5e1;
+  --vl-primary: #eab982;
+  --vl-primary-fg: #140f0a;
+  --vl-primary-soft: rgba(234, 185, 130, 0.14);
+  --vl-border: #3a4760;
+  --vl-ok: #86cfa8;
+  --vl-ok-bg: #152922;
+  --vl-ok-border: #284d3f;
+  --vl-warn: #e5be7a;
+  --vl-warn-bg: #2a2315;
+  --vl-warn-border: #4d3e23;
+  --vl-bad: #e2948a;
+  --vl-bad-bg: #2d1919;
+  --vl-bad-border: #542d2b;
+  --vl-left: #6b93c2;
+  --vl-center: #94a3b8;
+  --vl-right: #c97867;
+  --vl-overlay: rgba(5, 8, 15, 0.65);
+}
+
+.veritas-desk[data-vl-theme="nordic"] {
+  --vl-bg: #e2ecf4;
+  --vl-surface: #ffffff;
+  --vl-surface-2: #edf3f8;
+  --vl-fg: #0c1d2a;
+  --vl-muted: #334e63;
+  --vl-primary: #18457a;
+  --vl-primary-fg: #ffffff;
+  --vl-primary-soft: #e9f0f8;
+  --vl-border: #b8cadb;
+  --vl-ok: #1d5742;
+  --vl-ok-bg: #e7f2ed;
+  --vl-ok-border: #bdd6ca;
+  --vl-warn: #7d4c12;
+  --vl-warn-bg: #f6efe2;
+  --vl-warn-border: #dbc8a8;
+  --vl-bad: #86322b;
+  --vl-bad-bg: #f6eae8;
+  --vl-bad-border: #dbb9b5;
+  --vl-left: #26548a;
+  --vl-center: #53687a;
+  --vl-right: #8c3f31;
+  --vl-overlay: rgba(12, 29, 42, 0.42);
+}
+
+.veritas-desk[data-vl-theme="emerald"] {
+  --vl-bg: #e2f0e8;
+  --vl-surface: #ffffff;
+  --vl-surface-2: #edf5f0;
+  --vl-fg: #0e2017;
+  --vl-muted: #2f4d3d;
+  --vl-primary: #185c3e;
+  --vl-primary-fg: #ffffff;
+  --vl-primary-soft: #e6f2ec;
+  --vl-border: #b8d2c3;
+  --vl-ok: #16543a;
+  --vl-ok-bg: #e6f2ec;
+  --vl-ok-border: #b5d3c4;
+  --vl-warn: #7d4e12;
+  --vl-warn-bg: #f5efe0;
+  --vl-warn-border: #d9c7a4;
+  --vl-bad: #873228;
+  --vl-bad-bg: #f5eae7;
+  --vl-bad-border: #dab9b3;
+  --vl-left: #2f5570;
+  --vl-center: #51665a;
+  --vl-right: #8c3e30;
+  --vl-overlay: rgba(14, 32, 23, 0.42);
+}
+
+/* Base editorial typography & calm surface rules */
+.veritas-desk {
+  background-color: var(--vl-bg);
+  color: var(--vl-fg);
+  font-family: var(--font-vl-sans), "Source Sans 3", "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+.veritas-desk ::selection {
+  background-color: var(--vl-primary-soft);
+  color: var(--vl-fg);
+}
+
+.veritas-desk h1,
+.veritas-desk h2,
+.veritas-desk h3,
+.veritas-desk .vl-display {
+  font-family: var(--font-vl-display), "Newsreader", "Iowan Old Style", Georgia, serif;
+  letter-spacing: -0.01em;
+}
+
+/* Keep UI labels human sans instead of terminal mono; reserve monospace for real code & timestamps */
+.veritas-desk .font-mono {
+  font-family: var(--font-vl-sans), "Source Sans 3", "Segoe UI", sans-serif;
+}
+
+.veritas-desk pre,
+.veritas-desk code,
+.veritas-desk pre .font-mono,
+.veritas-desk code .font-mono,
+.veritas-desk .vl-mono {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.veritas-desk input:focus-visible,
+.veritas-desk textarea:focus-visible,
+.veritas-desk select:focus-visible,
+.veritas-desk button:focus-visible {
+  outline: 2px solid var(--vl-primary);
+  outline-offset: 2px;
+}
+
+/* Stop distracting neon pings/pulses and excessive shadows */
+.veritas-desk .animate-ping,
+.veritas-desk .animate-pulse {
+  animation: none;
+}
+
+.veritas-desk [class*="shadow-rose-"],
+.veritas-desk [class*="shadow-cyan-"],
+.veritas-desk [class*="shadow-purple-"],
+.veritas-desk [class*="shadow-emerald-"],
+.veritas-desk [class*="shadow-amber-"],
+.veritas-desk [class*="shadow-orange-"],
+.veritas-desk [class*="shadow-indigo-"],
+.veritas-desk [class*="shadow-blue-"],
+.veritas-desk [class*="shadow-teal-"] {
+  --tw-shadow-color: transparent;
+  box-shadow: 0 1px 2px rgba(18, 16, 13, 0.05);
+}
+
+.veritas-desk .shadow-2xl,
+.veritas-desk .shadow-xl {
+  box-shadow: 0 4px 16px rgba(18, 16, 13, 0.06);
+}
+
+.veritas-desk .shadow-lg {
+  box-shadow: 0 2px 8px rgba(18, 16, 13, 0.05);
+}
+
+.veritas-desk .shadow-inner {
+  box-shadow: none;
+}
+
+/* Flatten neon / dark-mode card gradients into calm editorial paper surfaces */
+.veritas-desk :not(button):is([class*="bg-gradient-to-"]) {
+  background-image: none;
+  background-color: var(--vl-surface);
+}
+
+.veritas-desk .bg-clip-text.text-transparent {
+  background-image: none;
+  -webkit-text-fill-color: var(--vl-fg);
+  color: var(--vl-fg);
+}
+
+/* Harmonize dark slate / black surfaces to Desk Note warm paper hierarchy */
+.veritas-desk .bg-slate-900,
+.veritas-desk .bg-slate-900\/95,
+.veritas-desk .bg-slate-900\/90,
+.veritas-desk .bg-slate-900\/80,
+.veritas-desk .bg-slate-900\/70,
+.veritas-desk .bg-slate-900\/60,
+.veritas-desk .bg-slate-900\/50 {
+  background-color: var(--vl-surface);
+}
+
+.veritas-desk .bg-slate-950,
+.veritas-desk .bg-slate-950\/95,
+.veritas-desk .bg-slate-950\/90,
+.veritas-desk .bg-slate-950\/80,
+.veritas-desk .bg-slate-950\/70,
+.veritas-desk .bg-slate-950\/60,
+.veritas-desk .bg-slate-950\/50,
+.veritas-desk .bg-slate-800,
+.veritas-desk .bg-slate-800\/90,
+.veritas-desk .bg-slate-800\/80,
+.veritas-desk .bg-slate-800\/60,
+.veritas-desk .bg-slate-800\/50,
+.veritas-desk .bg-slate-850,
+.veritas-desk .bg-black {
+  background-color: var(--vl-surface-2);
+}
+
+/* Modal / player dark scrims remain gentle overlays */
+.veritas-desk .bg-black\/90,
+.veritas-desk .bg-black\/85,
+.veritas-desk .bg-black\/80,
+.veritas-desk .bg-black\/75,
+.veritas-desk .bg-black\/70,
+.veritas-desk .bg-black\/60,
+.veritas-desk .bg-black\/50,
+.veritas-desk .bg-slate-950\/85 {
+  background-color: var(--vl-overlay);
+}
+
+.veritas-desk .hover\:bg-slate-900:hover,
+.veritas-desk .hover\:bg-slate-900\/90:hover,
+.veritas-desk .hover\:bg-slate-950:hover,
+.veritas-desk .hover\:bg-slate-800:hover,
+.veritas-desk .hover\:bg-slate-850:hover,
+.veritas-desk .hover\:bg-slate-700:hover {
+  background-color: var(--vl-surface-2);
+}
+
+/* Hairline warm borders */
+.veritas-desk [class*="border-slate-"],
+.veritas-desk [class*="border-cyan-"],
+.veritas-desk [class*="border-purple-"],
+.veritas-desk [class*="border-indigo-"],
+.veritas-desk [class*="border-orange-"],
+.veritas-desk [class*="border-pink-"],
+.veritas-desk [class*="border-fuchsia-"],
+.veritas-desk [class*="border-teal-"],
+.veritas-desk [class*="border-sky-"],
+.veritas-desk [class*="border-blue-"] {
+  border-color: var(--vl-border);
+}
+
+.veritas-desk [class*="divide-slate-"] > :not(:last-child) {
+  border-color: var(--vl-border);
+}
+
+/* Ink hierarchy */
+.veritas-desk .text-white,
+.veritas-desk .text-slate-100,
+.veritas-desk .text-slate-200,
+.veritas-desk .text-slate-300,
+.veritas-desk .hover\:text-white:hover,
+.veritas-desk .hover\:text-slate-100:hover,
+.veritas-desk .hover\:text-slate-200:hover,
+.veritas-desk .hover\:text-slate-300:hover {
+  color: var(--vl-fg);
+}
+
+.veritas-desk .text-slate-400,
+.veritas-desk .text-slate-500,
+.veritas-desk .text-slate-600 {
+  color: var(--vl-muted);
+}
+
+/* Collapse decorative neon text accents into the single primary editorial accent */
+.veritas-desk [class*="text-cyan-"],
+.veritas-desk [class*="text-purple-"],
+.veritas-desk [class*="text-indigo-"],
+.veritas-desk [class*="text-orange-"],
+.veritas-desk [class*="text-pink-"],
+.veritas-desk [class*="text-fuchsia-"],
+.veritas-desk [class*="text-teal-"],
+.veritas-desk [class*="text-sky-"] {
+  color: var(--vl-primary);
+}
+
+.veritas-desk [class*="text-blue-"] {
+  color: var(--vl-left);
+}
+
+/* Tinted decorative pill/panel backgrounds -> calm warm surface / primary wash */
+.veritas-desk [class*="bg-cyan-950"],
+.veritas-desk [class*="bg-cyan-900"],
+.veritas-desk [class*="bg-cyan-500/"],
+.veritas-desk [class*="bg-purple-950"],
+.veritas-desk [class*="bg-purple-900"],
+.veritas-desk [class*="bg-purple-500/"],
+.veritas-desk [class*="bg-indigo-950"],
+.veritas-desk [class*="bg-indigo-900"],
+.veritas-desk [class*="bg-indigo-500/"],
+.veritas-desk [class*="bg-orange-950"],
+.veritas-desk [class*="bg-orange-900"],
+.veritas-desk [class*="bg-orange-500/"],
+.veritas-desk [class*="bg-teal-950"],
+.veritas-desk [class*="bg-teal-900"],
+.veritas-desk [class*="bg-teal-500/"],
+.veritas-desk [class*="bg-sky-950"],
+.veritas-desk [class*="bg-sky-900"],
+.veritas-desk [class*="bg-blue-950"],
+.veritas-desk [class*="bg-blue-900"],
+.veritas-desk [class*="bg-blue-500/"] {
+  background-color: var(--vl-primary-soft);
+}
+
+.veritas-desk [class*="ring-rose-"],
+.veritas-desk [class*="ring-cyan-"],
+.veritas-desk [class*="ring-purple-"],
+.veritas-desk [class*="ring-indigo-"],
+.veritas-desk [class*="ring-blue-"],
+.veritas-desk [class*="ring-emerald-"],
+.veritas-desk [class*="ring-amber-"],
+.veritas-desk [class*="ring-orange-"] {
+  --tw-ring-color: var(--vl-primary);
+}
+
+/* Restrained semantic verdict palette (True / Mixed / False) */
+.veritas-desk [class*="bg-emerald-950"],
+.veritas-desk [class*="bg-emerald-900"],
+.veritas-desk [class*="bg-emerald-500/"] {
+  background-color: var(--vl-ok-bg);
+}
+
+.veritas-desk [class*="border-emerald-"] {
+  border-color: var(--vl-ok-border);
+}
+
+.veritas-desk [class*="text-emerald-"] {
+  color: var(--vl-ok);
+}
+
+.veritas-desk [class*="bg-amber-950"],
+.veritas-desk [class*="bg-amber-900"],
+.veritas-desk [class*="bg-amber-500/"],
+.veritas-desk [class*="bg-yellow-950"] {
+  background-color: var(--vl-warn-bg);
+}
+
+.veritas-desk [class*="border-amber-"],
+.veritas-desk [class*="border-yellow-"] {
+  border-color: var(--vl-warn-border);
+}
+
+.veritas-desk [class*="text-amber-"],
+.veritas-desk [class*="text-yellow-"] {
+  color: var(--vl-warn);
+}
+
+.veritas-desk [class*="bg-rose-950"],
+.veritas-desk [class*="bg-rose-900"],
+.veritas-desk [class*="bg-rose-500/"],
+.veritas-desk [class*="bg-red-950"] {
+  background-color: var(--vl-bad-bg);
+}
+
+.veritas-desk [class*="border-rose-"],
+.veritas-desk [class*="border-red-"] {
+  border-color: var(--vl-bad-border);
+}
+
+.veritas-desk [class*="text-rose-"],
+.veritas-desk [class*="text-red-"] {
+  color: var(--vl-bad);
+}
+
+/* Muted chart / bar fills */
+.veritas-desk .bg-emerald-500,
+.veritas-desk .bg-emerald-400 {
+  background-color: var(--vl-ok);
+}
+
+.veritas-desk .bg-amber-500,
+.veritas-desk .bg-amber-400,
+.veritas-desk .bg-orange-500,
+.veritas-desk .bg-orange-400 {
+  background-color: var(--vl-warn);
+}
+
+.veritas-desk .bg-rose-500,
+.veritas-desk .bg-rose-400 {
+  background-color: var(--vl-bad);
+}
+
+.veritas-desk .bg-blue-500,
+.veritas-desk .bg-blue-400 {
+  background-color: var(--vl-left);
+}
+
+.veritas-desk .bg-purple-500,
+.veritas-desk .bg-purple-400,
+.veritas-desk .bg-indigo-500,
+.veritas-desk .bg-indigo-400,
+.veritas-desk .bg-cyan-500,
+.veritas-desk .bg-cyan-400,
+.veritas-desk .bg-teal-500,
+.veritas-desk .bg-teal-400 {
+  background-color: var(--vl-primary);
+}
+
+/* Keep solid primary CTA buttons high-contrast with --vl-primary / --vl-primary-fg */
+.veritas-desk button[class*="bg-gradient-to-"],
+.veritas-desk button.bg-cyan-600,
+.veritas-desk button.bg-rose-600,
+.veritas-desk button.bg-emerald-600,
+.veritas-desk button.bg-purple-600,
+.veritas-desk button.bg-blue-600,
+.veritas-desk button.bg-indigo-600,
+.veritas-desk button.bg-orange-600,
+.veritas-desk button.bg-teal-600,
+.veritas-desk button.bg-amber-600,
+.veritas-desk a.bg-cyan-600,
+.veritas-desk a.bg-emerald-600,
+.veritas-desk a.bg-rose-600,
+.veritas-desk .bg-rose-600,
+.veritas-desk .bg-cyan-600,
+.veritas-desk .bg-emerald-600,
+.veritas-desk .bg-purple-600,
+.veritas-desk .bg-blue-600,
+.veritas-desk .bg-indigo-600,
+.veritas-desk .bg-orange-600,
+.veritas-desk .bg-teal-600,
+.veritas-desk .bg-amber-600 {
+  background-image: none;
+  background-color: var(--vl-primary);
+  color: var(--vl-primary-fg);
+  border-color: var(--vl-primary);
+}
+
+.veritas-desk button[class*="bg-gradient-to-"]:hover,
+.veritas-desk button.bg-cyan-600:hover,
+.veritas-desk button.bg-rose-600:hover,
+.veritas-desk button.bg-emerald-600:hover,
+.veritas-desk button.bg-purple-600:hover,
+.veritas-desk button.bg-blue-600:hover,
+.veritas-desk button.bg-indigo-600:hover,
+.veritas-desk button.bg-orange-600:hover,
+.veritas-desk button.bg-teal-600:hover,
+.veritas-desk button.bg-amber-600:hover {
+  filter: brightness(1.08);
+}
+
+.veritas-desk button[class*="bg-gradient-to-"] *,
+.veritas-desk button.bg-cyan-600 *,
+.veritas-desk button.bg-rose-600 *,
+.veritas-desk button.bg-emerald-600 *,
+.veritas-desk button.bg-purple-600 *,
+.veritas-desk button.bg-blue-600 *,
+.veritas-desk button.bg-indigo-600 *,
+.veritas-desk button.bg-orange-600 *,
+.veritas-desk button.bg-teal-600 *,
+.veritas-desk button.bg-amber-600 *,
+.veritas-desk .bg-rose-600 *,
+.veritas-desk .bg-cyan-600 *,
+.veritas-desk .bg-emerald-600 *,
+.veritas-desk .bg-purple-600 *,
+.veritas-desk .bg-blue-600 *,
+.veritas-desk .bg-indigo-600 * {
+  color: var(--vl-primary-fg);
+}
+
+/* Keep form controls crisp and readable on every Desk Note theme */
+.veritas-desk input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.veritas-desk textarea,
+.veritas-desk select {
+  background-color: var(--vl-surface);
+  color: var(--vl-fg);
+  border-color: var(--vl-border);
+}
+
+.veritas-desk input::placeholder,
+.veritas-desk textarea::placeholder {
+  color: var(--vl-muted);
+  opacity: 0.72;
+}
+
+.veritas-desk input[type="range"] {
+  accent-color: var(--vl-primary);
+}
+
+/* Intentional editorial utility classes (highest priority inside .veritas-desk) */
+.veritas-desk .vl-surface {
+  background-color: var(--vl-surface);
+  color: var(--vl-fg);
+  border: 1px solid var(--vl-border);
+}
+
+.veritas-desk .vl-surface-2 {
+  background-color: var(--vl-surface-2);
+  color: var(--vl-fg);
+  border: 1px solid var(--vl-border);
+}
+
+.veritas-desk .vl-btn-primary,
+.veritas-desk .vl-tab-active {
+  background-image: none;
+  background-color: var(--vl-primary);
+  color: var(--vl-primary-fg);
+  border-color: var(--vl-primary);
+}
+
+.veritas-desk .vl-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.veritas-desk .vl-btn-primary *,
+.veritas-desk .vl-tab-active * {
+  color: var(--vl-primary-fg);
+}
+
+.veritas-desk .vl-btn-secondary {
+  background-color: var(--vl-surface);
+  color: var(--vl-fg);
+  border-color: var(--vl-border);
+}
+
+.veritas-desk .vl-btn-secondary:hover {
+  background-color: var(--vl-surface-2);
+}
+
+.veritas-desk .vl-badge-ok {
+  background-color: var(--vl-ok-bg);
+  color: var(--vl-ok);
+  border: 1px solid var(--vl-ok-border);
+}
+
+.veritas-desk .vl-badge-warn {
+  background-color: var(--vl-warn-bg);
+  color: var(--vl-warn);
+  border: 1px solid var(--vl-warn-border);
+}
+
+.veritas-desk .vl-badge-bad {
+  background-color: var(--vl-bad-bg);
+  color: var(--vl-bad);
+  border: 1px solid var(--vl-bad-border);
+}
+
+.veritas-desk .vl-badge-neutral {
+  background-color: var(--vl-surface-2);
+  color: var(--vl-muted);
+  border: 1px solid var(--vl-border);
+}
+
+.veritas-desk .vl-bar-left {
+  background-color: var(--vl-left);
+}
+
+.veritas-desk .vl-bar-center {
+  background-color: var(--vl-center);
+}
+
+.veritas-desk .vl-bar-right {
+  background-color: var(--vl-right);
+}
+
+.veritas-desk .vl-code {
+  background-color: var(--vl-surface-2);
+  color: var(--vl-fg);
+  border: 1px solid var(--vl-border);
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.veritas-desk .vl-play-scrim {
+  background-color: color-mix(in srgb, var(--vl-surface-2) 68%, transparent);
+}
+
+.veritas-desk .vl-play-scrim:hover {
+  background-color: color-mix(in srgb, var(--vl-surface-2) 48%, transparent);
+}
+
+.veritas-desk .vl-tab-scroll {
+  scrollbar-width: none;
+}
+
+.veritas-desk .vl-tab-scroll::-webkit-scrollbar {
+  display: none;
+}

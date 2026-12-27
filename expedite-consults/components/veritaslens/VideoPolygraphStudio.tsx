@@ -57,7 +57,7 @@ export const VideoPolygraphStudio: React.FC = () => {
       }
       const now = new Date();
       setLastSyncedAt(now);
-      setSyncNotice(`✅ Ingested latest broadcast hearings across C-SPAN, Senate Judiciary & White House Press! (Next auto-refresh in 30m)`);
+      setSyncNotice(`Ingested latest broadcast hearings across C-SPAN, Senate Judiciary & White House Press. Next auto-refresh in 30m.`);
       setTimeout(() => setSyncNotice(null), 6000);
     } catch (err) {
       setLastSyncedAt(new Date());
@@ -270,17 +270,17 @@ ${selectedCase.segments.map(seg => `
   const getNewsBadge = (caseId: string) => {
     switch (caseId) {
       case 'vid-homan-nyc-2026':
-        return { label: '🔴 Left Blindspot #1', bg: 'bg-rose-950 text-rose-300 border-rose-800' };
+        return { label: 'Left Blindspot', bg: 'vl-badge-neutral' };
       case 'vid-scotus-ballot-2026':
-        return { label: '⚖️ SCOTUS Docket', bg: 'bg-purple-950 text-purple-300 border-purple-800' };
+        return { label: 'SCOTUS Docket', bg: 'vl-badge-neutral' };
       case 'vid-tariff-2026':
-        return { label: '🚨 Trade Policy Lie #1', bg: 'bg-amber-950 text-amber-300 border-amber-800' };
+        return { label: 'Trade Policy', bg: 'vl-badge-neutral' };
       case 'vid-interior-detentions-2026':
-        return { label: '🔵 Right Blindspot #1', bg: 'bg-blue-950 text-blue-300 border-blue-800' };
+        return { label: 'Right Blindspot', bg: 'vl-badge-neutral' };
       case 'vid-kyiv-energy-2026':
-        return { label: '🌐 Foreign Affairs #1', bg: 'bg-emerald-950 text-emerald-300 border-emerald-800' };
+        return { label: 'Foreign Affairs', bg: 'vl-badge-neutral' };
       default:
-        return { label: '📡 Broadcast Feed', bg: 'bg-slate-800 text-slate-300 border-slate-700' };
+        return { label: 'Broadcast Feed', bg: 'vl-badge-neutral' };
     }
   };
 
@@ -301,46 +301,46 @@ ${selectedCase.segments.map(seg => `
         </div>
       )}
 
-      {/* 5-Column Newsroom Broadcast Selector Bar (Aligned & Responsive) */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-lg space-y-2.5">
+      {/* 5-Column Newsroom Broadcast Selector Bar */}
+      <div className="vl-surface rounded-xl p-4 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Radio className="w-4 h-4 text-rose-400 animate-pulse" />
-            <span className="text-xs uppercase font-mono font-bold text-white tracking-wider">
-              Select News Broadcast Speech to Detect Lies:
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <Radio className="w-4 h-4 text-[var(--vl-primary)]" />
+            <span className="text-xs font-semibold text-[var(--vl-fg)]">
+              Select a hearing or broadcast to review
             </span>
-            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-950/80 border border-rose-700/80 text-rose-300 text-[11px] font-mono font-bold shadow-sm">
-              <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
-              <span>LIVE 30m Auto-Sync:</span>
-              <span className="text-rose-200">{formattedSyncTime}</span>
+            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full vl-badge-neutral text-[11px] font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--vl-ok)] inline-block" />
+              <span>Synced:</span>
+              <span className="vl-mono">{formattedSyncTime}</span>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={handleSyncLiveVideos}
               disabled={isSyncing}
-              className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-md text-[11px] font-mono font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              title="Force Immediate Re-Sync of Live Hearings"
+              className="px-2.5 py-1 vl-btn-secondary border rounded-md text-xs font-medium transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Refresh hearings"
             >
-              <RefreshCw className={`w-3 h-3 text-rose-400 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>{isSyncing ? 'Syncing...' : 'Refresh Hearings'}</span>
+              <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span>{isSyncing ? 'Syncing...' : 'Refresh'}</span>
             </button>
 
             <button
               onClick={() => setIsMobileAlertOpen(true)}
-              className="px-3 py-1 bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-700/80 text-emerald-300 rounded-md text-[11px] font-mono font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-              title="Send this Polygraph Forensic Case to Phone via SMS or WhatsApp"
+              className="px-2.5 py-1 vl-btn-secondary border rounded-md text-xs font-medium transition flex items-center gap-1.5 cursor-pointer"
+              title="Send alert to phone"
             >
-              <Smartphone className="w-3 h-3 text-emerald-400" />
-              <span>📱 Send Alert to Phone</span>
+              <Smartphone className="w-3 h-3 text-[var(--vl-primary)]" />
+              <span>Send alert</span>
             </button>
 
             <button
               onClick={handleExportMarkdown}
-              className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-md text-[11px] font-mono font-bold transition flex items-center gap-1.5 border border-slate-700 cursor-pointer"
+              className="px-2.5 py-1 vl-btn-secondary border rounded-md text-xs font-medium transition flex items-center gap-1.5 cursor-pointer"
             >
-              <Download className="w-3 h-3 text-cyan-400" />
-              <span>{exportedSuccess ? 'Exported!' : 'Export Dossier (.MD)'}</span>
+              <Download className="w-3 h-3 text-[var(--vl-primary)]" />
+              <span>{exportedSuccess ? 'Exported' : 'Export dossier'}</span>
             </button>
           </div>
         </div>
@@ -353,28 +353,28 @@ ${selectedCase.segments.map(seg => `
               <button
                 key={c.id}
                 onClick={() => handleSelectCase(c)}
-                className={`p-2.5 rounded-lg text-left border transition flex flex-col justify-between space-y-1.5 cursor-pointer ${
+                className={`p-3 rounded-lg text-left border transition flex flex-col justify-between space-y-1.5 cursor-pointer ${
                   isSelected
-                    ? 'bg-rose-950/60 border-rose-500 shadow-md shadow-rose-950/80 ring-1 ring-rose-500'
-                    : 'bg-slate-950/80 border-slate-800 hover:border-slate-700 hover:bg-slate-950'
+                    ? 'bg-[var(--vl-primary-soft)] border-[var(--vl-primary)]'
+                    : 'bg-[var(--vl-surface-2)] border-[var(--vl-border)] hover:border-[var(--vl-primary)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className={`text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded border ${badge.bg}`}>
+                  <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${badge.bg}`}>
                     {badge.label}
                   </span>
-                  <span className={`text-[10px] font-mono font-bold ${
-                    c.overallVeracityScore >= 70 ? 'text-emerald-400' : c.overallVeracityScore >= 40 ? 'text-amber-400' : 'text-rose-400'
-                  }`}>
-                    {c.overallVeracityScore}% Truth
+                  <span className="text-[11px] font-semibold vl-mono" style={{
+                    color: c.overallVeracityScore >= 70 ? 'var(--vl-ok)' : c.overallVeracityScore >= 40 ? 'var(--vl-warn)' : 'var(--vl-bad)'
+                  }}>
+                    {c.overallVeracityScore}%
                   </span>
                 </div>
 
-                <div className="text-xs font-bold text-slate-100 line-clamp-1">
+                <div className="text-xs font-semibold text-[var(--vl-fg)] line-clamp-1">
                   {c.speaker}
                 </div>
 
-                <div className="text-[10px] text-slate-400 font-mono truncate">
+                <div className="text-[11px] text-[var(--vl-muted)] truncate">
                   {c.title}
                 </div>
               </button>
@@ -390,35 +390,32 @@ ${selectedCase.segments.map(seg => `
         <div className="lg:col-span-4 flex flex-col space-y-3">
           <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl flex-1 flex flex-col">
             {/* Live Visualizer Screen */}
-            <div className="relative w-full aspect-[4/3] bg-gradient-to-b from-slate-950 via-slate-900 to-black p-4 flex flex-col justify-between overflow-hidden border-b border-slate-800">
-              {/* Grid Lines */}
-              <div className="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:12px_12px] opacity-30 pointer-events-none"></div>
-
+            <div className="relative w-full aspect-[4/3] bg-[var(--vl-surface-2)] p-4 flex flex-col justify-between overflow-hidden border-b border-[var(--vl-border)]">
               {/* Play Overlay Button if paused */}
               {!isPlaying && (
                 <div 
                   onClick={() => setIsPlaying(true)}
-                  className="absolute inset-0 z-20 bg-black/60 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3 text-white cursor-pointer hover:bg-black/50 transition group"
+                  className="absolute inset-0 z-20 vl-play-scrim backdrop-blur-[1px] flex flex-col items-center justify-center gap-3 cursor-pointer transition group"
                 >
-                  <div className="w-16 h-16 rounded-full bg-rose-600 group-hover:bg-rose-500 group-hover:scale-110 text-white flex items-center justify-center shadow-2xl shadow-rose-600/60 transition-all border border-rose-400/40">
-                    <Play className="w-8 h-8 ml-1 text-white" />
+                  <div className="w-14 h-14 rounded-full vl-btn-primary border flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+                    <Play className="w-6 h-6 ml-0.5" />
                   </div>
-                  <span className="text-xs font-mono font-bold tracking-wider uppercase text-rose-300 bg-rose-950/90 px-3 py-1 rounded-full border border-rose-700/80 shadow-lg">
-                    Click to Play Speech & Read Analysis
+                  <span className="text-xs font-semibold text-[var(--vl-fg)] bg-[var(--vl-surface)] px-3 py-1 rounded-full border border-[var(--vl-border)]">
+                    Play speech &amp; review
                   </span>
                 </div>
               )}
 
               {/* Status Header */}
               <div className="relative z-10 flex items-center justify-between gap-1">
-                <div className="flex items-center gap-1.5 bg-slate-950/90 backdrop-blur-md px-2 py-1 rounded border border-slate-800">
-                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-                  <span className="text-[10px] font-mono font-bold text-rose-400 uppercase tracking-wider">
-                    {isPlaying ? 'LIVE BROADCAST' : 'PAUSED'}
+                <div className="flex items-center gap-1.5 bg-[var(--vl-surface)] px-2 py-1 rounded border border-[var(--vl-border)]">
+                  <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: isPlaying ? 'var(--vl-ok)' : 'var(--vl-muted)' }}></span>
+                  <span className="text-[10px] font-semibold text-[var(--vl-fg)] uppercase tracking-wider">
+                    {isPlaying ? 'Playing' : 'Paused'}
                   </span>
                 </div>
 
-                <div className="bg-slate-950/90 backdrop-blur-md px-2 py-1 rounded border border-slate-800 font-mono text-[11px] text-cyan-300 font-bold">
+                <div className="bg-[var(--vl-surface)] px-2 py-1 rounded border border-[var(--vl-border)] vl-mono text-[11px] text-[var(--vl-fg)] font-medium">
                   {formatTimeDisplay(currentTime)} / {formatTimeDisplay(selectedCase.durationSeconds)}
                 </div>
               </div>
@@ -426,17 +423,14 @@ ${selectedCase.segments.map(seg => `
               {/* Speaker Visual Avatar & Waveform */}
               <div className="relative z-10 my-auto flex flex-col items-center justify-center text-center space-y-2">
                 <div className="relative">
-                  <div className="w-14 h-14 rounded-xl bg-gradient-to-tr from-slate-900 to-slate-800 border border-slate-700 flex items-center justify-center shadow-xl shadow-rose-950/40">
-                    <Mic className="w-6 h-6 text-rose-400" />
+                  <div className="w-14 h-14 rounded-xl bg-[var(--vl-surface)] border border-[var(--vl-border)] flex items-center justify-center">
+                    <Mic className="w-6 h-6 text-[var(--vl-primary)]" />
                   </div>
-                  <span className="absolute -bottom-1 -right-1 px-1.5 py-0.2 rounded bg-rose-950 border border-rose-700 text-rose-300 font-mono text-[8px] font-bold">
-                    MIC 1
-                  </span>
                 </div>
 
                 <div>
-                  <h4 className="text-xs font-bold text-white font-sans">{selectedCase.speaker}</h4>
-                  <p className="text-[10px] text-slate-400 font-mono">{selectedCase.speakerTitle}</p>
+                  <h4 className="text-sm font-semibold text-[var(--vl-fg)]">{selectedCase.speaker}</h4>
+                  <p className="text-[11px] text-[var(--vl-muted)]">{selectedCase.speakerTitle}</p>
                 </div>
 
                 {/* Sound Wave Bars */}
@@ -479,7 +473,7 @@ ${selectedCase.segments.map(seg => `
             </div>
 
             {/* Playback Controls */}
-            <div className="p-3 bg-slate-950 flex items-center justify-between gap-2">
+            <div className="p-3 bg-[var(--vl-surface-2)] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setIsPlaying(!isPlaying)}
@@ -553,17 +547,17 @@ ${selectedCase.segments.map(seg => `
                 title={!isMuted ? 'Mute Broadcast Speech Voice' : 'Unmute Broadcast Speech Voice'}
               >
                 {!isMuted ? <Volume2 className="w-3 h-3 text-emerald-400 animate-pulse" /> : <VolumeX className="w-3 h-3 text-slate-400" />}
-                <span>{!isMuted ? 'Voice ON' : 'Muted'}</span>
+                <span>{!isMuted ? 'Audio on' : 'Muted'}</span>
               </button>
 
               {/* Natural Human Voice Gender Switcher */}
               {!isMuted && (
                 <button
                   onClick={() => setVoiceGender(voiceGender === 'male' ? 'female' : 'male')}
-                  className="px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 hover:text-white transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                  title="Switch between Natural Human News Anchor voices (Free Neural Engine)"
+                  className="px-2.5 py-1 rounded text-[11px] font-medium vl-btn-secondary border transition flex items-center gap-1.5 cursor-pointer"
+                  title="Switch between natural voice anchors"
                 >
-                  <span>{voiceGender === 'male' ? '🎙️ Human Male Anchor' : '🎙️ Human Female Anchor'}</span>
+                  <span>{voiceGender === 'male' ? 'Male anchor' : 'Female anchor'}</span>
                 </button>
               )}
             </div>
@@ -576,31 +570,30 @@ ${selectedCase.segments.map(seg => `
             <div className="flex items-center justify-between pb-2 border-b border-slate-800">
               <div className="flex items-center gap-1.5">
                 <Activity className="w-4 h-4 text-rose-400 animate-pulse" />
-                <h3 className="text-xs uppercase font-mono font-bold text-white">
-                  NLP Polygraph Speedometer
+                <h3 className="vl-display text-sm font-semibold text-[var(--vl-fg)]">
+                  Veracity meter
                 </h3>
               </div>
-              <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase ${
+              <span className={`text-[10px] px-2 py-0.5 rounded font-semibold uppercase ${
                 activeSegment.veracityScore >= 75
-                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
+                  ? 'vl-badge-ok'
                   : activeSegment.veracityScore >= 40
-                  ? 'bg-amber-950 text-amber-300 border border-amber-700'
-                  : 'bg-rose-950 text-rose-300 border border-rose-700'
+                  ? 'vl-badge-warn'
+                  : 'vl-badge-bad'
               }`}>
-                {activeSegment.verdict}
+                {activeSegment.verdict.replace(/_/g, ' ')}
               </span>
             </div>
 
             {/* Rotary Speedometer SVG Gauge */}
-            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col items-center justify-center relative shadow-inner">
+            <div className="vl-surface-2 p-4 rounded-xl flex flex-col items-center justify-center relative">
               <div className="relative w-52 h-28 flex items-center justify-center">
                 <svg viewBox="0 0 200 110" className="w-full h-full overflow-visible">
                   <defs>
                     <linearGradient id="polyArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#f43f5e" />
-                      <stop offset="35%" stopColor="#fb923c" />
-                      <stop offset="65%" stopColor="#facc15" />
-                      <stop offset="100%" stopColor="#10b981" />
+                      <stop offset="0%" stopColor="var(--vl-bad)" />
+                      <stop offset="50%" stopColor="var(--vl-warn)" />
+                      <stop offset="100%" stopColor="var(--vl-ok)" />
                     </linearGradient>
                   </defs>
 
@@ -608,7 +601,7 @@ ${selectedCase.segments.map(seg => `
                   <path
                     d="M 20 100 A 80 80 0 0 1 180 100"
                     fill="none"
-                    stroke="#1e293b"
+                    stroke="var(--vl-border)"
                     strokeWidth="12"
                     strokeLinecap="round"
                   />
@@ -628,30 +621,33 @@ ${selectedCase.segments.map(seg => `
 
                 {/* Rotating Needle */}
                 <div 
-                  className="absolute bottom-1 w-1 h-20 bg-gradient-to-t from-slate-200 to-rose-500 rounded-full origin-bottom transition-all duration-700 ease-out shadow-lg"
+                  className="absolute bottom-1 w-1 h-20 rounded-full origin-bottom transition-all duration-700 ease-out"
                   style={{
+                    backgroundColor: 'var(--vl-fg)',
                     transform: `rotate(${((activeSegment.veracityScore / 100) * 180) - 90}deg)`,
-                    boxShadow: '0 0 10px rgba(244, 63, 94, 0.9)'
                   }}
                 >
-                  <div className="w-2.5 h-2.5 rounded-full bg-white absolute -top-1 -left-0.5 shadow-md"></div>
+                  <div
+                    className="w-2.5 h-2.5 rounded-full absolute -top-1 -left-[3px]"
+                    style={{ backgroundColor: 'var(--vl-primary)' }}
+                  ></div>
                 </div>
 
                 {/* Hub */}
-                <div className="absolute bottom-0 w-5 h-5 rounded-full bg-slate-900 border-2 border-rose-400 flex items-center justify-center">
-                  <div className="w-1.5 h-1.5 rounded-full bg-rose-500"></div>
+                <div className="absolute bottom-0 w-5 h-5 rounded-full bg-[var(--vl-surface)] border-2 border-[var(--vl-primary)] flex items-center justify-center">
+                  <div className="w-1.5 h-1.5 rounded-full bg-[var(--vl-primary)]"></div>
                 </div>
               </div>
 
               {/* Digital Score */}
               <div className="text-center mt-1 space-y-0.5">
-                <div className="text-3xl font-black font-mono tracking-tight" style={{
-                  color: activeSegment.veracityScore >= 75 ? '#10b981' : activeSegment.veracityScore >= 40 ? '#facc15' : '#f43f5e'
+                <div className="text-3xl font-bold vl-display tracking-tight" style={{
+                  color: activeSegment.veracityScore >= 75 ? 'var(--vl-ok)' : activeSegment.veracityScore >= 40 ? 'var(--vl-warn)' : 'var(--vl-bad)'
                 }}>
                   {activeSegment.veracityScore}%
                 </div>
-                <div className="text-[10px] font-mono uppercase font-bold text-slate-300">
-                  {activeSegment.veracityScore >= 75 ? '🟢 EMPIRICALLY VERIFIED' : activeSegment.veracityScore >= 40 ? '🟡 CONTESTED / PIVOT' : '🔴 DECEPTION DETECTED'}
+                <div className="text-[11px] font-medium text-[var(--vl-muted)]">
+                  {activeSegment.veracityScore >= 75 ? 'Verified against record' : activeSegment.veracityScore >= 40 ? 'Contested / mixed' : 'Contradicted by record'}
                 </div>
               </div>
             </div>

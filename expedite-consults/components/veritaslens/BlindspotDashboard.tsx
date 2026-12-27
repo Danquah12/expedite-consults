@@ -101,34 +101,34 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
         </div>
       )}
 
-      {/* Hot Topics Viral Radar Quick-Launch Banner */}
+      {/* Hot Topics Quick-Launch Banner */}
       {onOpenHotTopics && (
-        <div 
+        <div
           onClick={onOpenHotTopics}
-          className="bg-gradient-to-r from-orange-950/80 via-slate-900 to-amber-950/80 border border-orange-600/70 hover:border-orange-500 rounded-xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-3 cursor-pointer group transition-all duration-200 hover:shadow-orange-500/10"
+          className="vl-surface rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 cursor-pointer group hover:border-[var(--vl-primary)] transition"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-orange-500/20 text-orange-400 border border-orange-500/40">
-              <Flame className="w-5 h-5 animate-pulse" />
+            <div className="p-2 rounded-lg vl-badge-neutral text-[var(--vl-primary)]">
+              <Flame className="w-4 h-4" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-bold uppercase text-orange-300">
-                  🔥 Viral Hot Topics Deep Unbiased Search:
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-semibold text-[var(--vl-fg)]">
+                  Hot Topics &amp; Unbiased Synthesis
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-950 border border-orange-800 text-orange-300 font-bold">
-                  What Everyone Is Discussing
+                <span className="text-[10px] px-2 py-0.5 rounded vl-badge-neutral font-medium">
+                  Active discussions
                 </span>
               </div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Explore unbiased forensic verdicts on <strong>AI Deepfakes</strong>, <strong>Universal Tariffs</strong>, <strong>Sanctuary Cities</strong>, <strong>Digital Privacy & Social Apps</strong>, and <strong>Student Loans</strong>.
+              <p className="text-xs text-[var(--vl-muted)] mt-0.5">
+                Compare undisputed records on AI Deepfakes, Universal Tariffs, Sanctuary Cities, Digital Privacy, and Student Loans.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono text-orange-400 font-bold group-hover:text-orange-300">
-            <span>Launch Unbiased Search Studio</span>
-            <span className="group-hover:translate-x-1 transition-transform">→</span>
+          <div className="flex items-center gap-1.5 text-xs text-[var(--vl-primary)] font-semibold">
+            <span>Open Hot Topics</span>
+            <span className="group-hover:translate-x-0.5 transition-transform">→</span>
           </div>
         </div>
       )}
@@ -165,17 +165,17 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
             </div>
           </div>
 
-          <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden mb-2.5 shadow-inner">
-            <div className="bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-500 h-full w-[71.4%] transition-all duration-500"></div>
+          <div className="w-full vl-surface-2 h-2.5 rounded-full overflow-hidden mb-2.5">
+            <div className="h-full w-[71.4%] transition-all duration-500" style={{ backgroundColor: 'var(--vl-primary)' }}></div>
           </div>
 
-          <p className="text-xs text-slate-400 leading-relaxed mb-2.5">
-            Measures the percentage of daily breaking news events exhibiting <strong className="text-slate-200 font-mono">≥ 70%</strong> asymmetric partisan coverage imbalance.
+          <p className="text-xs text-[var(--vl-muted)] leading-relaxed mb-2.5">
+            Measures the percentage of daily breaking news events exhibiting <strong className="text-[var(--vl-fg)]">≥ 70%</strong> asymmetric partisan coverage imbalance.
           </p>
 
-          <div className="flex items-center justify-between pt-1 text-[10px] font-mono text-amber-400 opacity-90 group-hover:opacity-100 transition">
-            <span>📊 View Polarization Breakdown</span>
-            <span className="group-hover:translate-x-1 transition-transform">→</span>
+          <div className="flex items-center justify-between pt-1 text-xs font-medium text-[var(--vl-primary)]">
+            <span>View polarization breakdown</span>
+            <span className="group-hover:translate-x-0.5 transition-transform">→</span>
           </div>
         </div>
 
@@ -243,11 +243,11 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
             </div>
           </div>
 
-          <div 
+          <div
             onClick={() => setIsArchiveModalOpen(true)}
-            className="flex items-center justify-between pt-1 text-[10px] font-mono text-cyan-400 cursor-pointer hover:underline"
+            className="flex items-center justify-between pt-1 text-xs font-medium text-[var(--vl-primary)] cursor-pointer hover:underline"
           >
-            <span>📁 Explore Multi-Year Archive (2020–2026)</span>
+            <span>Explore archive (2020–2026)</span>
             <span>→</span>
           </div>
         </div>
@@ -279,23 +279,23 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
         </div>
       </div>
 
-      {/* Prominent Echo Chamber Diet Banner */}
-      <div className="bg-gradient-to-r from-purple-950/80 via-slate-900 to-indigo-950/80 border border-purple-800/60 rounded-xl p-5 shadow-xl flex flex-wrap items-center justify-between gap-4">
+      {/* Echo Chamber Diet Banner */}
+      <div className="vl-surface rounded-xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-3 rounded-xl bg-purple-900/60 border border-purple-700 text-purple-300 text-xl shadow-inner">
-            🥗
+          <div className="p-2.5 rounded-lg vl-badge-neutral text-[var(--vl-primary)]">
+            <Compass className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-white">
-                Where Is Your News Diet? Test Your Personal Echo Chamber
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="vl-display text-base font-semibold text-[var(--vl-fg)]">
+                Check your news diet
               </h3>
-              <span className="px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-700 text-[10px] font-mono font-bold">
-                100% Free Citizen Tool
+              <span className="px-2 py-0.5 rounded vl-badge-neutral text-[10px] font-medium">
+                Reader tool
               </span>
             </div>
-            <p className="text-xs text-slate-300">
-              Select the 3–4 outlets you read to calculate your net bias exposure, blindspot risks, and get personalized recommendations.
+            <p className="text-xs text-[var(--vl-muted)]">
+              Select the 3–4 outlets you read most to review bias balance, blindspot exposure, and neutral wire alternatives.
             </p>
           </div>
         </div>
@@ -303,9 +303,9 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
         {onOpenDietCalculator && (
           <button
             onClick={onOpenDietCalculator}
-            className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-mono font-bold transition flex items-center gap-2 shadow-lg shadow-purple-600/30 cursor-pointer"
+            className="px-4 py-2 vl-btn-primary border rounded-lg text-xs font-semibold transition flex items-center gap-2 cursor-pointer"
           >
-            <span>Open Echo Chamber Diet Calculator</span>
+            <span>Open Diet Calculator</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         )}
@@ -342,7 +342,7 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
                 className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-mono text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span>{isSyncing ? 'Syncing 14 Feeds...' : '🔄 Sync Live News Feeds (Now)'}</span>
+                <span>{isSyncing ? 'Syncing 14 feeds...' : 'Sync live feeds'}</span>
               </button>
             )}
 
@@ -481,7 +481,7 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
                       title="Watch live broadcast speech with synchronized Polygraph & docket evidence"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-rose-400" />
-                      <span>🎥 Watch Video Polygraph</span>
+                      <span>Broadcast review</span>
                     </button>
                   )}
 
@@ -492,11 +492,11 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
                       e.stopPropagation();
                       setSyndicateCluster(cluster);
                     }}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white transition text-xs font-mono font-bold cursor-pointer shadow-lg shadow-blue-600/25"
-                    title="1-Click Broadcast & Share to LinkedIn, X, Facebook, and Newsletters"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg vl-btn-primary border transition text-xs font-semibold cursor-pointer"
+                    title="Share to LinkedIn, X, Facebook, and newsletters"
                   >
                     <Share2 className="w-3.5 h-3.5" />
-                    <span>📢 Share & Broadcast</span>
+                    <span>Share</span>
                   </button>
 
                   {/* Send Alert to Phone Button */}
@@ -506,17 +506,17 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
                       e.stopPropagation();
                       setMobileAlertCluster(cluster);
                     }}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-950/80 border border-emerald-700/80 text-emerald-300 hover:bg-emerald-900/90 transition text-xs font-mono font-bold cursor-pointer shadow-md"
-                    title="Send Instant Alert to Phone via SMS, WhatsApp, Telegram, or Push"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg vl-btn-secondary border transition text-xs font-medium cursor-pointer"
+                    title="Send alert to phone"
                   >
-                    <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>📱 Send to Phone</span>
+                    <Smartphone className="w-3.5 h-3.5 text-[var(--vl-primary)]" />
+                    <span>Phone alert</span>
                   </button>
 
                   {onSelectClusterForInvestigation && (
                     <button
                       onClick={() => onSelectClusterForInvestigation(cluster)}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition text-xs font-semibold cursor-pointer"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg vl-btn-secondary border transition text-xs font-medium cursor-pointer"
                     >
                       <span>Investigate</span>
                     </button>
@@ -531,10 +531,10 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
                   <span className="text-slate-400">Center Wire: {cluster.centerCoveragePct}%</span>
                   <span className="text-rose-400">Right Coverage: {cluster.rightCoveragePct}%</span>
                 </div>
-                <div className="w-full h-3 bg-slate-950 rounded-full overflow-hidden flex shadow-inner">
-                  <div style={{ width: `${cluster.leftCoveragePct}%` }} className="bg-blue-500 transition-all duration-300" title={`Left: ${cluster.leftCoveragePct}%`}></div>
-                  <div style={{ width: `${cluster.centerCoveragePct}%` }} className="bg-slate-400 transition-all duration-300" title={`Center: ${cluster.centerCoveragePct}%`}></div>
-                  <div style={{ width: `${cluster.rightCoveragePct}%` }} className="bg-rose-500 transition-all duration-300" title={`Right: ${cluster.rightCoveragePct}%`}></div>
+                <div className="w-full h-2.5 vl-surface-2 rounded-full overflow-hidden flex">
+                  <div style={{ width: `${cluster.leftCoveragePct}%` }} className="vl-bar-left transition-all duration-300" title={`Left: ${cluster.leftCoveragePct}%`}></div>
+                  <div style={{ width: `${cluster.centerCoveragePct}%` }} className="vl-bar-center transition-all duration-300" title={`Center: ${cluster.centerCoveragePct}%`}></div>
+                  <div style={{ width: `${cluster.rightCoveragePct}%` }} className="vl-bar-right transition-all duration-300" title={`Right: ${cluster.rightCoveragePct}%`}></div>
                 </div>
                 <div className="text-xs text-slate-300 flex items-start gap-1.5 pt-1.5 leading-relaxed">
                   <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
@@ -556,11 +556,8 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
                       className="bg-slate-900/90 hover:bg-slate-900 p-3.5 rounded-xl border border-slate-800 hover:border-cyan-500/80 transition-all duration-200 flex flex-col justify-between space-y-3 shadow-md hover:shadow-xl hover:shadow-cyan-500/10 cursor-pointer group relative overflow-hidden"
                       title="Click to view complete executive summary & forensic spin analysis"
                     >
-                      {/* Subtle hover indicator */}
-                      <div className="absolute top-0 right-0 w-16 h-16 bg-cyan-500/5 group-hover:bg-cyan-500/15 rounded-bl-full transition-all pointer-events-none"></div>
-
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center justify-between gap-2 mb-1">
                           <span className={`text-[10px] font-bold uppercase font-mono px-2 py-0.5 rounded ${
                             art.biasAlignment === 'Left' || art.biasAlignment === 'Lean_Left'
                               ? 'bg-blue-950 text-blue-300 border border-blue-800'
@@ -570,7 +567,7 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
                           }`}>
                             {art.outletName} ({art.biasAlignment})
                           </span>
-                          <span className="text-[10px] font-mono text-cyan-400 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800 group-hover:border-cyan-500/40 transition">
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded vl-badge-neutral shrink-0">
                             Spin: {(art.lexicalLoad * 100).toFixed(0)}%
                           </span>
                         </div>
@@ -603,9 +600,9 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
                         })()}
                       </div>
 
-                      <div className="flex items-center justify-between pt-1 text-[10px] font-mono text-cyan-400 opacity-80 group-hover:opacity-100 transition">
-                        <span>🔍 Click to Read Summary</span>
-                        <span className="group-hover:translate-x-1 transition-transform">→</span>
+                      <div className="flex items-center justify-between pt-1 text-[11px] font-medium text-[var(--vl-primary)]">
+                        <span>Read summary</span>
+                        <span className="group-hover:translate-x-0.5 transition-transform">→</span>
                       </div>
                     </div>
                   ))}

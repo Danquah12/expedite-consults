@@ -130,11 +130,11 @@ export const KafkaPipelineSimulator: React.FC<KafkaPipelineSimulatorProps> = ({
       setDlqRecords(prev => prev.map(d => d.id === rec.id ? { ...d, resolved: true, replayedAt: new Date().toISOString() } : d));
       setReplayingId(null);
       
-      let successText = `✅ Message ${rec.messageId} successfully sanitized and replayed into claims.replay!`;
+      let successText = `Message ${rec.messageId} sanitized and replayed into claims.replay.`;
       if (isTokenOverflow) {
-        successText = `✅ TOKEN OVERFLOW RESOLVED: Message ${rec.messageId} (35-page PDF) partitioned into 8 semantic chunks (1,500 tokens/chunk). 18 claims extracted and replayed into claims.replay!`;
+        successText = `Token overflow resolved: Message ${rec.messageId} (35-page PDF) partitioned into 8 semantic chunks (1,500 tokens/chunk). 18 claims extracted and replayed into claims.replay.`;
       } else if (isJsonError) {
-        successText = `✅ JSON PARSE ERROR RESOLVED: Message ${rec.messageId} markdown code blocks stripped, validated against ClaimExtractionSchema, and successfully replayed into claims.replay!`;
+        successText = `JSON parse error resolved: Message ${rec.messageId} markdown code blocks stripped, validated against ClaimExtractionSchema, and replayed into claims.replay.`;
       }
       
       setReplaySuccessAlert(successText);
@@ -260,7 +260,7 @@ export const KafkaPipelineSimulator: React.FC<KafkaPipelineSimulatorProps> = ({
                 className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-mono text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>⚡ Replay & Resolve All ({activeDlqCount})</span>
+                <span>Replay &amp; resolve all ({activeDlqCount})</span>
               </button>
             )}
 

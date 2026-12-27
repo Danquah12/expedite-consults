@@ -54,47 +54,47 @@ export const MobileAlertModal: React.FC<MobileAlertModalProps> = ({
   const originalSourceUrl = primaryArticle?.url || cluster?.groundTruthUrl || portalUrl;
 
   // 1. Format SMS / Text Message Copy (Concise for phone screens with actual source)
-  const smsCopy = `🚨 VERITASLENS BREAKING ALERT
+  const smsCopy = `VERITASLENS BREAKING ALERT
 
-📰 "${headline.slice(0, 100)}"
+"${headline.slice(0, 100)}"
 
-📊 Coverage: Left ${leftPct}% | Right ${rightPct}%
+Coverage: Left ${leftPct}% | Right ${rightPct}%
 
-🏛️ Unspun Fact (${cluster?.rawWireSource || 'Wire'}):
+Unspun Fact (${cluster?.rawWireSource || 'Wire'}):
 ${unspunFact.slice(0, 110)}...
 
-📰 Original Source: ${originalSourceOutlet}
-🔗 Read Original: ${originalSourceUrl}
-🏛️ Docket: ${docketSource}`;
+Original Source: ${originalSourceOutlet}
+Read Original: ${originalSourceUrl}
+Docket: ${docketSource}`;
 
   // 2. Format WhatsApp Rich Mobile Message (with bold and actual source links)
-  const whatsappCopy = `*🚨 VERITASLENS MOBILE NEWS ALERT*
+  const whatsappCopy = `*VERITASLENS MOBILE NEWS ALERT*
 *Story:* "${headline}"
 
-*📊 Partisan Coverage Asymmetry:*
+*Partisan Coverage Asymmetry:*
 • Left Media: ${leftPct}%
 • Center Neutral: ${centerPct}%
 • Right Media: ${rightPct}%
 
-*🏛️ Unspun Wire Facts (${cluster?.rawWireSource || 'Reuters/AP'}):*
+*Unspun Wire Facts (${cluster?.rawWireSource || 'Reuters/AP'}):*
 _${unspunFact}_
 
-*📰 Original News Source:* ${originalSourceOutlet}
-*🔗 Read Original Article:* ${originalSourceUrl}
+*Original News Source:* ${originalSourceOutlet}
+*Read Original Article:* ${originalSourceUrl}
 
-*🔍 Official Ground Truth Docket:*
+*Official Ground Truth Docket:*
 ${docketSource}
 ${cluster?.groundTruthUrl || originalSourceUrl}`;
 
   // 3. Format Telegram Message
-  const telegramCopy = `🚨 *VERITASLENS INTEL ALERT*
-📰 *${headline}*
+  const telegramCopy = `*VERITASLENS INTEL ALERT*
+*${headline}*
 
-📊 *Coverage:* Left ${leftPct}% | Center ${centerPct}% | Right ${rightPct}%
-🏛️ *Unspun Fact:* ${unspunFact}
-📰 *Original Source:* ${originalSourceOutlet}
-🔗 *Read Source:* ${originalSourceUrl}
-🔍 *Docket:* ${docketSource}`;
+*Coverage:* Left ${leftPct}% | Center ${centerPct}% | Right ${rightPct}%
+*Unspun Fact:* ${unspunFact}
+*Original Source:* ${originalSourceOutlet}
+*Read Source:* ${originalSourceUrl}
+*Docket:* ${docketSource}`;
 
   const currentMessage = 
     selectedChannel === 'whatsapp' ? whatsappCopy :
@@ -157,11 +157,11 @@ ${cluster?.groundTruthUrl || originalSourceUrl}`;
     try {
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
-        new Notification('🚨 VeritasLens Breaking Mobile Alert', {
+        new Notification('VeritasLens Breaking Mobile Alert', {
           body: `"${headline.slice(0, 80)}..." - Bias Asymmetry: ${leftPct}% Left vs ${rightPct}% Right.`,
           icon: '/hero.png'
         });
-        setPushStatus('✅ Mobile Push Notifications enabled! Test notification sent to your screen.');
+        setPushStatus('Mobile push notifications enabled. Test notification sent to your screen.');
       } else {
         setPushStatus('Push notification permission was denied in browser settings.');
       }
@@ -214,7 +214,7 @@ ${cluster?.groundTruthUrl || originalSourceUrl}`;
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>💬 SMS / Text Msg</span>
+            <span>SMS / Text</span>
           </button>
 
           <button
@@ -225,7 +225,7 @@ ${cluster?.groundTruthUrl || originalSourceUrl}`;
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>🟢 WhatsApp Alert</span>
+            <span>WhatsApp</span>
           </button>
 
           <button
@@ -236,7 +236,7 @@ ${cluster?.groundTruthUrl || originalSourceUrl}`;
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>✈️ Telegram</span>
+            <span>Telegram</span>
           </button>
 
           <button
@@ -247,7 +247,7 @@ ${cluster?.groundTruthUrl || originalSourceUrl}`;
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            <span>🔔 Mobile Push</span>
+            <span>Mobile Push</span>
           </button>
         </div>
 
@@ -295,7 +295,7 @@ ${cluster?.groundTruthUrl || originalSourceUrl}`;
           {/* Live Mobile Message Preview */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-              <span>📱 Formatted Mobile Alert Message:</span>
+              <span>Formatted mobile alert message:</span>
               <span className="text-[10px] text-emerald-400">Ready for Instant Dispatch</span>
             </div>
             <textarea
@@ -321,7 +321,7 @@ ${cluster?.groundTruthUrl || originalSourceUrl}`;
             className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono font-bold transition flex items-center gap-2 cursor-pointer border border-slate-700"
           >
             {copiedSuccess ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-slate-400" />}
-            <span>{copiedSuccess ? '✅ Copied to Clipboard!' : 'Copy Alert Text'}</span>
+            <span>{copiedSuccess ? 'Copied to clipboard' : 'Copy alert text'}</span>
           </button>
 
           {selectedChannel !== 'push' && (
@@ -337,9 +337,9 @@ ${cluster?.groundTruthUrl || originalSourceUrl}`;
             >
               <Send className="w-4 h-4" />
               <span>
-                {selectedChannel === 'sms' ? '💬 1-Click Send SMS to Phone' :
-                 selectedChannel === 'whatsapp' ? '🟢 1-Click Send via WhatsApp' :
-                 '✈️ 1-Click Send to Telegram'}
+                {selectedChannel === 'sms' ? 'Send SMS to phone' :
+                 selectedChannel === 'whatsapp' ? 'Send via WhatsApp' :
+                 'Send to Telegram'}
               </span>
               <ExternalLink className="w-3.5 h-3.5" />
             </button>

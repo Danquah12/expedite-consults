@@ -330,7 +330,7 @@ export const HotTopicsRadar: React.FC<HotTopicsRadarProps> = ({
       }));
       const now = new Date();
       setLastRefreshedAt(now);
-      setRefreshNotice(`✅ Ingested latest viral discussions across 14 Left, Center & Right newsrooms! Next auto-sync in 1 hr.`);
+      setRefreshNotice(`Ingested latest discussions across 14 Left, Center & Right newsrooms. Next auto-sync in 1 hr.`);
       setTimeout(() => setRefreshNotice(null), 6000);
     } catch (e) {
       console.warn(e);
@@ -361,23 +361,23 @@ export const HotTopicsRadar: React.FC<HotTopicsRadarProps> = ({
 
   const handleCopyVerdict = () => {
     if (!activeTopic) return;
-    const textToCopy = `🔥 [VeritasLens Hot Topic Unbiased Synthesis]
+    const textToCopy = `[VeritasLens Hot Topic Unbiased Synthesis]
 Topic: "${activeTopic.topicTitle}"
 Category: ${activeTopic.category}
 Viral Heat: ${activeTopic.viralIndex}/100 | Polarization: ${activeTopic.polarizationScore}/100
 
-🏛️ UNDISPUTED EMPIRICAL FACTS:
+UNDISPUTED EMPIRICAL FACTS:
 ${(activeTopic.undisputedFacts || []).map((f, i) => `${i + 1}. ${f}`).join('\n')}
 
-🔵 LEFT / PROGRESSIVE EMPHASES:
+LEFT / PROGRESSIVE EMPHASES:
 • Argument: ${activeTopic.leftNarrative?.coreArgument}
 • Blindspot Omission: ${activeTopic.leftNarrative?.blindspotOmission}
 
-🔴 RIGHT / CONSERVATIVE EMPHASES:
+RIGHT / CONSERVATIVE EMPHASES:
 • Argument: ${activeTopic.rightNarrative?.coreArgument}
 • Blindspot Omission: ${activeTopic.rightNarrative?.blindspotOmission}
 
-⚖️ UNBIASED VERDICT:
+UNBIASED VERDICT:
 ${activeTopic.unbiasedVerdict}
 
 PRIMARY SOURCE DOCKETS:
@@ -413,64 +413,55 @@ Live VeritasLens Intelligence: https://portal.expediteconsults.com/veritaslens`;
         </div>
       )}
 
-      {/* Top Banner: What Everyone is Discussing & Unbiased Deep Search */}
-      <div className="bg-gradient-to-r from-orange-950/80 via-slate-900 to-rose-950/80 border border-orange-700/60 rounded-2xl p-6 shadow-xl relative overflow-hidden">
-        <div className="absolute -right-12 -top-12 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
+      {/* Top Banner */}
+      <div className="vl-surface rounded-2xl p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--vl-border)]">
           <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-orange-500 via-rose-600 to-amber-500 flex items-center justify-center shadow-lg shadow-orange-500/25 border border-orange-400/40">
-              <Flame className="w-6 h-6 text-white animate-pulse" />
+            <div className="h-10 w-10 rounded-lg vl-badge-neutral flex items-center justify-center shrink-0">
+              <Flame className="w-5 h-5 text-[var(--vl-primary)]" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-black text-white tracking-tight">
-                  Hot Topics & Deep Unbiased Search Studio
-                </h2>
-                <span className="text-[10px] uppercase font-mono px-2.5 py-0.5 rounded bg-orange-950 border border-orange-800 text-orange-300 font-bold">
-                  Viral Pulse v2.6
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Multi-source forensic search across Left, Center, and Right media ecosystems to uncover the undisputed empirical facts behind what everyone is discussing.
+              <h2 className="vl-display text-xl font-semibold text-[var(--vl-fg)] tracking-tight">
+                Hot Topics &amp; Unbiased Synthesis
+              </h2>
+              <p className="text-xs text-[var(--vl-muted)] mt-0.5">
+                Compare Left, Center, and Right framing alongside primary records to isolate undisputed facts.
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Live 1-Hour Auto-Sync Badge */}
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-orange-950/80 border border-orange-700/80 text-orange-300 text-xs font-mono font-bold shadow-sm">
-              <span className="w-2 h-2 rounded-full bg-orange-400 animate-ping" />
-              <span>LIVE 1h Auto-Sync:</span>
-              <span className="text-orange-200">{formattedRefreshTime}</span>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full vl-badge-neutral text-xs font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--vl-ok)] inline-block" />
+              <span>Synced:</span>
+              <span className="vl-mono">{formattedRefreshTime}</span>
             </div>
 
-            {/* Manual Refresh Button */}
             <button
               onClick={handleRefreshHotTopics}
               disabled={isRefreshing}
-              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              title="Force Instant Re-Sync of Viral Hot Topics"
+              className="px-3 py-1.5 vl-btn-secondary border rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Refresh topics"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
               <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
             </button>
 
             <button
               onClick={handleCopyVerdict}
-              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="px-3 py-1.5 vl-btn-secondary border rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer"
             >
-              {copiedSuccess ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
-              <span>{copiedSuccess ? 'Copied!' : 'Copy Dossier (.TXT)'}</span>
+              {copiedSuccess ? <Check className="w-3.5 h-3.5 text-[var(--vl-ok)]" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedSuccess ? 'Copied' : 'Copy summary'}</span>
             </button>
 
             <button
               onClick={() => setIsMobileAlertOpen(true)}
-              className="px-3 py-1.5 bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-700/80 text-emerald-300 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-              title="Send this Hot Topic Unbiased Verdict to Phone via SMS or WhatsApp"
+              className="px-3 py-1.5 vl-btn-secondary border rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer"
+              title="Send alert to phone"
             >
-              <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
-              <span>📱 Send to Phone</span>
+              <Smartphone className="w-3.5 h-3.5 text-[var(--vl-primary)]" />
+              <span>Send to phone</span>
             </button>
           </div>
         </div>
@@ -669,7 +660,7 @@ Live VeritasLens Intelligence: https://portal.expediteconsults.com/veritaslens`;
               </div>
 
               <div className="bg-blue-950/50 p-2.5 rounded-lg border border-blue-800/60 text-[11px] text-blue-200 leading-relaxed">
-                <strong className="text-blue-300 font-mono block mb-0.5">⚠️ Left Blindspot Omission:</strong>
+                <strong className="text-blue-300 font-semibold block mb-0.5">Left blindspot omission:</strong>
                 {activeTopic?.leftNarrative?.blindspotOmission}
               </div>
             </div>
@@ -704,24 +695,24 @@ Live VeritasLens Intelligence: https://portal.expediteconsults.com/veritaslens`;
               </div>
 
               <div className="bg-rose-950/50 p-2.5 rounded-lg border border-rose-800/60 text-[11px] text-rose-200 leading-relaxed">
-                <strong className="text-rose-300 font-mono block mb-0.5">⚠️ Right Blindspot Omission:</strong>
+                <strong className="text-rose-300 font-semibold block mb-0.5">Right blindspot omission:</strong>
                 {activeTopic?.rightNarrative?.blindspotOmission}
               </div>
             </div>
           </div>
 
           {/* Section 3: VeritasLens Unbiased Verdict */}
-          <div className="bg-gradient-to-r from-purple-950/60 via-slate-950 to-indigo-950/60 border border-purple-700/80 rounded-xl p-4 space-y-2">
+          <div className="vl-surface-2 rounded-xl p-4 space-y-2 border-l-4" style={{ borderLeftColor: 'var(--vl-primary)' }}>
             <div className="flex items-center justify-between">
-              <span className="text-xs uppercase font-mono font-bold text-purple-300 flex items-center gap-1.5">
-                <Scale className="w-4 h-4 text-purple-400" />
-                3. VeritasLens Unbiased Forensic Verdict
+              <span className="text-xs font-semibold text-[var(--vl-primary)] flex items-center gap-1.5">
+                <Scale className="w-4 h-4" />
+                3. VeritasLens editorial verdict
               </span>
-              <span className="text-[10px] font-mono text-cyan-300 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">
-                0% Spin Index
+              <span className="text-[11px] vl-badge-neutral px-2 py-0.5 rounded">
+                Neutral synthesis
               </span>
             </div>
-            <p className="text-xs text-slate-200 leading-relaxed font-sans font-medium">
+            <p className="text-sm text-[var(--vl-fg)] leading-relaxed">
               {activeTopic?.unbiasedVerdict}
             </p>
           </div>

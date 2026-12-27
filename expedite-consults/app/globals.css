@@ -108,6 +108,29 @@
 	--sidebar-accent-foreground: oklch(0.21 0.006 285.885);
 	--sidebar-border: oklch(0.92 0.004 286.32);
 	--sidebar-ring: oklch(0.623 0.214 259.815);
+
+	/* Shared VeritasLens component fallback tokens (keeps /truth-platform dark & legible) */
+	--vl-bg: #0f1520;
+	--vl-surface: #1a2333;
+	--vl-surface-2: #141c2a;
+	--vl-fg: #f8fafc;
+	--vl-muted: #cbd5e1;
+	--vl-primary: #eab982;
+	--vl-primary-fg: #140f0a;
+	--vl-primary-soft: rgba(234, 185, 130, 0.14);
+	--vl-border: #3a4760;
+	--vl-ok: #86cfa8;
+	--vl-ok-bg: #152922;
+	--vl-ok-border: #284d3f;
+	--vl-warn: #e5be7a;
+	--vl-warn-bg: #2a2315;
+	--vl-warn-border: #4d3e23;
+	--vl-bad: #e2948a;
+	--vl-bad-bg: #2d1919;
+	--vl-bad-border: #542d2b;
+	--vl-left: #6b93c2;
+	--vl-center: #94a3b8;
+	--vl-right: #c97867;
 }
 
 .dark {

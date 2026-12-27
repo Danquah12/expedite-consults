@@ -47,13 +47,32 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
   });
 
   const NODE_COLORS: Record<string, { fill: string; border: string; text: string; bg: string }> = {
-    Article: { fill: '#1e293b', border: '#475569', text: '#cbd5e1', bg: 'bg-slate-800' },
-    Claim: { fill: '#3b0764', border: '#a855f7', text: '#f3e8ff', bg: 'bg-purple-950' },
-    Entity: { fill: '#082f49', border: '#0ea5e9', text: '#e0f2fe', bg: 'bg-sky-950' },
-    Evidence: { fill: '#064e3b', border: '#10b981', text: '#d1fae5', bg: 'bg-emerald-950' },
-    Model: { fill: '#312e81', border: '#6366f1', text: '#e0e7ff', bg: 'bg-indigo-950' },
-    Reviewer: { fill: '#451a03', border: '#f59e0b', text: '#fef3c7', bg: 'bg-amber-950' }
+    Article: { fill: 'var(--vl-surface)', border: 'var(--vl-border)', text: 'var(--vl-fg)', bg: 'vl-badge-neutral' },
+    Claim: { fill: 'var(--vl-primary-soft)', border: 'var(--vl-primary)', text: 'var(--vl-primary)', bg: 'vl-badge-neutral' },
+    Entity: { fill: 'var(--vl-surface-2)', border: 'var(--vl-left)', text: 'var(--vl-left)', bg: 'vl-badge-neutral' },
+    Evidence: { fill: 'var(--vl-ok-bg)', border: 'var(--vl-ok)', text: 'var(--vl-ok)', bg: 'vl-badge-ok' },
+    Model: { fill: 'var(--vl-surface-2)', border: 'var(--vl-center)', text: 'var(--vl-fg)', bg: 'vl-badge-neutral' },
+    Reviewer: { fill: 'var(--vl-warn-bg)', border: 'var(--vl-warn)', text: 'var(--vl-warn)', bg: 'vl-badge-warn' },
+    StoryCluster: { fill: 'var(--vl-surface-2)', border: 'var(--vl-right)', text: 'var(--vl-right)', bg: 'vl-badge-neutral' }
   };
+
+  // Assign deterministic non-overlapping positions to dynamically synced nodes lacking x/y
+  const extraNodes = nodes.filter(n => typeof n.x !== 'number' || typeof n.y !== 'number');
+  const layoutById = new Map<string, { x: number; y: number }>();
+  nodes.forEach(n => {
+    if (typeof n.x === 'number' && typeof n.y === 'number') {
+      layoutById.set(n.id, { x: n.x, y: n.y });
+    }
+  });
+  extraNodes.forEach((n, idx) => {
+    const col = Math.floor(idx / 4);
+    const row = idx % 4;
+    const x = 790 + col * 145;
+    const y = 70 + row * 95;
+    layoutById.set(n.id, { x, y });
+  });
+  const numExtraCols = Math.ceil(extraNodes.length / 4);
+  const viewBoxWidth = numExtraCols > 0 ? 790 + (numExtraCols - 1) * 145 + 110 : 740;
 
   return (
     <div className="space-y-6">
@@ -110,48 +129,52 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
             </div>
 
             {/* SVG Visualizer */}
-            <div className="w-full h-[400px] relative border border-slate-900 rounded-lg overflow-hidden bg-radial from-slate-900 to-slate-950">
-              <svg className="w-full h-full">
+            <div className="w-full h-[400px] relative border border-[var(--vl-border)] rounded-lg overflow-hidden bg-[var(--vl-surface)]">
+              <svg viewBox={`0 0 ${viewBoxWidth} 430`} className="w-full h-full" preserveAspectRatio="xMidYMid meet">
                 <defs>
                   <marker
                     id="arrowhead"
                     markerWidth="8"
                     markerHeight="6"
-                    refX="20"
+                    refX="22"
                     refY="3"
                     orient="auto"
                   >
-                    <polygon points="0 0, 8 3, 0 6" fill="#64748b" />
+                    <polygon points="0 0, 8 3, 0 6" fill="var(--vl-muted)" />
                   </marker>
                 </defs>
 
                 {/* Edges */}
                 {edges.map(edge => {
-                  const src = nodes.find(n => n.id === edge.source);
-                  const tgt = nodes.find(n => n.id === edge.target);
-                  if (!src || !tgt) return null;
+                  const srcPos = layoutById.get(edge.source);
+                  const tgtPos = layoutById.get(edge.target);
+                  if (!srcPos || !tgtPos) return null;
+                  const relationLabel = edge.relation || (edge as any).relationship || '';
 
                   return (
                     <g key={edge.id}>
                       <line
-                        x1={src.x || 100}
-                        y1={src.y || 100}
-                        x2={tgt.x || 200}
-                        y2={tgt.y || 200}
-                        stroke={edge.relation.includes('CONTRADICT') ? '#f43f5e' : edge.relation.includes('SUPPORT') ? '#10b981' : '#475569'}
+                        x1={srcPos.x}
+                        y1={srcPos.y}
+                        x2={tgtPos.x}
+                        y2={tgtPos.y}
+                        stroke={relationLabel.includes('CONTRADICT') ? 'var(--vl-bad)' : relationLabel.includes('SUPPORT') ? 'var(--vl-ok)' : 'var(--vl-border)'}
                         strokeWidth="1.5"
-                        strokeDasharray={edge.relation.includes('EXTRACTED') ? '4 2' : 'none'}
+                        strokeDasharray={relationLabel.includes('EXTRACTED') ? '4 2' : 'none'}
                         markerEnd="url(#arrowhead)"
                       />
                       <text
-                        x={((src.x || 100) + (tgt.x || 200)) / 2}
-                        y={((src.y || 100) + (tgt.y || 200)) / 2 - 4}
-                        fill="#94a3b8"
+                        x={(srcPos.x + tgtPos.x) / 2}
+                        y={(srcPos.y + tgtPos.y) / 2 - 4}
+                        fill="var(--vl-muted)"
+                        stroke="var(--vl-surface)"
+                        strokeWidth="4"
+                        paintOrder="stroke"
                         fontSize="9"
-                        fontFamily="monospace"
+                        fontFamily="sans-serif"
                         textAnchor="middle"
                       >
-                        {edge.relation}
+                        {relationLabel}
                       </text>
                     </g>
                   );
@@ -161,18 +184,19 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
                 {filteredNodes.map(node => {
                   const style = NODE_COLORS[node.type] || NODE_COLORS.Article;
                   const isSelected = node.id === selectedNodeId;
+                  const pos = layoutById.get(node.id) || { x: 150, y: 150 };
 
                   return (
                     <g
                       key={node.id}
-                      transform={`translate(${node.x || 150}, ${node.y || 150})`}
+                      transform={`translate(${pos.x}, ${pos.y})`}
                       onClick={() => setSelectedNodeId(node.id)}
                       className="cursor-pointer group"
                     >
                       <circle
                         r={isSelected ? 26 : 22}
                         fill={style.fill}
-                        stroke={isSelected ? '#38bdf8' : style.border}
+                        stroke={isSelected ? 'var(--vl-primary)' : style.border}
                         strokeWidth={isSelected ? 3 : 1.5}
                         className="transition-all duration-200"
                       />
@@ -188,12 +212,15 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
                         {node.type.slice(0, 3)}
                       </text>
                       <text
-                        y="34"
+                        y="36"
                         textAnchor="middle"
-                        fill="#e2e8f0"
+                        fill="var(--vl-fg)"
+                        stroke="var(--vl-surface)"
+                        strokeWidth="4"
+                        paintOrder="stroke"
                         fontSize="10"
                         fontFamily="sans-serif"
-                        className="pointer-events-none select-none drop-shadow"
+                        className="pointer-events-none select-none"
                       >
                         {node.label.length > 20 ? node.label.slice(0, 18) + '...' : node.label}
                       </text>
@@ -231,7 +258,7 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
             <div className="space-y-2">
               <div className="text-xs uppercase font-mono text-slate-400 font-bold">Metadata Properties:</div>
               <div className="bg-slate-900 p-3 rounded-lg border border-slate-800 font-mono text-xs text-slate-300 space-y-1">
-                {Object.entries(selectedNode.properties).map(([k, v]) => (
+                {Object.entries(selectedNode.properties || { details: (selectedNode as any).details || 'Synced live story cluster' }).map(([k, v]) => (
                   <div key={k} className="flex justify-between">
                     <span className="text-slate-500">{k}:</span>
                     <span className="text-cyan-300 font-bold">{String(v)}</span>
