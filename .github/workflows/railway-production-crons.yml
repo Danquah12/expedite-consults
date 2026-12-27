@@ -1,0 +1,89 @@
+name: Railway Production Crons
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+    - cron: '0 * * * *'
+    - cron: '0 6 * * *'
+    - cron: '0 7 * * *'
+    - cron: '0 8 * * *'
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'Which cron group to run (all, every15, hourly, daily06, daily07, daily08, daily11)'
+        required: false
+        default: 'all'
+
+jobs:
+  every-15-min:
+    if: github.event.schedule == '*/15 * * * *' || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'every15'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: VeritasLens Sync (expedite-consults)
+        run: |
+          curl -fsSL -m 60 -H "User-Agent: Railway-GitHub-Cron/1.0" \
+            "https://expedite-consults-production.up.railway.app/api/veritaslens/sync" || true
+      - name: ConnectIn Continuous Video Sync (conectln.com)
+        run: |
+          curl -fsSL -m 60 -H "User-Agent: Railway-GitHub-Cron/1.0" \
+            "https://www.conectln.com/api/connectin/cron/continuous-video-sync" || true
+
+  hourly:
+    if: github.event.schedule == '0 * * * *' || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'hourly'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: DSTRIKE Assistant Tasks (dstrike.app)
+        env:
+          CRON_SECRET: ${{ secrets.DSTRIKE_CRON_SECRET }}
+        run: |
+          curl -fsSL -m 90 -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://www.dstrike.app/api/v2/assistant/cron/run-tasks" || true
+
+  daily-06-utc:
+    if: github.event.schedule == '0 6 * * *' || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'daily06'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: ConnectIn Daily Video Sync (conectln.com)
+        run: |
+          curl -fsSL -m 90 -H "User-Agent: Railway-GitHub-Cron/1.0" \
+            "https://www.conectln.com/api/connectin/cron/daily-video-sync" || true
+      - name: DSTRIKE NDKRS Revalidate (dstrike.app)
+        env:
+          CRON_SECRET: ${{ secrets.DSTRIKE_CRON_SECRET }}
+        run: |
+          curl -fsSL -m 90 -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://www.dstrike.app/api/v2/ndkrs/cron/revalidate" || true
+
+  daily-07-utc:
+    if: github.event.schedule == '0 7 * * *' || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'daily07'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: DSTRIKE DoD-IC Drift Check (dstrike.app)
+        env:
+          CRON_SECRET: ${{ secrets.DSTRIKE_CRON_SECRET }}
+        run: |
+          curl -fsSL -m 90 -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://www.dstrike.app/api/v2/dod-ic/cron/drift-check" || true
+
+  daily-08-utc:
+    if: github.event.schedule == '0 8 * * *' || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'daily08'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: DSTRIKE Knowledge Ingest (dstrike.app)
+        env:
+          CRON_SECRET: ${{ secrets.DSTRIKE_CRON_SECRET }}
+        run: |
+          curl -fsSL -m 120 -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://www.dstrike.app/api/noctis/knowledge/ingest?cron=1" || true
+
+  daily-11-utc:
+    if: github.event.schedule == '0 11 * * *' || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'daily11'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: DSTRIKE Daily Challenge (dstrike.app)
+        env:
+          CRON_SECRET: ${{ secrets.DSTRIKE_CRON_SECRET }}
+        run: |
+          curl -fsSL -m 90 -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://www.dstrike.app/api/noctis?daily_challenge=1" || true

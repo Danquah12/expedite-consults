@@ -369,7 +369,7 @@ export default function EcosystemLaunchpad() {
                   <span>Local :9000</span>
                 </a>
                 <a
-                  href="https://ecosystem-launchpad.vercel.app"
+                  href="https://expedite-consults-production.up.railway.app/launchpad"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all flex items-center gap-1"
@@ -418,7 +418,7 @@ export default function EcosystemLaunchpad() {
                   <span>Local :9011</span>
                 </a>
                 <a
-                  href="https://11-dast-security-platform.vercel.app/app/?standalone=1"
+                  href="https://trepath.com/app/?standalone=1"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all flex items-center gap-1"
@@ -516,7 +516,7 @@ export default function EcosystemLaunchpad() {
                   <span className="truncate">portal.expediteconsults.com</span>
                 </a>
                 <a
-                  href="https://sphera-portal-kwesi-asiedus-projects.vercel.app/"
+                  href="https://www.conectln.com/"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all flex items-center gap-1"
@@ -600,7 +600,7 @@ export default function EcosystemLaunchpad() {
 
               <div className="pt-3 border-t border-slate-800/80 mt-4 flex items-center gap-2">
                 <a
-                  href="https://05-sast-platform.vercel.app/validation-engine"
+                  href="https://xtrike-sast-web-production.up.railway.app/validation-engine"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-500 hover:bg-blue-400 text-slate-950 transition-all flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(122,162,247,0.3)]"
@@ -610,7 +610,7 @@ export default function EcosystemLaunchpad() {
                   <span>Proof Studio</span>
                 </a>
                 <a
-                  href="https://05-sast-platform.vercel.app/dashboard"
+                  href="https://xtrike-sast-web-production.up.railway.app/dashboard"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all flex items-center gap-1"

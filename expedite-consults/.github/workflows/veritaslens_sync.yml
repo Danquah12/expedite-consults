@@ -12,5 +12,5 @@ jobs:
     steps:
       - name: Ping VeritasLens Production Sync API
         run: |
-          curl -X GET "https://expedite-consults.vercel.app/api/veritaslens/sync" \
+          curl -X GET "https://expedite-consults-production.up.railway.app/api/veritaslens/sync" \
             -H "User-Agent: VeritasLens-GitHub-Cron/2.4"
