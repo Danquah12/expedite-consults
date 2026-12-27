@@ -468,7 +468,7 @@ async function handler(req, res) {
       }
       if (action === 'eats_catalog') {
         res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
+        res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=1800');
         const h = req.headers || {};
         const safeHdr = (v) => { try { return decodeURIComponent(String(v || '').trim()); } catch (_) { return String(v || '').trim(); } };
         const out = await listEatKitchens({
@@ -485,7 +485,7 @@ async function handler(req, res) {
       }
       if (action === 'local_places') {
         res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
+        res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=1800');
         const h = req.headers || {};
         const safeHdr = (v) => { try { return decodeURIComponent(String(v || '').trim()); } catch (_) { return String(v || '').trim(); } };
         const out = await discoverLocalPlaces({
