@@ -102,6 +102,7 @@ interface VeritasHeaderProps {
   isGhanaMode?: boolean;
   polarizationIndex?: number;
   liveFeedSummary?: string;
+  scheduledAlertsCount?: number;
 }
 
 export const VeritasHeader: React.FC<VeritasHeaderProps> = ({
@@ -116,6 +117,7 @@ export const VeritasHeader: React.FC<VeritasHeaderProps> = ({
   isGhanaMode = false,
   polarizationIndex = 0,
   liveFeedSummary,
+  scheduledAlertsCount = 0,
 }) => {
   const [timeString, setTimeString] = useState<string>('');
   const [formattedSyncTime, setFormattedSyncTime] = useState<string>('Live');
@@ -249,10 +251,14 @@ export const VeritasHeader: React.FC<VeritasHeaderProps> = ({
                 <button
                   onClick={onOpenMobileAlert}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--vl-border)] bg-[var(--vl-surface)] hover:bg-[var(--vl-bg)] text-[var(--vl-fg)] transition text-xs font-medium cursor-pointer"
-                  title="Send breaking alert to phone"
+                  title="Configure scheduled phone & email alerts or send an alert now"
                 >
                   <Smartphone className="w-3.5 h-3.5 text-[var(--vl-primary)]" />
-                  <span>Phone alerts</span>
+                  <span>
+                    {scheduledAlertsCount > 0
+                      ? `Alerts (${scheduledAlertsCount} scheduled)`
+                      : 'Phone alerts'}
+                  </span>
                 </button>
               )}
 

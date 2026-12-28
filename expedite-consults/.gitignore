@@ -46,3 +46,14 @@ accra-helsinki-platform/
 noctis-backup-*/
 trepath-backup-*/
 
+# vercel source archive and migration scratch (contains secrets)
+_archive/
+scratch/batch*.json
+scratch/classified.json
+scratch/local-links.json
+scratch/projects-sanitized.json
+scratch/vercel-projects-live.json
+scratch/download.log
+scratch/download-source.ps1
+.veritaslens-data/
+

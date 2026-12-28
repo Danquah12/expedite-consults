@@ -15,6 +15,10 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
+import { PeriodicAlertsAdmin } from './PeriodicAlertsAdmin';
+
+export type MobileAlertTab = 'schedule' | 'sms' | 'email' | 'whatsapp' | 'telegram' | 'push';
+
 interface MobileAlertModalProps {
   cluster?: NewsCluster | null;
   isOpen: boolean;
@@ -23,6 +27,8 @@ interface MobileAlertModalProps {
   customBody?: string;
   sourceUrl?: string;
   sourceName?: string;
+  initialTab?: MobileAlertTab;
+  onScheduledCountChange?: (count: number) => void;
 }
 
 const PORTAL_URL = 'https://expedite-consults-production.up.railway.app/veritaslens';
@@ -35,10 +41,10 @@ export const MobileAlertModal: React.FC<MobileAlertModalProps> = ({
   customBody,
   sourceUrl,
   sourceName,
+  initialTab = 'sms',
+  onScheduledCountChange,
 }) => {
-  const [selectedChannel, setSelectedChannel] = useState<
-    'sms' | 'email' | 'whatsapp' | 'telegram' | 'push'
-  >('sms');
+  const [selectedChannel, setSelectedChannel] = useState<MobileAlertTab>(initialTab);
   const [phoneNumber, setPhoneNumber] = useState<string>('');
   const [emailAddress, setEmailAddress] = useState<string>('');
   const [emailSubject, setEmailSubject] = useState<string>('');
@@ -91,7 +97,13 @@ export const MobileAlertModal: React.FC<MobileAlertModalProps> = ({
   };
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (isOpen) {
+      setSelectedChannel(initialTab);
+    }
+  }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (!isOpen || selectedChannel === 'schedule') return;
     setEditableMessage(buildDefaultMessage(selectedChannel));
     setEmailSubject(`VeritasLens Brief: ${headline.slice(0, 90)}`);
     setSendSuccess(null);
@@ -226,13 +238,24 @@ export const MobileAlertModal: React.FC<MobileAlertModalProps> = ({
     }
   };
 
-  const tabs: Array<{ id: typeof selectedChannel; label: string }> = [
-    { id: 'sms', label: 'SMS (Twilio)' },
-    { id: 'email', label: 'Email (Resend)' },
-    { id: 'whatsapp', label: 'WhatsApp' },
-    { id: 'telegram', label: 'Telegram' },
-    { id: 'push', label: 'Browser Push' },
-  ];
+  const tabs: Array<{ id: MobileAlertTab; label: string }> =
+    initialTab === 'schedule'
+      ? [
+          { id: 'schedule', label: 'Scheduled (Admin)' },
+          { id: 'sms', label: 'SMS (Twilio)' },
+          { id: 'email', label: 'Email (Resend)' },
+          { id: 'whatsapp', label: 'WhatsApp' },
+          { id: 'telegram', label: 'Telegram' },
+          { id: 'push', label: 'Browser Push' },
+        ]
+      : [
+          { id: 'sms', label: 'SMS (Twilio)' },
+          { id: 'email', label: 'Email (Resend)' },
+          { id: 'schedule', label: 'Scheduled (Admin)' },
+          { id: 'whatsapp', label: 'WhatsApp' },
+          { id: 'telegram', label: 'Telegram' },
+          { id: 'push', label: 'Browser Push' },
+        ];
 
   return (
     <div
@@ -241,7 +264,14 @@ export const MobileAlertModal: React.FC<MobileAlertModalProps> = ({
       }}
       className="fixed inset-0 z-[99999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
     >
-      <div className="vl-surface rounded-2xl max-w-xl w-full p-6 shadow-xl space-y-4 max-h-[92vh] flex flex-col">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Send News Alert"
+        className={`vl-surface rounded-2xl w-full p-6 shadow-xl space-y-4 max-h-[92vh] flex flex-col ${
+          selectedChannel === 'schedule' ? 'max-w-2xl' : 'max-w-xl'
+        }`}
+      >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[var(--vl-border)] shrink-0">
           <div className="flex items-center gap-2.5">
@@ -274,7 +304,7 @@ export const MobileAlertModal: React.FC<MobileAlertModalProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setSelectedChannel(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs transition cursor-pointer border whitespace-nowrap ${
+                className={`px-2.5 py-1.5 rounded-lg text-[11.5px] transition cursor-pointer border whitespace-nowrap ${
                   active
                     ? 'vl-btn-primary font-semibold'
                     : 'border-transparent text-[var(--vl-muted)] hover:text-[var(--vl-fg)] font-medium'
@@ -288,7 +318,11 @@ export const MobileAlertModal: React.FC<MobileAlertModalProps> = ({
 
         {/* Body */}
         <div className="space-y-3 flex-1 overflow-y-auto pr-1">
-          {selectedChannel === 'sms' && (
+          {selectedChannel === 'schedule' ? (
+            <PeriodicAlertsAdmin onCountChange={onScheduledCountChange} />
+          ) : (
+            <>
+              {selectedChannel === 'sms' && (
             <div>
               <label className="text-xs font-semibold text-[var(--vl-fg)] block mb-1.5">
                 Recipient phone number
@@ -394,9 +428,12 @@ export const MobileAlertModal: React.FC<MobileAlertModalProps> = ({
               <span>{sendError}</span>
             </div>
           )}
+            </>
+          )}
         </div>
 
         {/* Footer Actions */}
+        {selectedChannel !== 'schedule' && (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--vl-border)] shrink-0">
           <div className="flex items-center gap-2">
             <button
@@ -452,6 +489,7 @@ export const MobileAlertModal: React.FC<MobileAlertModalProps> = ({
             </button>
           )}
         </div>
+        )}
       </div>
     </div>
   );

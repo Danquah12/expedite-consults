@@ -14,3 +14,9 @@ jobs:
         run: |
           curl -X GET "https://expedite-consults-production.up.railway.app/api/veritaslens/sync" \
             -H "User-Agent: VeritasLens-GitHub-Cron/2.4"
+      - name: Trigger VeritasLens Scheduled Alerts Dispatch
+        run: |
+          curl -sS -X POST "https://expedite-consults-production.up.railway.app/api/veritaslens/alerts/dispatch" \
+            -H "Content-Type: application/json" \
+            -H "User-Agent: VeritasLens-GitHub-Cron/2.4" \
+            -d '{"action":"scheduled"}'

@@ -68,6 +68,7 @@ export default function VeritasLensPage() {
   const [syncSuccessMsg, setSyncSuccessMsg] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [isMobileAlertOpen, setIsMobileAlertOpen] = useState<boolean>(false);
+  const [scheduledAlertsCount, setScheduledAlertsCount] = useState<number>(0);
   const [theme, setTheme] = useState<VeritasTheme>('sand');
 
   useEffect(() => {
@@ -148,6 +149,22 @@ export default function VeritasLensPage() {
     return () => clearInterval(interval);
   }, [handleSyncLiveData]);
 
+  // Load scheduled alert recipient count for the header button
+  useEffect(() => {
+    fetch('/api/veritaslens/alerts/config', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!json?.ok || !json?.config) return;
+        const activeCount = json.config.masterEnabled
+          ? (json.config.recipients || []).filter((r: { enabled?: boolean }) => r.enabled).length
+          : 0;
+        setScheduledAlertsCount(activeCount);
+      })
+      .catch(() => {
+        // Ignore non-critical badge fetch errors
+      });
+  }, []);
+
   const handleDlqResolved = (resolvedId: string) => {
     setDlqRecords((prev) =>
       prev.map((d) =>
@@ -181,6 +198,7 @@ export default function VeritasLensPage() {
         onThemeChange={handleThemeChange}
         polarizationIndex={polarizationIndex}
         liveFeedSummary={liveFeedSummary}
+        scheduledAlertsCount={scheduledAlertsCount}
       />
 
       <main className="flex-1 p-4 md:p-6 max-w-7xl mx-auto w-full space-y-6">
@@ -327,6 +345,8 @@ export default function VeritasLensPage() {
         cluster={clusters[0] || null}
         isOpen={isMobileAlertOpen}
         onClose={() => setIsMobileAlertOpen(false)}
+        initialTab="schedule"
+        onScheduledCountChange={setScheduledAlertsCount}
       />
     </div>
   );
