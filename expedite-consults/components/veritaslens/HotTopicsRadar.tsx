@@ -7,7 +7,7 @@ import {
   Search,
   Scale,
   ShieldCheck,
-  ExternalLink,
+  BookOpen,
   Smartphone,
   Copy,
   Check,
@@ -16,6 +16,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { MobileAlertModal } from './MobileAlertModal';
+import { useNoctisReader } from './NoctisReaderContext';
 
 interface HotTopicsRadarProps {
   clusters?: NewsCluster[];
@@ -40,6 +41,7 @@ export const HotTopicsRadar: React.FC<HotTopicsRadarProps> = ({
   isSyncing = false,
   lastSyncedAt = null,
 }) => {
+  const { openReader } = useNoctisReader();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [selectedClusterId, setSelectedClusterId] = useState<string>('');
@@ -313,35 +315,50 @@ export const HotTopicsRadar: React.FC<HotTopicsRadarProps> = ({
               {centerArticles.length === 0 ? (
                 <p className="text-xs text-[var(--vl-muted)]">
                   No Center-rated wire outlet appeared in this cluster during the current sync window. Lowest-spin reference:{' '}
-                  <a
-                    href={activeCluster.groundTruthUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[var(--vl-primary)] hover:underline font-medium"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openReader({
+                        url: activeCluster.groundTruthUrl || '',
+                        title: activeCluster.representativeTitle,
+                        sourceName: activeCluster.rawWireSource,
+                        publishedAt: activeCluster.firstReportedAt,
+                        summary: activeCluster.rawWireFactSummary,
+                      })
+                    }
+                    className="text-[var(--vl-primary)] hover:underline font-medium cursor-pointer"
                   >
                     {activeCluster.rawWireSource}
-                  </a>
+                  </button>
                   .
                 </p>
               ) : (
                 <div className="space-y-2">
                   {centerArticles.map((art) => (
-                    <a
+                    <button
+                      type="button"
                       key={art.id}
-                      href={art.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block p-3 rounded-lg bg-[var(--vl-surface)] border border-[var(--vl-border)] hover:border-[var(--vl-primary)] transition"
+                      onClick={() =>
+                        openReader({
+                          url: art.url,
+                          title: art.title,
+                          sourceName: art.outletName,
+                          publishedAt: art.publishedAt,
+                          summary: art.cleanedContent,
+                          fallbackFullText: art.fullContent,
+                        })
+                      }
+                      className="w-full text-left block p-3 rounded-lg bg-[var(--vl-surface)] border border-[var(--vl-border)] hover:border-[var(--vl-primary)] transition cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--vl-muted)] mb-1">
                         <span className="font-semibold text-[var(--vl-fg)]">{art.outletName}</span>
                         <span className="inline-flex items-center gap-1">
                           {formatDate(art.publishedAt)}
-                          <ExternalLink className="w-3 h-3" />
+                          <BookOpen className="w-3 h-3" />
                         </span>
                       </div>
                       <div className="text-xs font-medium text-[var(--vl-fg)]">{art.title}</div>
-                    </a>
+                    </button>
                   ))}
                 </div>
               )}
@@ -365,19 +382,27 @@ export const HotTopicsRadar: React.FC<HotTopicsRadarProps> = ({
                 ) : (
                   <div className="space-y-2">
                     {leftArticles.map((art) => (
-                      <a
+                      <button
+                        type="button"
                         key={art.id}
-                        href={art.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block p-2.5 rounded-lg bg-[var(--vl-surface)] border border-[var(--vl-border)] hover:border-[var(--vl-primary)] transition text-xs"
+                        onClick={() =>
+                          openReader({
+                            url: art.url,
+                            title: art.title,
+                            sourceName: art.outletName,
+                            publishedAt: art.publishedAt,
+                            summary: art.cleanedContent,
+                            fallbackFullText: art.fullContent,
+                          })
+                        }
+                        className="w-full text-left block p-2.5 rounded-lg bg-[var(--vl-surface)] border border-[var(--vl-border)] hover:border-[var(--vl-primary)] transition text-xs cursor-pointer"
                       >
                         <div className="font-semibold text-[var(--vl-fg)] text-[11px] mb-0.5 flex items-center justify-between gap-1">
                           <span>{art.outletName}</span>
-                          <ExternalLink className="w-3 h-3 text-[var(--vl-muted)] shrink-0" />
+                          <BookOpen className="w-3 h-3 text-[var(--vl-muted)] shrink-0" />
                         </div>
                         <div className="text-[var(--vl-fg)] leading-snug">{art.title}</div>
-                      </a>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -399,19 +424,27 @@ export const HotTopicsRadar: React.FC<HotTopicsRadarProps> = ({
                 ) : (
                   <div className="space-y-2">
                     {rightArticles.map((art) => (
-                      <a
+                      <button
+                        type="button"
                         key={art.id}
-                        href={art.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block p-2.5 rounded-lg bg-[var(--vl-surface)] border border-[var(--vl-border)] hover:border-[var(--vl-primary)] transition text-xs"
+                        onClick={() =>
+                          openReader({
+                            url: art.url,
+                            title: art.title,
+                            sourceName: art.outletName,
+                            publishedAt: art.publishedAt,
+                            summary: art.cleanedContent,
+                            fallbackFullText: art.fullContent,
+                          })
+                        }
+                        className="w-full text-left block p-2.5 rounded-lg bg-[var(--vl-surface)] border border-[var(--vl-border)] hover:border-[var(--vl-primary)] transition text-xs cursor-pointer"
                       >
                         <div className="font-semibold text-[var(--vl-fg)] text-[11px] mb-0.5 flex items-center justify-between gap-1">
                           <span>{art.outletName}</span>
-                          <ExternalLink className="w-3 h-3 text-[var(--vl-muted)] shrink-0" />
+                          <BookOpen className="w-3 h-3 text-[var(--vl-muted)] shrink-0" />
                         </div>
                         <div className="text-[var(--vl-fg)] leading-snug">{art.title}</div>
-                      </a>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -426,7 +459,7 @@ export const HotTopicsRadar: React.FC<HotTopicsRadarProps> = ({
                   3. Related published fact-checks
                 </span>
                 <span className="text-[11px] vl-badge-neutral px-2 py-0.5 rounded">
-                  PolitiFact · FactCheck.org · AP
+                  6 independent fact-checkers
                 </span>
               </div>
               {relatedFactChecks.length === 0 ? (
@@ -436,12 +469,22 @@ export const HotTopicsRadar: React.FC<HotTopicsRadarProps> = ({
               ) : (
                 <div className="space-y-2">
                   {relatedFactChecks.map((fc) => (
-                    <a
+                    <button
+                      type="button"
                       key={fc.id}
-                      href={fc.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-start justify-between gap-3 p-2.5 rounded-lg bg-[var(--vl-surface)] border border-[var(--vl-border)] hover:border-[var(--vl-primary)] transition text-xs"
+                      onClick={() =>
+                        openReader({
+                          url: fc.url,
+                          title: fc.title,
+                          sourceName: fc.sourceName,
+                          publishedAt: fc.publishedAt,
+                          summary: fc.summary,
+                          ratingLabel: fc.ratingLabel,
+                          subjectFocus: fc.subjectFocus,
+                          fallbackFullText: fc.fullContent,
+                        })
+                      }
+                      className="w-full text-left flex items-start justify-between gap-3 p-2.5 rounded-lg bg-[var(--vl-surface)] border border-[var(--vl-border)] hover:border-[var(--vl-primary)] transition text-xs cursor-pointer"
                     >
                       <div className="space-y-0.5">
                         <div className="font-semibold text-[var(--vl-fg)]">{fc.title}</div>
@@ -449,8 +492,8 @@ export const HotTopicsRadar: React.FC<HotTopicsRadarProps> = ({
                           {fc.sourceName} · {formatDate(fc.publishedAt)} · {fc.ratingLabel}
                         </div>
                       </div>
-                      <ExternalLink className="w-3.5 h-3.5 text-[var(--vl-primary)] shrink-0 mt-0.5" />
-                    </a>
+                      <BookOpen className="w-3.5 h-3.5 text-[var(--vl-primary)] shrink-0 mt-0.5" />
+                    </button>
                   ))}
                 </div>
               )}

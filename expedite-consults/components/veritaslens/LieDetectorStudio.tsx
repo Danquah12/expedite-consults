@@ -13,12 +13,13 @@ import type {
   SourceBalanceSummary,
 } from '@/lib/veritaslens/types';
 import { VideoPolygraphStudio } from './VideoPolygraphStudio';
+import { useNoctisReader } from './NoctisReaderContext';
 import {
   Activity,
   AlertOctagon,
   CheckCircle2,
   AlertTriangle,
-  ExternalLink,
+  BookOpen,
   Sparkles,
   Scale,
   ShieldAlert,
@@ -54,6 +55,7 @@ export const LieDetectorStudio: React.FC<LieDetectorStudioProps> = ({
   isSyncing = false,
   lastSyncedAt = null,
 }) => {
+  const { openReader } = useNoctisReader();
   const [studioMode, setStudioMode] = useState<'video' | 'text'>('video');
   const [sourceMode, setSourceMode] = useState<'LIVE' | 'HISTORIC'>('LIVE');
   const [focusFilter, setFocusFilter] = useState<'ALL' | FactCheckSubjectFocus>('ALL');
@@ -482,15 +484,25 @@ export const LieDetectorStudio: React.FC<LieDetectorStudioProps> = ({
                     <span className="text-xs text-[var(--vl-muted)]">
                       Status label inferred from published headline wording — read the full report for the official ruling.
                     </span>
-                    <a
-                      href={activeLiveItem.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-4 py-2 rounded-lg vl-btn-primary border text-xs font-semibold inline-flex items-center gap-1.5"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openReader({
+                          url: activeLiveItem.url,
+                          title: activeLiveItem.title,
+                          sourceName: activeLiveItem.sourceName,
+                          publishedAt: activeLiveItem.publishedAt,
+                          summary: activeLiveItem.summary,
+                          ratingLabel: activeLiveItem.ratingLabel,
+                          subjectFocus: activeLiveItem.subjectFocus,
+                          fallbackFullText: activeLiveItem.fullContent,
+                        })
+                      }
+                      className="px-4 py-2 rounded-lg vl-btn-primary border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
+                      <BookOpen className="w-3.5 h-3.5" />
                       <span>Read full fact-check on {activeLiveItem.sourceName}</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                    </button>
                   </div>
                 </div>
               ) : sourceMode === 'HISTORIC' && activeHistItem ? (
@@ -557,15 +569,22 @@ export const LieDetectorStudio: React.FC<LieDetectorStudioProps> = ({
                     <p className="text-[var(--vl-fg)] leading-relaxed">
                       {activeHistItem.groundTruthProof.verifiedFact}
                     </p>
-                    <a
-                      href={activeHistItem.groundTruthProof.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[var(--vl-primary)] hover:underline font-medium"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openReader({
+                          url: activeHistItem.groundTruthProof.sourceUrl,
+                          title: `${activeHistItem.speaker} (${activeHistItem.dateOrYear})`,
+                          sourceName: activeHistItem.groundTruthProof.officialSource,
+                          summary: activeHistItem.groundTruthProof.verifiedFact,
+                          ratingLabel: 'Documented falsehood',
+                        })
+                      }
+                      className="inline-flex items-center gap-1 text-[var(--vl-primary)] hover:underline font-medium cursor-pointer"
                     >
-                      <span>Visit primary archive</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+                      <BookOpen className="w-3 h-3" />
+                      <span>Read primary archive details</span>
+                    </button>
                   </div>
                 </div>
               ) : null}

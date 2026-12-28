@@ -22,6 +22,7 @@ import { BrandSafetyPortal } from '@/components/veritaslens/BrandSafetyPortal';
 import { PublicReportGenerator } from '@/components/veritaslens/PublicReportGenerator';
 import { PythonCliViewer } from '@/components/veritaslens/PythonCliViewer';
 import { MobileAlertModal } from '@/components/veritaslens/MobileAlertModal';
+import { NoctisReaderProvider } from '@/components/veritaslens/NoctisReaderContext';
 import { VeritasErrorBoundary } from '@/components/veritaslens/VeritasErrorBoundary';
 
 // ── 100% Pure Ghanaian Big Database ──
@@ -166,6 +167,7 @@ export default function TruthPlatformPage() {
   };
 
   return (
+    <NoctisReaderProvider>
     <div className={`min-h-screen flex flex-col transition-colors duration-500 relative overflow-hidden ${themeStyle.wrapper}`}>
       {/* Ambient Meshes */}
       <div className={`absolute top-0 right-1/4 w-[600px] h-[600px] rounded-full blur-[140px] pointer-events-none transition-all duration-700 ${themeStyle.glow1}`} />
@@ -313,5 +315,6 @@ export default function TruthPlatformPage() {
         onClose={() => setIsMobileAlertOpen(false)}
       />
     </div>
+    </NoctisReaderProvider>
   );
 }

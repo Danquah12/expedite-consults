@@ -17,6 +17,7 @@ import {
   Radio,
   BookOpen
 } from 'lucide-react';
+import { useNoctisReader } from './NoctisReaderContext';
 
 interface ArticleSummaryModalProps {
   article: NewsArticle | null;
@@ -35,6 +36,7 @@ export const ArticleSummaryModal: React.FC<ArticleSummaryModalProps> = ({
   onShareBroadcast,
   onSendToPhone
 }) => {
+  const { openReader } = useNoctisReader();
   const [copiedSuccess, setCopiedSuccess] = useState<boolean>(false);
 
   if (!isOpen || !article) return null;
@@ -264,15 +266,24 @@ VeritasLens Intelligence: https://portal.expediteconsults.com/veritaslens`;
             )}
           </div>
 
-          <a
-            href={article.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl text-xs font-mono font-bold transition flex items-center gap-2 shadow-lg shadow-cyan-600/30"
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              openReader({
+                url: article.url,
+                title: cleanTitle,
+                sourceName: article.outletName,
+                publishedAt: article.publishedAt,
+                summary: cleanSnippet,
+                fallbackFullText: article.fullContent,
+              });
+            }}
+            className="px-4 py-2 vl-btn-primary border rounded-xl text-xs font-semibold transition flex items-center gap-2 cursor-pointer"
           >
-            <span>Read Original Article at {article.outletName}</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Read full article with Noctis</span>
+          </button>
         </div>
       </div>
     </div>

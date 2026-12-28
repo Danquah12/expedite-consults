@@ -172,7 +172,7 @@ export const LIVE_NEWS_RSS_FEEDS: RSSSourceConfig[] = [
     name: 'Snopes',
     domain: 'snopes.com',
     biasCategory: 'Center',
-    rssUrl: 'https://news.google.com/rss/search?q=site:snopes.com/fact-check+when:45d&hl=en-US&gl=US&ceid=US:en',
+    rssUrl: 'https://www.snopes.com/feed/',
     category: 'FactCheck',
   },
   {

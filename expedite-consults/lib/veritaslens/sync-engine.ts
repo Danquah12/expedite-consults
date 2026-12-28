@@ -65,6 +65,7 @@ interface ScrapedItem {
   pubDate: string;
   pubMs: number;
   contentSnippet: string;
+  fullContent?: string;
   lexicalLoad: number;
   loadedTerms: string[];
   sentiment: number;
@@ -157,7 +158,7 @@ function decodeEntities(str: string): string {
 function stripSourceSuffix(title: string): string {
   return title
     .replace(
-      /\s+[-–|]\s+(Reuters Fact Check|Reuters|AP News|Associated Press|CNN|WSJ|The Wall Street Journal|Fox News|Newsmax|MS NOW|MSNBC|Vox|BBC News|PBS NewsHour|NPR|Politico|The New York Times|NYT|The Daily Wire|Daily Wire|The Dispatch|Washington Examiner|National Review|The Hill|FactCheck\.org|PolitiFact|Lead Stories|Snopes)\s*$/i,
+      /\s+[-–|]\s+(Reuters Fact Check|Reuters|AP News|Associated Press|CNN|WSJ|The Wall Street Journal|Fox News|Newsmax|MS NOW|MSNBC|Vox|BBC News|PBS NewsHour|NPR|Politico|The New York Times|NYT|The Daily Wire|Daily Wire|The Dispatch|Washington Examiner|National Review|The Hill|FactCheck\.org|PolitiFact|Lead Stories|Snopes\.com|Snopes)\s*$/i,
       ''
     )
     .trim();
@@ -325,6 +326,21 @@ function cleanRawRssText(raw: string, fallbackTitle: string): string {
   return strippedEcho.slice(0, 320);
 }
 
+function cleanFullRssContent(raw: string): string | undefined {
+  if (!raw) return undefined;
+  const withBreaks = raw
+    .replace(/<\/(?:p|div|li|h[1-6]|blockquote)>/gi, '\n\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ');
+  const parts = withBreaks
+    .split(/\n{2,}/)
+    .map((p) => decodeEntities(p.replace(/<[^>]+>/g, ' ')))
+    .filter((p) => p.length >= 25);
+  if (parts.length === 0) return undefined;
+  return parts.join('\n\n').slice(0, 8000);
+}
+
 function parseXmlItems(xmlText: string, source: RSSSourceConfig, nowMs: number): ScrapedItem[] {
   const items: ScrapedItem[] = [];
   const seenTitles = new Set<string>();
@@ -344,6 +360,9 @@ function parseXmlItems(xmlText: string, source: RSSSourceConfig, nowMs: number):
     const descMatch =
       block.match(/<description[^>]*>(?:<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]*?))<\/description>/i) ||
       block.match(/<summary[^>]*>(?:<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]*?))<\/summary>/i);
+    const contentMatch =
+      block.match(/<content:encoded[^>]*>(?:<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]*?))<\/content:encoded>/i) ||
+      block.match(/<content(?:\s[^>]*)?>(?:<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]*?))<\/content>/i);
     const dateMatch =
       block.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i) ||
       block.match(/<published[^>]*>([\s\S]*?)<\/published>/i) ||
@@ -353,6 +372,7 @@ function parseXmlItems(xmlText: string, source: RSSSourceConfig, nowMs: number):
     const title = stripSourceSuffix(rawTitle);
     const url = (linkMatch?.[1] || linkMatch?.[2] || '').trim();
     const rawDesc = descMatch?.[1] || descMatch?.[2] || '';
+    const rawContent = contentMatch?.[1] || contentMatch?.[2] || '';
     const dateStr = (dateMatch?.[1] || '').trim();
 
     if (!title || title.length < 12 || /^[-–—\s]/.test(title)) continue;
@@ -369,6 +389,7 @@ function parseXmlItems(xmlText: string, source: RSSSourceConfig, nowMs: number):
     seenTitles.add(normKey);
 
     const contentSnippet = cleanRawRssText(rawDesc, title);
+    const fullContent = cleanFullRssContent(rawContent);
     const lex = calculateLexicalLoad(`${title} ${contentSnippet}`);
     const sentiment = calculateSentimentPolarity(`${title} ${contentSnippet}`);
 
@@ -383,6 +404,7 @@ function parseXmlItems(xmlText: string, source: RSSSourceConfig, nowMs: number):
       pubDate: new Date(parsedMs).toISOString(),
       pubMs: parsedMs,
       contentSnippet,
+      fullContent,
       lexicalLoad: lex.score,
       loadedTerms: lex.loadedWordsFound,
       sentiment,
@@ -639,6 +661,7 @@ async function fetchAndBuildSyncPayload(): Promise<VeritasSyncPayload> {
       lexicalLoad: fc.lexicalLoad,
       sentimentScore: fc.sentiment,
       loadedTerms: fc.loadedTerms,
+      fullContent: fc.fullContent,
     });
   }
 
@@ -726,6 +749,7 @@ async function fetchAndBuildSyncPayload(): Promise<VeritasSyncPayload> {
       biasAlignment: art.biasCategory,
       clusterId,
       primarySubject: rc.clusterKey,
+      fullContent: art.fullContent,
     }));
 
     return {

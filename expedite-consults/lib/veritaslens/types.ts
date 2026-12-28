@@ -38,6 +38,7 @@ export interface NewsArticle {
   biasAlignment: BiasRating;
   clusterId: string;
   primarySubject: string;
+  fullContent?: string;
 }
 
 export interface NewsCluster {
@@ -98,6 +99,7 @@ export interface LiveFactCheckItem {
   lexicalLoad: number;
   sentimentScore: number;
   loadedTerms: string[];
+  fullContent?: string;
 }
 
 export interface CategoryPolarization {

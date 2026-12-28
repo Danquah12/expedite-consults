@@ -17,6 +17,7 @@ import { BrandSafetyPortal } from '@/components/veritaslens/BrandSafetyPortal';
 import { PublicReportGenerator } from '@/components/veritaslens/PublicReportGenerator';
 import { PythonCliViewer } from '@/components/veritaslens/PythonCliViewer';
 import { MobileAlertModal } from '@/components/veritaslens/MobileAlertModal';
+import { NoctisReaderProvider } from '@/components/veritaslens/NoctisReaderContext';
 import { HotTopicsRadar } from '@/components/veritaslens/HotTopicsRadar';
 import { VeritasErrorBoundary } from '@/components/veritaslens/VeritasErrorBoundary';
 
@@ -192,6 +193,7 @@ export default function VeritasLensPage() {
       className="veritas-desk min-h-screen flex flex-col transition-colors duration-300"
       data-vl-theme={theme}
     >
+      <NoctisReaderProvider>
       <VeritasHeader
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -355,6 +357,7 @@ export default function VeritasLensPage() {
         initialTab="schedule"
         onScheduledCountChange={setScheduledAlertsCount}
       />
+      </NoctisReaderProvider>
     </div>
   );
 }

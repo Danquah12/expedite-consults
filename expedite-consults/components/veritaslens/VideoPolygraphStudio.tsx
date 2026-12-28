@@ -11,7 +11,7 @@ import {
   Play,
   Pause,
   RotateCcw,
-  ExternalLink,
+  BookOpen,
   Radio,
   Scale,
   Volume2,
@@ -22,6 +22,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { MobileAlertModal } from './MobileAlertModal';
+import { useNoctisReader } from './NoctisReaderContext';
 
 interface VideoPolygraphStudioProps {
   liveFactChecks?: LiveFactCheckItem[];
@@ -96,6 +97,7 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
   isSyncing = false,
   lastSyncedAt = null,
 }) => {
+  const { openReader } = useNoctisReader();
   const [selectedId, setSelectedId] = useState<string>('');
   const [focusFilter, setFocusFilter] = useState<'ALL' | FactCheckSubjectFocus>('ALL');
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -647,15 +649,25 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
               <div className="text-[11px] text-[var(--vl-muted)]">
                 Published by <strong className="text-[var(--vl-fg)]">{activeItem.sourceName}</strong> on {formatDate(activeItem.publishedAt)}.
               </div>
-              <a
-                href={activeItem.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2 px-3 rounded-lg vl-btn-primary border text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+              <button
+                type="button"
+                onClick={() =>
+                  openReader({
+                    url: activeItem.url,
+                    title: activeItem.title,
+                    sourceName: activeItem.sourceName,
+                    publishedAt: activeItem.publishedAt,
+                    summary: activeItem.summary,
+                    ratingLabel: activeItem.ratingLabel,
+                    subjectFocus: activeItem.subjectFocus,
+                    fallbackFullText: activeItem.fullContent,
+                  })
+                }
+                className="w-full py-2 px-3 rounded-lg vl-btn-primary border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
+                <BookOpen className="w-3.5 h-3.5" />
                 <span>Read full published fact-check</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -673,7 +685,7 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-              {briefingItems.map((item) => {
+              {filteredBriefingItems.map((item) => {
                 const isActive = item.id === activeItem.id;
                 return (
                   <button

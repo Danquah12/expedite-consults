@@ -27,6 +27,7 @@ import {
   User,
   ArrowRight
 } from 'lucide-react';
+import { useNoctisReader } from './NoctisReaderContext';
 
 interface InvestigationWorkspaceProps {
   claims: ClaimRecord[];
@@ -41,6 +42,7 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
   factChecks = [],
   isGhanaPlatform = false
 }) => {
+  const { openReader } = useNoctisReader();
   const topLiveTitles = clusters.slice(0, 2).map(c => c.representativeTitle);
   const topFactTitle = factChecks[0]?.title;
 
@@ -456,9 +458,20 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
                                 <span className="text-emerald-400">Weight: +{ev.weight}</span>
                               </div>
                               {ev.url ? (
-                                <a href={ev.url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-cyan-300 font-semibold hover:underline block">
-                                  {ev.title} ↗
-                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openReader({
+                                      url: ev.url || '',
+                                      title: ev.title,
+                                      sourceName: ev.source,
+                                      summary: ev.finding,
+                                    })
+                                  }
+                                  className="text-[11px] text-[var(--vl-primary)] font-semibold hover:underline block text-left cursor-pointer"
+                                >
+                                  {ev.title} (Read with Noctis)
+                                </button>
                               ) : (
                                 <div className="text-[11px] text-cyan-300 font-semibold">{ev.title}</div>
                               )}

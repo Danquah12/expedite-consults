@@ -21,6 +21,7 @@ import {
   GitBranch,
   FileCheck
 } from 'lucide-react';
+import { useNoctisReader } from './NoctisReaderContext';
 
 interface KnowledgeGraphViewerProps {
   nodes: KnowledgeGraphNode[];
@@ -33,6 +34,7 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
   edges,
   claims
 }) => {
+  const { openReader } = useNoctisReader();
   const [selectedNodeId, setSelectedNodeId] = useState<string>(nodes[0]?.id || '');
   const [filterType, setFilterType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -272,9 +274,23 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
                   <div key={k} className="flex justify-between gap-2">
                     <span className="text-slate-500 shrink-0">{k}:</span>
                     {typeof v === 'string' && v.startsWith('http') ? (
-                      <a href={v} target="_blank" rel="noopener noreferrer" className="text-[var(--vl-primary)] hover:underline truncate">
-                        Open source ↗
-                      </a>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openReader({
+                            url: v,
+                            title: selectedNode.label,
+                            sourceName: String(
+                              selectedNode.properties?.outlet ||
+                                selectedNode.properties?.source ||
+                                'VeritasLens'
+                            ),
+                          })
+                        }
+                        className="text-[var(--vl-primary)] hover:underline truncate cursor-pointer"
+                      >
+                        Read with Noctis
+                      </button>
                     ) : (
                       <span className="text-cyan-300 font-bold text-right">{String(v)}</span>
                     )}
