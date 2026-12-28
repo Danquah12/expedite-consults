@@ -2,16 +2,7 @@
 
 import React, { useState } from 'react';
 import { NewsCluster } from '@/lib/veritaslens/types';
-import { 
-  Eye, 
-  X, 
-  ShieldAlert, 
-  CheckCircle2, 
-  Filter, 
-  Calendar, 
-  ExternalLink,
-  BookOpen
-} from 'lucide-react';
+import { Eye, X } from 'lucide-react';
 
 interface HistoricArchiveModalProps {
   isOpen: boolean;
@@ -24,80 +15,71 @@ export const HistoricArchiveModal: React.FC<HistoricArchiveModalProps> = ({
   isOpen,
   onClose,
   clusters,
-  onSelectCluster
+  onSelectCluster,
 }) => {
-  const [selectedYear, setSelectedYear] = useState<'ALL' | number>('ALL');
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [selectedType, setSelectedType] = useState<'ALL' | 'Left_Blindspot' | 'Right_Blindspot'>('ALL');
 
   if (!isOpen) return null;
 
-  const years = Array.from(new Set(clusters.map(c => c.year || 2026))).sort((a, b) => b - a);
+  const categories = Array.from(new Set(clusters.map((c) => c.category)));
 
-  const filtered = clusters.filter(c => {
-    const matchYear = selectedYear === 'ALL' || (c.year || 2026) === selectedYear;
+  const filtered = clusters.filter((c) => {
+    const matchCat = selectedCategory === 'ALL' || c.category === selectedCategory;
     const matchType = selectedType === 'ALL' || c.blindspotType === selectedType;
-    return matchYear && matchType;
+    return matchCat && matchType;
   });
 
   return (
-    <div 
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="fixed inset-0 z-[99999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
     >
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-5 relative overflow-hidden animate-fade-in max-h-[92vh] flex flex-col">
-        {/* Glow */}
-        <div className="absolute -right-10 -top-10 w-56 h-56 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800 shrink-0">
+      <div className="vl-surface rounded-2xl max-w-3xl w-full p-6 shadow-xl space-y-5 max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--vl-border)] shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-cyan-950 border border-cyan-700/80 text-cyan-400">
-              <Eye className="w-5 h-5 animate-pulse" />
+            <div className="p-2 rounded-lg vl-badge-neutral text-[var(--vl-primary)]">
+              <Eye className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">
-                  2020–2026 Multi-Year Blindspot Archive
-                </h3>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-cyan-950 border border-cyan-800 text-cyan-300">
-                  {clusters.length} Historic Dossiers
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Explore longitudinal partisan coverage asymmetries across major US political eras.
+              <h3 className="vl-display text-base font-semibold text-[var(--vl-fg)]">
+                Live Coverage Index ({clusters.length} active stories)
+              </h3>
+              <p className="text-xs text-[var(--vl-muted)]">
+                Every multi-outlet story cluster from the latest live RSS sync window.
               </p>
             </div>
           </div>
-
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-lg vl-btn-secondary border cursor-pointer"
+            aria-label="Close"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950 p-3 rounded-xl border border-slate-800 shrink-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-mono text-slate-400 font-bold uppercase">Year:</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 vl-surface-2 p-3 rounded-xl shrink-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <button
-              onClick={() => setSelectedYear('ALL')}
-              className={`px-2 py-1 rounded text-xs font-mono transition cursor-pointer ${
-                selectedYear === 'ALL' ? 'bg-cyan-600 text-white font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'
+              onClick={() => setSelectedCategory('ALL')}
+              className={`px-2.5 py-1 rounded text-xs cursor-pointer border ${
+                selectedCategory === 'ALL' ? 'vl-btn-primary font-semibold' : 'vl-btn-secondary text-[var(--vl-muted)]'
               }`}
             >
               All
             </button>
-            {years.map(yr => (
+            {categories.map((cat) => (
               <button
-                key={yr}
-                onClick={() => setSelectedYear(yr)}
-                className={`px-2 py-1 rounded text-xs font-mono transition cursor-pointer ${
-                  selectedYear === yr ? 'bg-cyan-600 text-white font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-2.5 py-1 rounded text-xs cursor-pointer border ${
+                  selectedCategory === cat ? 'vl-btn-primary font-semibold' : 'vl-btn-secondary text-[var(--vl-muted)]'
                 }`}
               >
-                {yr}
+                {cat}
               </button>
             ))}
           </div>
@@ -105,24 +87,24 @@ export const HistoricArchiveModal: React.FC<HistoricArchiveModalProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setSelectedType('ALL')}
-              className={`px-2 py-1 rounded text-xs font-mono transition cursor-pointer ${
-                selectedType === 'ALL' ? 'bg-slate-800 text-white font-bold' : 'text-slate-400 hover:text-white'
+              className={`px-2 py-1 rounded text-xs cursor-pointer border ${
+                selectedType === 'ALL' ? 'vl-btn-primary font-semibold' : 'vl-btn-secondary text-[var(--vl-muted)]'
               }`}
             >
-              All Types
+              All
             </button>
             <button
               onClick={() => setSelectedType('Left_Blindspot')}
-              className={`px-2 py-1 rounded text-xs font-mono transition cursor-pointer ${
-                selectedType === 'Left_Blindspot' ? 'bg-blue-950 border border-blue-600 text-blue-300 font-bold' : 'text-slate-400 hover:text-blue-300'
+              className={`px-2 py-1 rounded text-xs cursor-pointer border ${
+                selectedType === 'Left_Blindspot' ? 'vl-btn-primary font-semibold' : 'vl-btn-secondary text-[var(--vl-muted)]'
               }`}
             >
               Left Ignored
             </button>
             <button
               onClick={() => setSelectedType('Right_Blindspot')}
-              className={`px-2 py-1 rounded text-xs font-mono transition cursor-pointer ${
-                selectedType === 'Right_Blindspot' ? 'bg-rose-950 border border-rose-600 text-rose-300 font-bold' : 'text-slate-400 hover:text-rose-300'
+              className={`px-2 py-1 rounded text-xs cursor-pointer border ${
+                selectedType === 'Right_Blindspot' ? 'vl-btn-primary font-semibold' : 'vl-btn-secondary text-[var(--vl-muted)]'
               }`}
             >
               Right Ignored
@@ -130,63 +112,57 @@ export const HistoricArchiveModal: React.FC<HistoricArchiveModalProps> = ({
           </div>
         </div>
 
-        {/* Archive List */}
-        <div className="space-y-3 flex-1 overflow-y-auto pr-1">
-          {filtered.map(c => (
-            <div 
-              key={c.id}
-              onClick={() => {
-                onClose();
-                onSelectCluster(c);
-              }}
-              className="bg-slate-950 p-4 rounded-xl border border-slate-800 hover:border-cyan-500/80 transition flex flex-col justify-between space-y-2.5 cursor-pointer group shadow-md"
-            >
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">
-                    {c.year || 2026}
-                  </span>
-                  <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${
-                    c.blindspotType === 'Left_Blindspot'
-                      ? 'bg-blue-950 text-blue-300 border border-blue-800'
-                      : 'bg-rose-950 text-rose-300 border border-rose-800'
-                  }`}>
-                    {c.blindspotType === 'Left_Blindspot' ? 'Left Blindspot (Ignored by Left)' : 'Right Blindspot (Ignored by Right)'}
-                  </span>
-                  <span className="text-[10px] font-mono text-slate-400">
-                    {c.category}
+        <div className="space-y-2.5 flex-1 overflow-y-auto pr-1">
+          {filtered.length === 0 ? (
+            <p className="text-xs text-[var(--vl-muted)] text-center py-6">
+              No stories match this filter in the current live sync.
+            </p>
+          ) : (
+            filtered.map((c) => (
+              <div
+                key={c.id}
+                onClick={() => {
+                  onClose();
+                  onSelectCluster(c);
+                }}
+                className="vl-surface-2 p-4 rounded-xl hover:border-[var(--vl-primary)] transition space-y-2 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded vl-badge-neutral">
+                      {c.category}
+                    </span>
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded vl-badge-neutral">
+                      {c.blindspotType.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-[var(--vl-primary)] font-medium">
+                    Inspect →
                   </span>
                 </div>
-
-                <span className="text-[10px] font-mono text-cyan-400 group-hover:underline flex items-center gap-1">
-                  <span>Open Dossier</span>
-                  <span>→</span>
-                </span>
+                <h4 className="text-sm font-semibold text-[var(--vl-fg)]">
+                  {c.representativeTitle}
+                </h4>
+                <p className="text-xs text-[var(--vl-muted)] line-clamp-2">
+                  {c.rawWireFactSummary}
+                </p>
+                <div className="flex items-center gap-4 text-[11px] text-[var(--vl-muted)] vl-mono">
+                  <span>Left: {c.leftCoveragePct}%</span>
+                  <span>Center: {c.centerCoveragePct}%</span>
+                  <span>Right: {c.rightCoveragePct}%</span>
+                </div>
               </div>
-
-              <h4 className="text-sm font-bold text-white group-hover:text-cyan-300 transition-colors">
-                "{c.representativeTitle}"
-              </h4>
-
-              <p className="text-xs text-slate-400 line-clamp-2">
-                {c.rawWireFact || c.rawWireFactSummary}
-              </p>
-
-              <div className="flex items-center justify-between text-[11px] font-mono pt-1 text-slate-400 border-t border-slate-900">
-                <span className="text-blue-400">Left: {c.leftCoveragePct}%</span>
-                <span className="text-slate-400">Center: {c.centerCoveragePct}%</span>
-                <span className="text-rose-400">Right: {c.rightCoveragePct}%</span>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between pt-3 border-t border-slate-800 shrink-0 text-xs text-slate-400 font-mono">
-          <span>Showing {filtered.length} of {clusters.length} Historic Blindspot Records</span>
+        <div className="flex items-center justify-between pt-3 border-t border-[var(--vl-border)] shrink-0 text-xs text-[var(--vl-muted)]">
+          <span>
+            Showing {filtered.length} of {clusters.length} live stories
+          </span>
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-mono font-bold transition cursor-pointer"
+            className="px-4 py-2 vl-btn-secondary border rounded-lg text-xs font-semibold cursor-pointer"
           >
             Done
           </button>

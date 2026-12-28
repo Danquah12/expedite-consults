@@ -100,6 +100,8 @@ interface VeritasHeaderProps {
   currentTheme?: VeritasTheme;
   onThemeChange?: (theme: VeritasTheme) => void;
   isGhanaMode?: boolean;
+  polarizationIndex?: number;
+  liveFeedSummary?: string;
 }
 
 export const VeritasHeader: React.FC<VeritasHeaderProps> = ({
@@ -111,7 +113,9 @@ export const VeritasHeader: React.FC<VeritasHeaderProps> = ({
   onOpenMobileAlert,
   currentTheme = 'navy',
   onThemeChange,
-  isGhanaMode = false
+  isGhanaMode = false,
+  polarizationIndex = 0,
+  liveFeedSummary,
 }) => {
   const [timeString, setTimeString] = useState<string>('');
   const [formattedSyncTime, setFormattedSyncTime] = useState<string>('Live');
@@ -145,8 +149,14 @@ export const VeritasHeader: React.FC<VeritasHeaderProps> = ({
               </div>
               <span className="text-[var(--vl-border)] hidden sm:inline">|</span>
               <span>
-                US Polarization: <strong className="font-semibold text-[var(--vl-fg)]">71.4 / 100</strong>
+                Coverage Asymmetry: <strong className="font-semibold text-[var(--vl-fg)]">{polarizationIndex.toFixed(1)} / 100</strong>
               </span>
+              {liveFeedSummary && (
+                <>
+                  <span className="text-[var(--vl-border)] hidden lg:inline">|</span>
+                  <span className="hidden lg:inline">{liveFeedSummary}</span>
+                </>
+              )}
               <span className="text-[var(--vl-border)] hidden md:inline">|</span>
               <span className="hidden sm:inline">
                 Updated <strong className="font-medium text-[var(--vl-fg)] vl-mono">{formattedSyncTime}</strong> (auto-sync every 30m)

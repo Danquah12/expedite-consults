@@ -1,109 +1,65 @@
 'use client';
 
 import React from 'react';
-import { 
-  Compass, 
-  X, 
-  TrendingUp, 
-  BarChart3, 
-  ShieldAlert, 
-  CheckCircle2, 
-  Scale, 
-  ExternalLink,
-  Layers,
-  ArrowRight
-} from 'lucide-react';
+import { Compass, X, Layers } from 'lucide-react';
+import type { CategoryPolarization } from '@/lib/veritaslens/types';
 
 interface PolarizationAnalysisModalProps {
   isOpen: boolean;
   onClose: () => void;
   polarizationScore: number;
+  categoryBreakdown?: CategoryPolarization[];
 }
 
 export const PolarizationAnalysisModal: React.FC<PolarizationAnalysisModalProps> = ({
   isOpen,
   onClose,
-  polarizationScore = 71.4
+  polarizationScore,
+  categoryBreakdown = [],
 }) => {
   if (!isOpen) return null;
 
-  const domainBreakdown = [
-    { category: 'Judicial & Supreme Court', score: 88.4, status: 'Severe Division', color: 'bg-rose-500', textColor: 'text-rose-400' },
-    { category: 'Immigration & Border Policy', score: 84.1, status: 'Severe Division', color: 'bg-rose-500', textColor: 'text-rose-400' },
-    { category: 'National Politics & Elections', score: 78.2, status: 'High Polarization', color: 'bg-amber-500', textColor: 'text-amber-400' },
-    { category: 'Economy, Tariffs & Trade', score: 64.5, status: 'Moderate Division', color: 'bg-amber-500', textColor: 'text-amber-400' },
-    { category: 'Foreign Policy & Global Conflicts', score: 58.0, status: 'Moderate Division', color: 'bg-emerald-500', textColor: 'text-emerald-400' },
-    { category: 'Science, Tech & Environment', score: 42.3, status: 'Low Polarization', color: 'bg-emerald-500', textColor: 'text-emerald-400' },
-  ];
-
-  const historicalTrends = [
-    { year: '2020 (Election Cycle)', score: 76.8, dominantIssue: 'Mail-in Ballots & Pandemic Policy' },
-    { year: '2021 (Jan 6 & Transition)', score: 79.4, dominantIssue: 'Congressional Certification & Capitol' },
-    { year: '2022 (Inflation & Midterms)', score: 68.2, dominantIssue: 'Monetary Policy & Inflation Act' },
-    { year: '2023 (Banking Crisis & SCOTUS)', score: 64.1, dominantIssue: 'SVB Bailouts & Affirmative Action' },
-    { year: '2024 (General Election)', score: 81.5, dominantIssue: 'Border Security Bill & Lawfare' },
-    { year: '2025 (Tariffs & Trade Orders)', score: 69.8, dominantIssue: 'Reciprocal Trade & Budget Caps' },
-    { year: '2026 (Current Live Index)', score: 71.4, dominantIssue: 'Federal Preemption & Sanctuary Ordinances' },
-  ];
+  const rounded = Number(polarizationScore.toFixed(1));
+  const statusLabel =
+    rounded >= 60 ? 'High asymmetry' : rounded >= 30 ? 'Moderate asymmetry' : 'Broad cross-outlet overlap';
 
   return (
-    <div 
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="fixed inset-0 z-[99999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
     >
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-5 relative overflow-hidden animate-fade-in max-h-[92vh] flex flex-col">
-        {/* Glow */}
-        <div className="absolute -right-10 -top-10 w-56 h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-        {/* Modal Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800 shrink-0">
+      <div className="vl-surface rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-5 max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--vl-border)] shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-950 border border-amber-700/80 text-amber-400">
-              <Compass className="w-5 h-5 animate-spin-slow" />
+            <div className="p-2 rounded-lg vl-badge-neutral text-[var(--vl-primary)]">
+              <Compass className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">
-                  National Media Polarization Index
-                </h3>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-950 border border-amber-800 text-amber-300">
-                  71.4 / 100 High Division
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Mathematical divergence metrics across 14 major Left, Center, and Right newsrooms.
+              <h3 className="vl-display text-base font-semibold text-[var(--vl-fg)]">
+                Live Coverage Asymmetry Breakdown
+              </h3>
+              <p className="text-xs text-[var(--vl-muted)]">
+                Share of active multi-outlet story clusters covered heavily by only one side in today&apos;s sync.
               </p>
             </div>
           </div>
-
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-lg vl-btn-secondary border cursor-pointer"
+            aria-label="Close"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Content Body */}
         <div className="space-y-4 flex-1 overflow-y-auto pr-1">
-          {/* Top Graphic Gauge & Methodology */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-950 p-4 rounded-xl border border-slate-800">
-            <div className="md:col-span-5 flex flex-col items-center justify-center text-center p-2 border-b md:border-b-0 md:border-r border-slate-800">
-              {/* Semi Circle Visual Gauge */}
-              <div className="relative w-40 h-24 flex items-end justify-center overflow-hidden mb-1">
-                <svg className="w-40 h-40 transform -rotate-90" viewBox="0 0 100 100">
-                  {/* Background Track */}
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="40"
-                    fill="none"
-                    stroke="var(--vl-border)"
-                    strokeWidth="12"
-                    strokeDasharray="125.6"
-                    strokeDashoffset="0"
-                  />
-                  {/* Gradient Active Arc */}
+          <div className="vl-surface-2 p-4 rounded-xl flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="relative w-32 h-20 flex items-end justify-center overflow-hidden">
+                <svg className="w-32 h-32 transform -rotate-90" viewBox="0 0 100 100">
+                  <circle cx="50" cy="50" r="40" fill="none" stroke="var(--vl-border)" strokeWidth="12" strokeDasharray="125.6" strokeDashoffset="0" />
                   <circle
                     cx="50"
                     cy="50"
@@ -112,9 +68,8 @@ export const PolarizationAnalysisModal: React.FC<PolarizationAnalysisModalProps>
                     stroke="url(#polarizationGrad)"
                     strokeWidth="12"
                     strokeDasharray="125.6"
-                    strokeDashoffset={125.6 * (1 - polarizationScore / 100)}
+                    strokeDashoffset={125.6 * (1 - Math.min(100, Math.max(0, rounded)) / 100)}
                     strokeLinecap="round"
-                    className="transition-all duration-1000 ease-out"
                   />
                   <defs>
                     <linearGradient id="polarizationGrad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -124,89 +79,64 @@ export const PolarizationAnalysisModal: React.FC<PolarizationAnalysisModalProps>
                     </linearGradient>
                   </defs>
                 </svg>
-                {/* Center Value */}
-                <div className="absolute bottom-0 flex flex-col items-center">
-                  <span className="text-3xl font-black font-mono text-white leading-none">
-                    {polarizationScore}
+                <div className="absolute bottom-0 text-center">
+                  <span className="text-2xl font-bold vl-display text-[var(--vl-fg)] leading-none">
+                    {rounded}
                   </span>
-                  <span className="text-[10px] text-slate-400 font-mono">out of 100</span>
+                  <span className="block text-[10px] text-[var(--vl-muted)]">/ 100</span>
                 </div>
               </div>
-
-              <div className="flex items-center gap-1 text-[11px] font-mono text-amber-400 font-bold uppercase mt-2">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                <span>High Partisan Asymmetry</span>
+              <div>
+                <div className="text-xs font-semibold text-[var(--vl-fg)]">{statusLabel}</div>
+                <p className="text-[11px] text-[var(--vl-muted)] max-w-xs mt-0.5">
+                  Calculated directly from live multi-outlet clusters fetched in the current RSS sync window. No historical estimates are mixed in.
+                </p>
               </div>
-            </div>
-
-            {/* Formula & Definition */}
-            <div className="md:col-span-7 space-y-2 text-xs">
-              <span className="font-mono text-cyan-400 font-bold uppercase">Mathematical Formulation:</span>
-              <div className="bg-slate-900 p-2.5 rounded-lg border border-slate-800 font-mono text-[11px] text-slate-300">
-                Index = (1/N) * Σ |Coverage(Left) - Coverage(Right)| * 100
-              </div>
-              <p className="text-slate-300 leading-relaxed">
-                A score of <strong>71.4 / 100</strong> indicates that 71.4% of breaking news stories in the United States today are covered with $\ge 70\%$ partisan asymmetry, meaning one political side covers it aggressively while the other ignores it.
-              </p>
             </div>
           </div>
 
-          {/* Domain Breakdown */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-mono font-bold uppercase text-slate-400">
-              <span>Polarization Breakdown by Subject Domain:</span>
-              <span className="text-[10px] text-cyan-400">Live Ingest Audit</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {domainBreakdown.map((item, idx) => (
-                <div key={idx} className="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-slate-200 truncate">{item.category}</span>
-                    <span className={`font-mono font-bold ${item.textColor}`}>{item.score}%</span>
+            <h4 className="text-xs font-semibold text-[var(--vl-fg)] flex items-center gap-1.5">
+              <Layers className="w-4 h-4 text-[var(--vl-primary)]" />
+              By topic category (live sync)
+            </h4>
+            {categoryBreakdown.length === 0 ? (
+              <p className="text-xs text-[var(--vl-muted)] vl-surface-2 p-4 rounded-lg">
+                No multi-outlet clusters available yet.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {categoryBreakdown.map((item) => (
+                  <div key={item.category} className="vl-surface-2 p-3 rounded-lg space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--vl-fg)]">{item.category}</span>
+                      <span className="text-[var(--vl-muted)] vl-mono">
+                        {item.asymmetricCount}/{item.clusterCount} asymmetric ({item.score.toFixed(0)}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-2 bg-[var(--vl-surface)] rounded-full overflow-hidden border border-[var(--vl-border)]">
+                      <div
+                        className="h-full"
+                        style={{
+                          width: `${Math.min(100, item.score)}%`,
+                          backgroundColor:
+                            item.score >= 60 ? 'var(--vl-bad)' : item.score >= 30 ? 'var(--vl-warn)' : 'var(--vl-ok)',
+                        }}
+                      />
+                    </div>
                   </div>
-                  <div className="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
-                    <div className={`${item.color} h-full rounded-full`} style={{ width: `${item.score}%` }}></div>
-                  </div>
-                  <div className="flex justify-between text-[10px] font-mono text-slate-500">
-                    <span>Severity:</span>
-                    <span className={item.textColor}>{item.status}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Multi-Year Timeline Evolution */}
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-mono font-bold uppercase text-slate-400">
-              <span className="flex items-center gap-1.5 text-slate-300">
-                <TrendingUp className="w-4 h-4 text-cyan-400" />
-                Historic 2020–2026 Polarization Trajectory:
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              {historicalTrends.map((t, idx) => (
-                <div key={idx} className="flex items-center justify-between gap-3 text-xs p-1.5 rounded bg-slate-900/60 border border-slate-800/80">
-                  <span className="font-mono text-slate-300 font-bold shrink-0">{t.year}:</span>
-                  <span className="text-slate-400 text-[11px] truncate flex-1">{t.dominantIssue}</span>
-                  <span className={`font-mono font-bold shrink-0 ${
-                    t.score >= 75 ? 'text-rose-400' : t.score >= 65 ? 'text-amber-400' : 'text-emerald-400'
-                  }`}>
-                    {t.score} / 100
-                  </span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-end pt-3 border-t border-slate-800 shrink-0">
+        <div className="flex justify-end pt-3 border-t border-[var(--vl-border)] shrink-0">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-mono font-bold transition cursor-pointer"
+            className="px-4 py-2 vl-btn-secondary border rounded-lg text-xs font-semibold cursor-pointer"
           >
-            Close Analysis
+            Close
           </button>
         </div>
       </div>

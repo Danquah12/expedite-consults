@@ -47,7 +47,7 @@ export interface NewsCluster {
   groundTruthUrl?: string;
   groundTruthType?: string;
   representativeTitle: string;
-  category: 'Politics' | 'Legal' | 'Economy' | 'Foreign Affairs' | 'Social' | 'Energy' | 'Education' | 'Governance';
+  category: string;
   year?: number;
   firstReportedAt: string;
   leftCoveragePct: number;
@@ -56,9 +56,32 @@ export interface NewsCluster {
   totalArticlesCount: number;
   blindspotType: 'Left_Blindspot' | 'Right_Blindspot' | 'Balanced';
   asymmetryReason: string;
-  rawWireFactSummary: string; // The neutral AP/Reuters unspun facts
-  rawWireSource: 'Associated Press' | 'Reuters';
+  rawWireFactSummary: string;
+  rawWireSource: string;
   articles: NewsArticle[];
+}
+
+export interface LiveFactCheckItem {
+  id: string;
+  title: string;
+  summary: string;
+  sourceName: string;
+  sourceDomain: string;
+  url: string;
+  publishedAt: string;
+  category: string;
+  ratingLabel: string;
+  verdictTone: 'verified' | 'mixed' | 'false' | 'review';
+  lexicalLoad: number;
+  sentimentScore: number;
+  loadedTerms: string[];
+}
+
+export interface CategoryPolarization {
+  category: string;
+  score: number;
+  clusterCount: number;
+  asymmetricCount: number;
 }
 
 export interface ClaimRecord {

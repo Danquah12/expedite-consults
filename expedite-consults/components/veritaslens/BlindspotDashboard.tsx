@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import { 
   NewsCluster, 
   MediaOutlet, 
-  NewsArticle 
+  NewsArticle,
+  CategoryPolarization
 } from '@/lib/veritaslens/types';
 import { 
   Eye, 
@@ -33,6 +34,8 @@ import { HistoricArchiveModal } from './HistoricArchiveModal';
 interface BlindspotDashboardProps {
   clusters: NewsCluster[];
   outlets: MediaOutlet[];
+  polarizationIndex?: number;
+  polarizationByCategory?: CategoryPolarization[];
   onSelectClusterForInvestigation?: (cluster: NewsCluster) => void;
   onOpenDietCalculator?: () => void;
   onOpenVideoPolygraph?: () => void;
@@ -46,6 +49,8 @@ interface BlindspotDashboardProps {
 export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
   clusters,
   outlets,
+  polarizationIndex = 0,
+  polarizationByCategory = [],
   onSelectClusterForInvestigation,
   onOpenDietCalculator,
   onOpenVideoPolygraph,
@@ -56,7 +61,7 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
   lastSyncedAt
 }) => {
   const [filterType, setFilterType] = useState<'ALL' | 'Left_Blindspot' | 'Right_Blindspot' | 'Balanced'>('ALL');
-  const [selectedYear, setSelectedYear] = useState<'ALL' | number>('ALL');
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [selectedClusterForWire, setSelectedClusterForWire] = useState<NewsCluster | null>(null);
   const [syndicateCluster, setSyndicateCluster] = useState<NewsCluster | null>(null);
   const [mobileAlertCluster, setMobileAlertCluster] = useState<NewsCluster | null>(null);
@@ -75,11 +80,12 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
 
   const filteredClusters = clusters.filter(c => {
     const matchesType = filterType === 'ALL' || c.blindspotType === filterType;
-    const matchesYear = selectedYear === 'ALL' || (c.year || 2026) === selectedYear;
-    return matchesType && matchesYear;
+    const matchesCat = selectedCategory === 'ALL' || c.category === selectedCategory;
+    return matchesType && matchesCat;
   });
 
-  const availableYears = [2026, 2024, 2023, 2022, 2021, 2020];
+  const availableCategories = Array.from(new Set(clusters.map(c => c.category)));
+  const livePolRounded = Number(polarizationIndex.toFixed(1));
 
   const filteredOutlets = outlets.filter(o => {
     const matchesSearch = o.name.toLowerCase().includes(outletSearch.toLowerCase()) || 
@@ -121,7 +127,7 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
                 </span>
               </div>
               <p className="text-xs text-[var(--vl-muted)] mt-0.5">
-                Compare undisputed records on AI Deepfakes, Universal Tariffs, Sanctuary Cities, Digital Privacy, and Student Loans.
+                Compare real Left, Center, and Right headlines on today&apos;s active multi-outlet stories side by side.
               </p>
             </div>
           </div>
@@ -148,25 +154,25 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
               National Polarization Index
             </span>
             <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-950 border border-amber-800 text-amber-300 group-hover:border-amber-500 transition">
-              High Polarization
+              {livePolRounded >= 60 ? 'High Asymmetry' : livePolRounded >= 30 ? 'Moderate' : 'Broad Overlap'}
             </span>
           </div>
 
           <div className="flex items-center justify-between gap-2 mb-2">
             <div className="flex items-baseline gap-1.5">
-              <span className="text-4xl font-black font-mono text-white group-hover:text-amber-300 transition-colors">71.4</span>
+              <span className="text-4xl font-black font-mono text-white group-hover:text-amber-300 transition-colors">{livePolRounded}</span>
               <span className="text-sm text-slate-400 font-mono">/ 100</span>
             </div>
 
             {/* Mini SVG Gauge Indicator */}
             <div className="flex items-center gap-1 px-2 py-1 rounded bg-slate-950/80 border border-slate-800 text-[10px] font-mono text-amber-400">
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-              <span>Audited</span>
+              <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span>Live</span>
             </div>
           </div>
 
           <div className="w-full vl-surface-2 h-2.5 rounded-full overflow-hidden mb-2.5">
-            <div className="h-full w-[71.4%] transition-all duration-500" style={{ backgroundColor: 'var(--vl-primary)' }}></div>
+            <div className="h-full transition-all duration-500" style={{ width: `${Math.min(100, livePolRounded)}%`, backgroundColor: 'var(--vl-primary)' }}></div>
           </div>
 
           <p className="text-xs text-[var(--vl-muted)] leading-relaxed mb-2.5">
@@ -189,14 +195,14 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
                 className="text-xs uppercase font-mono tracking-wider text-slate-400 font-semibold flex items-center gap-1.5 cursor-pointer hover:text-cyan-300 transition"
               >
                 <Eye className="w-4 h-4 text-cyan-400" />
-                2020–2026 Blindspot Archive
+                Live Coverage Snapshot
               </span>
               <button
                 onClick={() => setIsArchiveModalOpen(true)}
                 className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-cyan-950 hover:bg-cyan-900 border border-cyan-800 hover:border-cyan-500 text-cyan-300 transition cursor-pointer shadow-sm"
-                title="Click to open full historic multi-year archive dossier"
+                title="Open full live story index"
               >
-                {clusters.length} Multi-Year Stories ↗
+                {clusters.length} Live Stories ↗
               </button>
             </div>
 
@@ -247,7 +253,7 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
             onClick={() => setIsArchiveModalOpen(true)}
             className="flex items-center justify-between pt-1 text-xs font-medium text-[var(--vl-primary)] cursor-pointer hover:underline"
           >
-            <span>Explore archive (2020–2026)</span>
+            <span>Browse all live stories</span>
             <span>→</span>
           </div>
         </div>
@@ -317,10 +323,10 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
           <div>
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <Eye className="w-5 h-5 text-cyan-400" />
-              Asymmetric News Cluster Feed (Live & Multi-Year Archive)
+              Asymmetric News Cluster Feed (Live)
             </h2>
             <p className="text-xs text-slate-400">
-              Real-time clustering across 14 Left, Center, and Right newsrooms alongside the 2020–2026 archive.
+              Real-time multi-outlet story clusters grouped from active Left, Center, and Right RSS feeds.
             </p>
           </div>
 
@@ -386,39 +392,39 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
           </div>
         </div>
 
-        {/* Year Filter Timeline Bar */}
+        {/* Category Filter Bar */}
         <div className="flex items-center justify-between gap-3 bg-slate-950 p-2.5 rounded-lg border border-slate-800 flex-wrap">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono font-bold uppercase text-slate-400">Filter By Year:</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-semibold text-slate-400">Filter by category:</span>
             <div className="flex items-center gap-1 flex-wrap">
               <button
-                onClick={() => setSelectedYear('ALL')}
-                className={`px-2.5 py-1 text-xs font-mono rounded transition cursor-pointer ${
-                  selectedYear === 'ALL'
-                    ? 'bg-cyan-600 text-white font-bold shadow'
-                    : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                onClick={() => setSelectedCategory('ALL')}
+                className={`px-2.5 py-1 text-xs rounded transition cursor-pointer border ${
+                  selectedCategory === 'ALL'
+                    ? 'vl-btn-primary font-semibold'
+                    : 'vl-btn-secondary text-[var(--vl-muted)]'
                 }`}
               >
-                All (2020–2026)
+                All ({clusters.length})
               </button>
-              {availableYears.map(yr => (
+              {availableCategories.map(cat => (
                 <button
-                  key={yr}
-                  onClick={() => setSelectedYear(yr)}
-                  className={`px-2.5 py-1 text-xs font-mono rounded transition cursor-pointer ${
-                    selectedYear === yr
-                      ? 'bg-purple-600 text-white font-bold shadow'
-                      : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-2.5 py-1 text-xs rounded transition cursor-pointer border ${
+                    selectedCategory === cat
+                      ? 'vl-btn-primary font-semibold'
+                      : 'vl-btn-secondary text-[var(--vl-muted)]'
                   }`}
                 >
-                  {yr} ({clusters.filter(c => (c.year || 2026) === yr).length})
+                  {cat} ({clusters.filter(c => c.category === cat).length})
                 </button>
               ))}
             </div>
           </div>
 
-          <span className="text-xs font-mono text-cyan-300 font-bold">
-            {filteredClusters.length} Stories Matching Timeline
+          <span className="text-xs font-semibold text-cyan-300">
+            {filteredClusters.length} live {filteredClusters.length === 1 ? 'story' : 'stories'}
           </span>
         </div>
 
@@ -432,8 +438,8 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1.5 max-w-2xl">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">
-                      {cluster.year || 2026}
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded vl-badge-neutral">
+                      {new Date(cluster.firstReportedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                     </span>
                     <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
                       {cluster.category}
@@ -805,11 +811,12 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
         onSendToPhone={(c) => setMobileAlertCluster(c)}
       />
 
-      {/* National Polarization Analysis Graphic Deep-Dive Modal */}
+      {/* Live Coverage Asymmetry Breakdown Modal */}
       <PolarizationAnalysisModal
         isOpen={isPolarizationModalOpen}
         onClose={() => setIsPolarizationModalOpen(false)}
-        polarizationScore={71.4}
+        polarizationScore={livePolRounded}
+        categoryBreakdown={polarizationByCategory}
       />
 
       {/* 2020-2026 Historic Multi-Year Blindspot Archive Modal */}

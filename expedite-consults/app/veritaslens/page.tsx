@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   VeritasHeader,
   VeritasTab,
@@ -20,44 +20,57 @@ import { MobileAlertModal } from '@/components/veritaslens/MobileAlertModal';
 import { HotTopicsRadar } from '@/components/veritaslens/HotTopicsRadar';
 import { VeritasErrorBoundary } from '@/components/veritaslens/VeritasErrorBoundary';
 
-import {
-  INITIAL_MEDIA_OUTLETS,
-  INITIAL_NEWS_CLUSTERS,
-  INITIAL_CLAIMS,
-  INITIAL_KAFKA_STREAM,
-  INITIAL_DLQ_RECORDS,
-  INITIAL_TV_SCORECARDS,
-  INITIAL_SPIN_CASES,
-  INITIAL_MODEL_METRICS,
-  INITIAL_GRAPH_NODES,
-  INITIAL_GRAPH_EDGES,
-} from '@/lib/veritaslens/data';
-import { NewsCluster } from '@/lib/veritaslens/types';
+import { INITIAL_MEDIA_OUTLETS, INITIAL_MODEL_METRICS } from '@/lib/veritaslens/data';
+import type {
+  CategoryPolarization,
+  ClaimRecord,
+  DLQRecord,
+  KafkaTopicMessage,
+  KnowledgeGraphEdge,
+  KnowledgeGraphNode,
+  LiveFactCheckItem,
+  NewsCluster,
+  SpinComparisonCase,
+  TVStationScorecard,
+} from '@/lib/veritaslens/types';
+import { RefreshCw, AlertCircle } from 'lucide-react';
 
 const DESK_THEME_KEY = 'veritaslens_desk_theme';
 const VALID_DESK_THEMES: VeritasTheme[] = ['sand', 'white', 'midnight', 'nordic', 'emerald'];
 
 export default function VeritasLensPage() {
   const [activeTab, setActiveTab] = useState<VeritasTab>('lie-detector');
-  const [clusters, setClusters] = useState(INITIAL_NEWS_CLUSTERS);
   const [outlets] = useState(INITIAL_MEDIA_OUTLETS);
-  const [claims, setClaims] = useState(INITIAL_CLAIMS);
-  const [kafkaMessages, setKafkaMessages] = useState(INITIAL_KAFKA_STREAM);
-  const [dlqRecords, setDlqRecords] = useState(INITIAL_DLQ_RECORDS);
-  const [tvScorecards] = useState(INITIAL_TV_SCORECARDS);
-  const [spinCases] = useState(INITIAL_SPIN_CASES);
   const [modelMetrics] = useState(INITIAL_MODEL_METRICS);
-  const [graphNodes, setGraphNodes] = useState(INITIAL_GRAPH_NODES);
-  const [graphEdges, setGraphEdges] = useState(INITIAL_GRAPH_EDGES);
 
+  // Strictly live data populated from /api/veritaslens/sync (zero mock fallbacks)
+  const [clusters, setClusters] = useState<NewsCluster[]>([]);
+  const [factChecks, setFactChecks] = useState<LiveFactCheckItem[]>([]);
+  const [claims, setClaims] = useState<ClaimRecord[]>([]);
+  const [kafkaMessages, setKafkaMessages] = useState<KafkaTopicMessage[]>([]);
+  const [dlqRecords, setDlqRecords] = useState<DLQRecord[]>([]);
+  const [tvScorecards, setTvScorecards] = useState<TVStationScorecard[]>([]);
+  const [spinCases, setSpinCases] = useState<SpinComparisonCase[]>([]);
+  const [graphNodes, setGraphNodes] = useState<KnowledgeGraphNode[]>([]);
+  const [graphEdges, setGraphEdges] = useState<KnowledgeGraphEdge[]>([]);
+  const [polarizationIndex, setPolarizationIndex] = useState<number>(0);
+  const [polarizationByCategory, setPolarizationByCategory] = useState<CategoryPolarization[]>([]);
+  const [liveStats, setLiveStats] = useState<{
+    totalArticles: number;
+    totalFactChecks: number;
+    successfulFeeds: number;
+    totalFeeds: number;
+  }>({ totalArticles: 0, totalFactChecks: 0, successfulFeeds: 0, totalFeeds: 0 });
+
+  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [syncSuccessMsg, setSyncSuccessMsg] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [isMobileAlertOpen, setIsMobileAlertOpen] = useState<boolean>(false);
   const [theme, setTheme] = useState<VeritasTheme>('sand');
 
   useEffect(() => {
-    setLastSyncedAt(new Date());
     try {
       const savedTheme = localStorage.getItem(DESK_THEME_KEY) as VeritasTheme;
       if (savedTheme && VALID_DESK_THEMES.includes(savedTheme)) {
@@ -77,57 +90,67 @@ export default function VeritasLensPage() {
     }
   };
 
-  const activeDlqCount = dlqRecords.filter(d => !d.resolved).length;
+  const activeDlqCount = dlqRecords.filter((d) => !d.resolved).length;
   const activeLearningCount = claims.filter(
-    c => c.confidence < 0.7 || c.reviewStatus === 'Pending_Review'
+    (c) => c.confidence < 0.72 || c.reviewStatus === 'Pending_Review'
   ).length;
 
-  const handleSyncLiveData = async () => {
+  const handleSyncLiveData = useCallback(async () => {
     setIsSyncing(true);
+    setSyncError(null);
     try {
-      const res = await fetch('/api/veritaslens/sync');
-      const data = await res.json();
-      if (data.clusters && data.clusters.length > 0) {
-        setClusters([...data.clusters, ...INITIAL_NEWS_CLUSTERS]);
-        if (data.kafkaMessages && data.kafkaMessages.length > 0) {
-          setKafkaMessages(prev => [...data.kafkaMessages, ...prev].slice(0, 50));
-        }
-        if (data.claims && data.claims.length > 0) {
-          setClaims(prev => [...data.claims, ...prev].slice(0, 40));
-        }
-        if (data.graphNodes && data.graphNodes.length > 0) {
-          setGraphNodes(prev => [...data.graphNodes, ...prev]);
-        }
-        if (data.graphEdges && data.graphEdges.length > 0) {
-          setGraphEdges(prev => [...data.graphEdges, ...prev]);
-        }
-        setLastSyncedAt(new Date(data.timestamp || new Date()));
-        setSyncSuccessMsg(
-          `Synced ${data.totalArticlesIngested} live articles from 14 newsrooms.`
-        );
-        setTimeout(() => setSyncSuccessMsg(null), 6000);
-      } else {
-        setLastSyncedAt(new Date());
+      const res = await fetch('/api/veritaslens/sync', { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error(`Feed sync returned HTTP ${res.status}`);
       }
-    } catch (err) {
+      const data = await res.json();
+
+      setClusters(Array.isArray(data.clusters) ? data.clusters : []);
+      setFactChecks(Array.isArray(data.factChecks) ? data.factChecks : []);
+      setClaims(Array.isArray(data.claims) ? data.claims : []);
+      setKafkaMessages(Array.isArray(data.kafkaMessages) ? data.kafkaMessages : []);
+      setDlqRecords(Array.isArray(data.dlqRecords) ? data.dlqRecords : []);
+      setTvScorecards(Array.isArray(data.scorecards) ? data.scorecards : []);
+      setSpinCases(Array.isArray(data.spinCases) ? data.spinCases : []);
+      setGraphNodes(Array.isArray(data.graphNodes) ? data.graphNodes : []);
+      setGraphEdges(Array.isArray(data.graphEdges) ? data.graphEdges : []);
+      setPolarizationIndex(typeof data.polarizationIndex === 'number' ? data.polarizationIndex : 0);
+      setPolarizationByCategory(
+        Array.isArray(data.polarizationByCategory) ? data.polarizationByCategory : []
+      );
+      setLiveStats({
+        totalArticles: data.totalArticlesIngested || 0,
+        totalFactChecks: data.totalFactChecksIngested || 0,
+        successfulFeeds: data.successfulFeeds || 0,
+        totalFeeds: data.totalSourcesPolled || 0,
+      });
+
+      setLastSyncedAt(new Date(data.timestamp || Date.now()));
+      setSyncSuccessMsg(
+        `Synced ${data.totalArticlesIngested || 0} live articles and ${data.totalFactChecksIngested || 0} published fact-checks from ${data.successfulFeeds || 0}/${data.totalSourcesPolled || 0} feeds.`
+      );
+      setTimeout(() => setSyncSuccessMsg(null), 6000);
+    } catch (err: any) {
       console.error('Failed to sync live news feeds:', err);
+      setSyncError(err?.message || 'Unable to reach live RSS feeds right now.');
     } finally {
       setIsSyncing(false);
+      setIsInitialLoading(false);
     }
-  };
+  }, []);
 
-  // Continuous background auto-refresh every 30 minutes across all tabs
+  // Load fresh live data immediately on mount and auto-refresh every 30 minutes
   useEffect(() => {
     handleSyncLiveData();
     const interval = setInterval(() => {
       handleSyncLiveData();
     }, 30 * 60 * 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [handleSyncLiveData]);
 
   const handleDlqResolved = (resolvedId: string) => {
-    setDlqRecords(prev =>
-      prev.map(d =>
+    setDlqRecords((prev) =>
+      prev.map((d) =>
         d.id === resolvedId ? { ...d, resolved: true, replayedAt: new Date().toISOString() } : d
       )
     );
@@ -136,6 +159,11 @@ export default function VeritasLensPage() {
   const handleSelectClusterForInvestigation = (_cluster: NewsCluster) => {
     setActiveTab('investigations');
   };
+
+  const liveFeedSummary =
+    liveStats.totalFeeds > 0
+      ? `${liveStats.successfulFeeds}/${liveStats.totalFeeds} live feeds · ${liveStats.totalArticles} articles`
+      : 'Syncing live feeds…';
 
   return (
     <div
@@ -151,84 +179,133 @@ export default function VeritasLensPage() {
         onOpenMobileAlert={() => setIsMobileAlertOpen(true)}
         currentTheme={theme}
         onThemeChange={handleThemeChange}
+        polarizationIndex={polarizationIndex}
+        liveFeedSummary={liveFeedSummary}
       />
 
       <main className="flex-1 p-4 md:p-6 max-w-7xl mx-auto w-full space-y-6">
-        <VeritasErrorBoundary fallbackTabName={activeTab} onReset={() => setActiveTab('lie-detector')}>
-          {activeTab === 'hot-topics' && (
-            <HotTopicsRadar
-              clusters={clusters}
-              outlets={outlets}
-              onSelectClusterForInvestigation={handleSelectClusterForInvestigation}
-            />
-          )}
+        {syncError && (
+          <div className="vl-surface rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 vl-badge-bad">
+            <div className="flex items-center gap-2 text-xs font-medium">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>Live feed sync error: {syncError}</span>
+            </div>
+            <button
+              onClick={handleSyncLiveData}
+              className="px-3 py-1.5 rounded-md vl-btn-secondary border text-xs font-semibold cursor-pointer flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
+        )}
 
-          {activeTab === 'blindspots' && (
-            <BlindspotDashboard
-              clusters={clusters}
-              outlets={outlets}
-              onSelectClusterForInvestigation={handleSelectClusterForInvestigation}
-              onOpenDietCalculator={() => setActiveTab('public-report')}
-              onOpenVideoPolygraph={() => setActiveTab('lie-detector')}
-              onOpenHotTopics={() => setActiveTab('hot-topics')}
-              onSyncLiveData={handleSyncLiveData}
-              isSyncing={isSyncing}
-              syncSuccessMsg={syncSuccessMsg}
-              lastSyncedAt={lastSyncedAt}
-            />
-          )}
+        {isInitialLoading ? (
+          <div className="vl-surface rounded-xl p-10 text-center space-y-3 shadow-sm">
+            <RefreshCw className="w-6 h-6 mx-auto text-[var(--vl-primary)] animate-spin" />
+            <h2 className="vl-display text-lg font-semibold text-[var(--vl-fg)]">
+              Loading current newsroom &amp; fact-check feeds
+            </h2>
+            <p className="text-xs text-[var(--vl-muted)] max-w-md mx-auto">
+              Fetching fresh articles from Reuters, AP, BBC, PBS, Politico, WSJ, NYT, NPR, CNN, MS NOW, Vox, Fox News, Daily Wire, Newsmax, PolitiFact, and FactCheck.org.
+            </p>
+          </div>
+        ) : (
+          <VeritasErrorBoundary fallbackTabName={activeTab} onReset={() => setActiveTab('lie-detector')}>
+            {activeTab === 'hot-topics' && (
+              <HotTopicsRadar
+                clusters={clusters}
+                outlets={outlets}
+                factChecks={factChecks}
+                onSyncLiveData={handleSyncLiveData}
+                isSyncing={isSyncing}
+                lastSyncedAt={lastSyncedAt}
+                onSelectClusterForInvestigation={handleSelectClusterForInvestigation}
+              />
+            )}
 
-          {activeTab === 'pipeline' && (
-            <KafkaPipelineSimulator
-              initialMessages={kafkaMessages}
-              initialDlq={dlqRecords}
-              onDlqResolved={handleDlqResolved}
-            />
-          )}
+            {activeTab === 'blindspots' && (
+              <BlindspotDashboard
+                clusters={clusters}
+                outlets={outlets}
+                polarizationIndex={polarizationIndex}
+                polarizationByCategory={polarizationByCategory}
+                onSelectClusterForInvestigation={handleSelectClusterForInvestigation}
+                onOpenDietCalculator={() => setActiveTab('public-report')}
+                onOpenVideoPolygraph={() => setActiveTab('lie-detector')}
+                onOpenHotTopics={() => setActiveTab('hot-topics')}
+                onSyncLiveData={handleSyncLiveData}
+                isSyncing={isSyncing}
+                syncSuccessMsg={syncSuccessMsg}
+                lastSyncedAt={lastSyncedAt}
+              />
+            )}
 
-          {activeTab === 'classifier' && (
-            <BERTClassifierStudio
-              initialClaims={claims}
-              modelMetrics={modelMetrics}
-            />
-          )}
+            {activeTab === 'pipeline' && (
+              <KafkaPipelineSimulator
+                initialMessages={kafkaMessages}
+                initialDlq={dlqRecords}
+                onDlqResolved={handleDlqResolved}
+                isLiveMode={true}
+                onSyncLiveData={handleSyncLiveData}
+                isSyncing={isSyncing}
+              />
+            )}
 
-          {activeTab === 'lie-detector' && <LieDetectorStudio />}
+            {activeTab === 'classifier' && (
+              <BERTClassifierStudio
+                initialClaims={claims}
+                modelMetrics={modelMetrics}
+              />
+            )}
 
-          {activeTab === 'graph' && (
-            <KnowledgeGraphViewer
-              nodes={graphNodes}
-              edges={graphEdges}
-              claims={claims}
-            />
-          )}
+            {activeTab === 'lie-detector' && (
+              <LieDetectorStudio
+                liveFactChecks={factChecks}
+                liveClusters={clusters}
+                onSyncLiveData={handleSyncLiveData}
+                isSyncing={isSyncing}
+                lastSyncedAt={lastSyncedAt}
+              />
+            )}
 
-          {activeTab === 'tv-scorecard' && (
-            <TVScorecardStudio
-              scorecards={tvScorecards}
-              spinCases={spinCases}
-            />
-          )}
+            {activeTab === 'graph' && (
+              <KnowledgeGraphViewer
+                nodes={graphNodes}
+                edges={graphEdges}
+                claims={claims}
+              />
+            )}
 
-          {activeTab === 'investigations' && (
-            <InvestigationWorkspace
-              claims={claims}
-              clusters={clusters}
-            />
-          )}
+            {activeTab === 'tv-scorecard' && (
+              <TVScorecardStudio
+                scorecards={tvScorecards}
+                spinCases={spinCases}
+              />
+            )}
 
-          {activeTab === 'brand-safety' && <BrandSafetyPortal outlets={outlets} />}
+            {activeTab === 'investigations' && (
+              <InvestigationWorkspace
+                claims={claims}
+                clusters={clusters}
+                factChecks={factChecks}
+              />
+            )}
 
-          {activeTab === 'public-report' && (
-            <PublicReportGenerator
-              clusters={clusters}
-              scorecards={tvScorecards}
-              spinCases={spinCases}
-            />
-          )}
+            {activeTab === 'brand-safety' && <BrandSafetyPortal outlets={outlets} />}
 
-          {activeTab === 'python-cli' && <PythonCliViewer />}
-        </VeritasErrorBoundary>
+            {activeTab === 'public-report' && (
+              <PublicReportGenerator
+                clusters={clusters}
+                scorecards={tvScorecards}
+                spinCases={spinCases}
+                polarizationIndex={polarizationIndex}
+              />
+            )}
+
+            {activeTab === 'python-cli' && <PythonCliViewer />}
+          </VeritasErrorBoundary>
+        )}
       </main>
 
       <footer className="border-t border-[var(--vl-border)] bg-[var(--vl-surface)] py-5 px-6 text-xs text-[var(--vl-muted)]">
@@ -236,10 +313,12 @@ export default function VeritasLensPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="vl-display text-sm font-semibold text-[var(--vl-fg)]">VeritasLens</span>
             <span>·</span>
-            <span>Independent source verification, media coverage comparison &amp; claim lineage</span>
+            <span>Live source verification, media coverage comparison &amp; published fact-checks</span>
           </div>
           <div className="text-[var(--vl-muted)]">
-            Ad Fontes · AllSides · MBFC Standards
+            {liveStats.totalFeeds > 0
+              ? `${liveStats.successfulFeeds}/${liveStats.totalFeeds} live feeds active`
+              : 'Ad Fontes · AllSides · MBFC Reference Standards'}
           </div>
         </div>
       </footer>

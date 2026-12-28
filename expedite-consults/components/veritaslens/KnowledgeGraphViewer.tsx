@@ -33,12 +33,18 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
   edges,
   claims
 }) => {
-  const [selectedNodeId, setSelectedNodeId] = useState<string>('node-clm-001');
+  const [selectedNodeId, setSelectedNodeId] = useState<string>(nodes[0]?.id || '');
   const [filterType, setFilterType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
+  React.useEffect(() => {
+    if (nodes.length > 0 && !nodes.some(n => n.id === selectedNodeId)) {
+      setSelectedNodeId(nodes[0].id);
+    }
+  }, [nodes, selectedNodeId]);
+
   const selectedNode = nodes.find(n => n.id === selectedNodeId) || nodes[0];
-  const associatedClaim = claims.find(c => c.id === 'clm-001'); // default to HR101 claim lineage
+  const associatedClaim = claims.find(c => c.id === selectedNode?.id) || claims[0];
 
   const filteredNodes = nodes.filter(n => {
     const matchesFilter = filterType === 'ALL' || n.type === filterType;
@@ -130,7 +136,7 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
 
             {/* SVG Visualizer */}
             <div className="w-full h-[400px] relative border border-[var(--vl-border)] rounded-lg overflow-hidden bg-[var(--vl-surface)]">
-              <svg viewBox={`0 0 ${viewBoxWidth} 430`} className="w-full h-full" preserveAspectRatio="xMidYMid meet">
+              <svg viewBox={`0 0 ${viewBoxWidth} 490`} className="w-full h-full" preserveAspectRatio="xMidYMid meet">
                 <defs>
                   <marker
                     id="arrowhead"
@@ -244,6 +250,10 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
 
           {/* Node Lineage Inspector Drawer */}
           <div className="lg:col-span-4 bg-slate-950 rounded-xl border border-slate-800 p-5 space-y-4 shadow-xl">
+            {!selectedNode ? (
+              <p className="text-xs text-[var(--vl-muted)]">No live graph nodes available yet.</p>
+            ) : (
+            <>
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div>
                 <span className="text-[10px] font-mono uppercase font-bold text-slate-400">Node Provenance Inspector</span>
@@ -257,11 +267,17 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
             {/* Node Properties */}
             <div className="space-y-2">
               <div className="text-xs uppercase font-mono text-slate-400 font-bold">Metadata Properties:</div>
-              <div className="bg-slate-900 p-3 rounded-lg border border-slate-800 font-mono text-xs text-slate-300 space-y-1">
+              <div className="bg-slate-900 p-3 rounded-lg border border-slate-800 font-mono text-xs text-slate-300 space-y-1.5">
                 {Object.entries(selectedNode.properties || { details: (selectedNode as any).details || 'Synced live story cluster' }).map(([k, v]) => (
-                  <div key={k} className="flex justify-between">
-                    <span className="text-slate-500">{k}:</span>
-                    <span className="text-cyan-300 font-bold">{String(v)}</span>
+                  <div key={k} className="flex justify-between gap-2">
+                    <span className="text-slate-500 shrink-0">{k}:</span>
+                    {typeof v === 'string' && v.startsWith('http') ? (
+                      <a href={v} target="_blank" rel="noopener noreferrer" className="text-[var(--vl-primary)] hover:underline truncate">
+                        Open source ↗
+                      </a>
+                    ) : (
+                      <span className="text-cyan-300 font-bold text-right">{String(v)}</span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -288,50 +304,51 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
             )}
 
             {/* OpenLineage Trace Summary */}
-            <div className="bg-slate-900/90 p-3.5 rounded-lg border border-slate-800 text-xs space-y-2 font-mono">
+            <div className="bg-slate-900/90 p-3.5 rounded-lg border border-slate-800 text-xs space-y-2">
               <div className="text-[11px] text-emerald-400 font-bold uppercase flex items-center gap-1.5">
                 <FileCheck className="w-3.5 h-3.5" />
-                <span>OpenLineage Audit Trail</span>
+                <span>Provenance Trail</span>
               </div>
               <div className="text-[11px] text-slate-400 space-y-1">
-                <div>Model: <strong className="text-slate-200">DeBERTa-v3-claim-v1.4</strong></div>
-                <div>Tokenizer: <strong className="text-slate-200">microsoft/deberta-v3-base</strong></div>
-                <div>Resolver: <strong className="text-slate-200">VeritasEntityResolver-v2.1</strong></div>
-                <div>Verified by: <strong className="text-slate-200">Congress.gov 118th Official Track</strong></div>
+                <div>Classifier: <strong className="text-slate-200">{associatedClaim?.lineage?.classificationModel || 'VeritasLens-Lexical-v1'}</strong></div>
+                <div>Tokenizer: <strong className="text-slate-200">{associatedClaim?.lineage?.tokenizer || 'word-boundary-lexical'}</strong></div>
+                <div>Source feed: <strong className="text-slate-200">{associatedClaim?.lineage?.originOutlet || selectedNode.properties?.outlet || selectedNode.properties?.source || 'Live RSS Sync'}</strong></div>
               </div>
             </div>
+            </>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Digital Twin Information Ecosystem / Propagation Flow */}
+      {/* Live Propagation Snapshot */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
             <GitBranch className="w-5 h-5 text-cyan-400" />
             <h3 className="text-base font-bold text-white">
-              Digital Twin of Information Ecosystem (Narrative Propagation Flow)
+              Live Pipeline Flow (Current Sync Snapshot)
             </h3>
           </div>
-          <span className="text-xs font-mono text-cyan-300 px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800">
-            Temporal Analysis
+          <span className="text-xs text-cyan-300 px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800">
+            Live RSS
           </span>
         </div>
 
         <p className="text-xs text-slate-400">
-          Allows investigators to answer: <em>How did this claim spread? Who originated it? Which cable networks amplified it? When was it corrected?</em>
+          How each live news item moves from its publisher feed into cluster comparison and published fact-check matching.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-5 gap-3 pt-2">
           {[
-            { step: '1. Origin Event', title: 'Oklahoma CAIR Keynote', desc: 'Candidate remarks in 2022 on anti-sharia ballot language', time: 'T+0 hr', color: 'border-slate-700 bg-slate-950' },
-            { step: '2. Wire / Primary Fact', title: 'PolitiFact Archive', desc: 'Recorded transcript confirms adherence to US Constitution', time: 'T+4 hr', color: 'border-emerald-800 bg-emerald-950/40' },
-            { step: '3. Cable Primetime', title: 'Fox News Hannity Interview', desc: 'Framed as "Another Dodge!" with selective out-of-context video clip', time: 'T+24 hr', color: 'border-rose-800 bg-rose-950/40' },
-            { step: '4. Digital Commentary', title: 'Daily Wire & Social Media', desc: 'Viral amplification with aggressive ad hominem headlines', time: 'T+36 hr', color: 'border-amber-800 bg-amber-950/40' },
-            { step: '5. Retraction / Verification', title: 'Fact-Check Distribution', desc: 'Independent rating agencies assign "Pants on Fire" verdict', time: 'T+48 hr', color: 'border-cyan-800 bg-cyan-950/40' }
+            { step: '1. Ingest', title: 'Live RSS Feeds', desc: 'Polls 17 active newsroom and fact-check feeds with strict freshness checks', time: 'Real-time' },
+            { step: '2. Clean', title: 'Entity & Ad Filter', desc: 'Decodes HTML entities, strips source suffixes, and drops stale or ad items', time: 'Automated' },
+            { step: '3. Cluster', title: 'Multi-Outlet Grouping', desc: 'Groups overlapping headlines across Left, Center, and Right outlets', time: 'Automated' },
+            { step: '4. Score', title: 'Lexical & Coverage Audit', desc: 'Calculates outlet coverage percentages and loaded-word rates', time: 'Automated' },
+            { step: '5. Cross-Check', title: 'Fact-Check Matching', desc: 'Links clusters to published PolitiFact, FactCheck.org, and AP Fact Check items', time: 'Live links' }
           ].map((flow, idx) => (
-            <div key={idx} className={`p-3.5 rounded-xl border ${flow.color} space-y-1.5`}>
-              <div className="flex justify-between items-center text-[10px] font-mono text-slate-400">
+            <div key={idx} className="vl-surface-2 p-3.5 rounded-xl space-y-1.5">
+              <div className="flex justify-between items-center text-[10px] text-slate-400">
                 <span className="font-bold text-white">{flow.step}</span>
                 <span className="text-cyan-400">{flow.time}</span>
               </div>

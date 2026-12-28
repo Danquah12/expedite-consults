@@ -38,24 +38,35 @@ export const BERTClassifierStudio: React.FC<BERTClassifierStudioProps> = ({
   modelMetrics,
   onRetrainTriggered
 }) => {
-  const [inputText, setInputText] = useState('The Senate passed HR101.');
-  const [activeAnalysis, setActiveAnalysis] = useState(() => classifyClaimText('The Senate passed HR101.'));
-  const [lexicalAnalysis, setLexicalAnalysis] = useState(() => calculateLexicalLoad('The Senate passed HR101.'));
-  const [sentimentVal, setSentimentVal] = useState(() => calculateSentimentPolarity('The Senate passed HR101.'));
+  const initialSample = initialClaims[0]?.sentence || 'Paste any current headline or claim to inspect its type and framing.';
+  const [inputText, setInputText] = useState(initialSample);
+  const [activeAnalysis, setActiveAnalysis] = useState(() => classifyClaimText(initialSample));
+  const [lexicalAnalysis, setLexicalAnalysis] = useState(() => calculateLexicalLoad(initialSample));
+  const [sentimentVal, setSentimentVal] = useState(() => calculateSentimentPolarity(initialSample));
   
   const [reviewQueue, setReviewQueue] = useState<ClaimRecord[]>(
-    initialClaims.filter(c => c.confidence < 0.70 || c.reviewStatus === 'Pending_Review')
+    initialClaims.filter(c => c.confidence < 0.72 || c.reviewStatus === 'Pending_Review')
   );
   const [retrainingState, setRetrainingState] = useState<'idle' | 'training' | 'completed'>('idle');
   const [activeTab, setActiveTab] = useState<'inference' | 'evaluation' | 'drift' | 'active-learning'>('inference');
 
-  const SAMPLE_PRESETS = [
-    { label: 'Factual Claim', text: 'The Senate passed HR101.' },
-    { label: 'Economic Prediction', text: 'Experts predict inflation will fall next year.' },
-    { label: 'Subjective Opinion', text: 'The federal immigration bill is terrible and destructive to workers.' },
-    { label: 'Low-Confidence Rumor', text: 'Abdul El-Sayed openly called for Sharia law to replace American legal statutes.' },
-    { label: 'Interrogative Query', text: 'Why did the Supreme Court lift the preliminary postal injunction?' }
-  ];
+  React.useEffect(() => {
+    setReviewQueue(initialClaims.filter(c => c.confidence < 0.72 || c.reviewStatus === 'Pending_Review'));
+    if (initialClaims.length > 0 && inputText.startsWith('Paste any current headline')) {
+      const next = initialClaims[0].sentence;
+      setInputText(next);
+      setActiveAnalysis(classifyClaimText(next));
+      setLexicalAnalysis(calculateLexicalLoad(next));
+      setSentimentVal(calculateSentimentPolarity(next));
+    }
+  }, [initialClaims]);
+
+  const SAMPLE_PRESETS = initialClaims.length > 0
+    ? initialClaims.slice(0, 5).map(c => ({
+        label: c.outletName,
+        text: c.sentence,
+      }))
+    : [{ label: 'Example', text: 'Experts predict inflation will fall next year.' }];
 
   const handleRunInference = (textToAnalyze?: string) => {
     const target = textToAnalyze || inputText;
@@ -88,10 +99,10 @@ export const BERTClassifierStudio: React.FC<BERTClassifierStudioProps> = ({
           originArticleUrl: 'custom://interactive-inference',
           originOutlet: 'Direct User Input',
           ingestionTimestamp: new Date().toISOString(),
-          tokenizer: 'microsoft/deberta-v3-base-tokenizer',
-          classificationModel: modelMetrics.version,
-          extractionModel: 'Azure-OpenAI-GPT-5-Extractor',
-          entityModel: 'VeritasEntityResolver-v2.1',
+          tokenizer: 'word-boundary-lexical',
+          classificationModel: 'VeritasLens-Lexical-v1',
+          extractionModel: 'Deterministic-Rule-Extractor',
+          entityModel: 'Local-Browser-Scanner',
           confidenceContributions: [{ factor: 'Model ambiguity flag', weight: -30 }],
           lastAuditTimestamp: new Date().toISOString()
         }

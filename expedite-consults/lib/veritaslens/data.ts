@@ -139,17 +139,31 @@ export const INITIAL_MEDIA_OUTLETS: MediaOutlet[] = [
     brandSafetyRisk: 'Medium'
   },
   {
+    id: 'out-politico',
+    name: 'Politico',
+    domain: 'politico.com',
+    biasScore: -1.5,
+    biasCategory: 'Center',
+    reliabilityScore: 46.5,
+    factualityCategory: 'High',
+    ownerType: 'Conglomerate',
+    ownerName: 'Axel Springer',
+    country: 'USA',
+    description: 'Non-partisan political journalism focused on Congress, the White House, federal agencies, and policy developments.',
+    brandSafetyRisk: 'Low'
+  },
+  {
     id: 'out-msnbc',
-    name: 'MSNBC',
-    domain: 'msnbc.com',
+    name: 'MS NOW (formerly MSNBC)',
+    domain: 'ms.now',
     biasScore: -14.5,
     biasCategory: 'Left',
     reliabilityScore: 31.2,
     factualityCategory: 'Mixed',
     ownerType: 'Conglomerate',
-    ownerName: 'Comcast / NBCUniversal',
+    ownerName: 'Versant Media Group',
     country: 'USA',
-    description: 'Cable network with an estimated 60% news and 40% opinion commentary; strongly progressive editorial lens and combative panel formats.',
+    description: 'Cable network (rebranded from MSNBC to MS NOW) with heavy opinion commentary alongside breaking political news; strongly progressive editorial lens.',
     brandSafetyRisk: 'Medium'
   },
   {

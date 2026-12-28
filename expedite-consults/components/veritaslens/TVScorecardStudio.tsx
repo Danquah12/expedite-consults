@@ -123,7 +123,7 @@ export const TVScorecardStudio: React.FC<TVScorecardStudioProps> = ({
                       : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
                   }`}
                 >
-                  {(sc.networkName || 'Station').split(' ')[0]} ({sc.grade || 'A'})
+                  {(sc.networkName || 'Station').replace(/^The\s+/i, '').replace(/\s*\(MSNBC\)$/i, '').replace(/\s+Politics$/i, '')} ({sc.grade || 'A'})
                 </button>
               ))}
             </div>

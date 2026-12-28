@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import { 
   CopilotMessage, 
   ClaimRecord, 
-  NewsCluster 
+  NewsCluster,
+  LiveFactCheckItem
 } from '@/lib/veritaslens/types';
 import { 
   Search, 
@@ -30,14 +31,19 @@ import {
 interface InvestigationWorkspaceProps {
   claims: ClaimRecord[];
   clusters: NewsCluster[];
+  factChecks?: LiveFactCheckItem[];
   isGhanaPlatform?: boolean;
 }
 
 export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
   claims,
   clusters,
+  factChecks = [],
   isGhanaPlatform = false
 }) => {
+  const topLiveTitles = clusters.slice(0, 2).map(c => c.representativeTitle);
+  const topFactTitle = factChecks[0]?.title;
+
   const [messages, setMessages] = useState<CopilotMessage[]>(
     isGhanaPlatform ? [
       {
@@ -79,41 +85,10 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
       }
     ] : [
       {
-        id: 'msg-1',
-        sender: 'user',
-        content: 'Did the Senate pass HR 101? How confident are we and what evidence supports it?',
-        timestamp: '2026-08-25T18:05:00Z'
-      },
-      {
-        id: 'msg-2',
+        id: 'msg-live-intro',
         sender: 'copilot',
-        content: 'I have executed a GraphRAG multi-agent verification query across Congress.gov legislative tracking, historical public law indices, and wire reporting.',
-        timestamp: '2026-08-25T18:05:02Z',
-        structuredOutput: {
-          confidence: 96.5,
-          verdict: 'CONTEXT_DEPENDENT',
-          evidenceCitations: [
-            {
-              source: 'Congress.gov (118th US Congress 2023-2024)',
-              title: 'H.R. 101: Return to Work Act',
-              weight: 100,
-              finding: 'Contradicted: Referred to House Committee on Oversight & Accountability; it never passed the Senate or House.'
-            },
-            {
-              source: 'U.S. Senate Historical Archives (111th Congress 2010)',
-              title: 'Public Law 111-290: Continuing Appropriations Resolution',
-              weight: 100,
-              finding: 'Supported: Passed the Senate on Dec 18, 2010, and was signed into law.'
-            },
-            {
-              source: 'State Legislative Journals (KY / IL)',
-              title: 'House Resolution 101 (State Commendations)',
-              weight: 80,
-              finding: 'Irrelevant: Single-chamber resolutions that never proceed to any Senate.'
-            }
-          ],
-          propagationSummary: 'The statement is often erroneously asserted by cable segments without specifying congressional session dates, causing confusion between the active 118th bill and the historical 111th enactment.'
-        }
+        content: `Search across ${clusters.length} live multi-outlet story clusters, ${claims.length} ingested claims, and ${factChecks.length} published fact-checks from PolitiFact, FactCheck.org, and AP Fact Check. Every answer cites only items present in the current live sync.`,
+        timestamp: new Date().toISOString()
       }
     ]
   );
@@ -126,10 +101,7 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
       'Komenda Sugar Factory Operational Status Audit',
       'Pwalugu Tomato & Zuarungu Meat Revival Telemetry',
       'Free SHS Enrolment & WASSCE Performance Dataset'
-    ] : [
-      'H.R. 101 Legislative Audit - Session Ambiguity',
-      'Tom Homan NYC Sanctuary Jurisdictional Claim'
-    ]
+    ] : topLiveTitles
   );
 
   const PRESET_QUERIES = isGhanaPlatform ? [
@@ -138,11 +110,9 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
     'Did universal Free SHS graduate 5.7 million students with record WASSCE passes?',
     'Verify the 120-Day Social Contract commitments (30% Women, Ex-Gratia Abolition).'
   ] : [
-    'Did the Senate pass HR 101? How confident are we?',
-    'What is the most trustworthy view of the ICE detention surge?',
-    'Analyze the credibility of Fox News video on Abdul El-Sayed.',
-    'How did the Tom Homan sanctuary speech spread across media?'
-  ];
+    ...(clusters.slice(0, 3).map(c => `Compare coverage for: ${c.representativeTitle.slice(0, 72)}`)),
+    ...(topFactTitle ? [`Fact-check: ${topFactTitle.slice(0, 72)}`] : []),
+  ].slice(0, 4);
 
   const handleSendQuery = (customPrompt?: string) => {
     const q = customPrompt || inputQuery;
@@ -239,6 +209,61 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
               }
             ],
             propagationSummary: 'Government and WAEC records verify historic enrollment surge and gender parity across all 16 regions.'
+          }
+        };
+      } else if (!isGhanaPlatform) {
+        const stop = new Set(['compare', 'coverage', 'for', 'fact', 'check', 'the', 'and', 'what', 'about', 'with', 'from', 'that', 'this', 'does', 'did', 'how', 'are', 'was']);
+        const tokens = lower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !stop.has(w));
+        const matchedClusters = clusters.filter(c => {
+          const hay = `${c.representativeTitle} ${c.category} ${c.articles.map(a => `${a.outletName} ${a.title}`).join(' ')}`.toLowerCase();
+          return tokens.some(t => hay.includes(t));
+        });
+        const matchedFc = factChecks.filter(fc => {
+          const hay = `${fc.title} ${fc.summary} ${fc.sourceName}`.toLowerCase();
+          return tokens.some(t => hay.includes(t));
+        });
+        const citations = [
+          ...matchedFc.slice(0, 3).map(fc => ({
+            source: `${fc.sourceName} (${new Date(fc.publishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })})`,
+            title: fc.title,
+            url: fc.url,
+            weight: 95,
+            finding: `${fc.ratingLabel}: ${fc.summary}`
+          })),
+          ...matchedClusters.slice(0, 3).flatMap(c => c.articles.slice(0, 2).map(art => ({
+            source: `${art.outletName} (${art.biasAlignment})`,
+            title: art.title,
+            url: art.url,
+            weight: Math.round((1 - art.lexicalLoad) * 90),
+            finding: `Coverage split L ${c.leftCoveragePct}% / C ${c.centerCoveragePct}% / R ${c.rightCoveragePct}% · Lexical load ${Math.round(art.lexicalLoad * 100)}%.`
+          }))).slice(0, 4)
+        ];
+
+        botResponse = citations.length > 0 ? {
+          id: 'msg-bot-' + Date.now(),
+          sender: 'copilot',
+          content: `Found ${matchedClusters.length} live story cluster${matchedClusters.length === 1 ? '' : 's'} and ${matchedFc.length} published fact-check${matchedFc.length === 1 ? '' : 's'} matching "${q}".`,
+          timestamp: new Date().toISOString(),
+          structuredOutput: {
+            confidence: matchedFc.length > 0 ? 90 : 75,
+            verdict: matchedFc.some(f => f.verdictTone === 'false')
+              ? 'CONTRADICTED'
+              : matchedFc.some(f => f.verdictTone === 'verified')
+                ? 'VERIFIED'
+                : 'CONTEXT_DEPENDENT',
+            evidenceCitations: citations,
+            propagationSummary: matchedClusters[0]?.asymmetryReason || 'Matched directly against live RSS feed items.'
+          }
+        } : {
+          id: 'msg-bot-' + Date.now(),
+          sender: 'copilot',
+          content: `No live articles or published fact-checks in the current feed sync matched "${q}". Try searching a current headline keyword (e.g., Iran, Cuba, Trump, AI, chip, tariffs, or Somalia).`,
+          timestamp: new Date().toISOString(),
+          structuredOutput: {
+            confidence: 0,
+            verdict: 'UNRESOLVED',
+            evidenceCitations: [],
+            propagationSummary: 'No matching live sources available in the current sync window.'
           }
         };
       } else if (lower.includes('ice') || lower.includes('arrests')) {
@@ -430,7 +455,13 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
                                 <span className="font-bold text-slate-200">{ev.source}</span>
                                 <span className="text-emerald-400">Weight: +{ev.weight}</span>
                               </div>
-                              <div className="text-[11px] text-cyan-300 font-semibold">{ev.title}</div>
+                              {ev.url ? (
+                                <a href={ev.url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-cyan-300 font-semibold hover:underline block">
+                                  {ev.title} ↗
+                                </a>
+                              ) : (
+                                <div className="text-[11px] text-cyan-300 font-semibold">{ev.title}</div>
+                              )}
                               <p className="text-[11px] text-slate-400 leading-snug">{ev.finding}</p>
                             </div>
                           ))}
@@ -478,7 +509,7 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
               <div className="flex items-center gap-2">
                 <input
                   type="text"
-                  placeholder="Ask any verification query (e.g., 'Did the Senate pass HR 101?')..."
+                  placeholder="Search live headlines, policies, countries, or fact-checks..."
                   value={inputQuery}
                   onChange={e => setInputQuery(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleSendQuery()}
@@ -525,7 +556,7 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
               {[
                 { name: '1. Supervisor & Planner', role: 'Deconstructs user inquiry into sub-claims and dates.', status: 'Ready' },
                 { name: '2. Claim Extractor', role: 'Generates structured Subject-Predicate-Object triplets.', status: 'Ready' },
-                { name: '3. Entity Resolver', role: 'Maps ambiguous aliases (e.g. "HR101") to canonical bills.', status: 'Ready' },
+                { name: '3. Entity Resolver', role: 'Matches live headlines to shared entities, outlets, and fact-checks.', status: 'Ready' },
                 { name: '4. Evidence Retriever', role: 'Queries Neo4j knowledge graph and Qdrant vector space.', status: 'Ready' },
                 { name: '5. Reflection Agent', role: 'Audits independent confirmations and contradiction counts.', status: 'Ready' }
               ].map((ag, idx) => (
@@ -581,7 +612,7 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
                   Contains multi-source cross-validation, entity disambiguation logs, and primary source transcript citations.
                 </p>
                 <div className="flex justify-between items-center pt-2 text-[11px] font-mono text-slate-500">
-                  <span>Last Updated: 2026-08-25 UTC</span>
+                  <span>Live sync: {new Date().toISOString().slice(0, 10)} UTC</span>
                   <button className="text-blue-400 hover:underline cursor-pointer">Open Full Case Record</button>
                 </div>
               </div>

@@ -41,21 +41,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ nodes: INITIAL_GRAPH_NODES, edges: INITIAL_GRAPH_EDGES });
   }
 
-  // Default: Return full platform state bundle
+  // Default: Return outlet reference matrix (live news & fact-checks are served by /api/veritaslens/sync)
   return NextResponse.json({
     status: 'online',
     timestamp: new Date().toISOString(),
-    polarizationIndex: 71.4,
+    liveEndpoint: '/api/veritaslens/sync',
     outlets: INITIAL_MEDIA_OUTLETS,
-    clusters: INITIAL_NEWS_CLUSTERS,
-    claims: INITIAL_CLAIMS,
-    kafkaStream: INITIAL_KAFKA_STREAM,
-    dlqRecords: INITIAL_DLQ_RECORDS,
-    tvScorecards: INITIAL_TV_SCORECARDS,
-    spinCases: INITIAL_SPIN_CASES,
-    modelMetrics: INITIAL_MODEL_METRICS,
-    graphNodes: INITIAL_GRAPH_NODES,
-    graphEdges: INITIAL_GRAPH_EDGES
+    note: 'Use GET /api/veritaslens/sync for live current newsroom clusters, published fact-checks, scorecards, and spin comparisons.',
   });
 }
 

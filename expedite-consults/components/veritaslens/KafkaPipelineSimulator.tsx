@@ -30,21 +30,35 @@ interface KafkaPipelineSimulatorProps {
   initialMessages: KafkaTopicMessage[];
   initialDlq: DLQRecord[];
   onDlqResolved?: (resolvedId: string) => void;
+  isLiveMode?: boolean;
+  onSyncLiveData?: () => Promise<void>;
+  isSyncing?: boolean;
 }
 
 export const KafkaPipelineSimulator: React.FC<KafkaPipelineSimulatorProps> = ({
   initialMessages,
   initialDlq,
-  onDlqResolved
+  onDlqResolved,
+  isLiveMode = false,
+  onSyncLiveData,
+  isSyncing = false,
 }) => {
   const [messages, setMessages] = useState<KafkaTopicMessage[]>(initialMessages);
   const [dlqRecords, setDlqRecords] = useState<DLQRecord[]>(initialDlq);
-  const [isStreaming, setIsStreaming] = useState<boolean>(true);
+  const [isStreaming, setIsStreaming] = useState<boolean>(!isLiveMode);
   const [selectedTopic, setSelectedTopic] = useState<string>('ALL');
   const [selectedMessage, setSelectedMessage] = useState<KafkaTopicMessage | DLQRecord | null>(null);
   const [batchSize, setBatchSize] = useState<number>(100);
   const [replayingId, setReplayingId] = useState<string | null>(null);
   const [replaySuccessAlert, setReplaySuccessAlert] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMessages(initialMessages);
+  }, [initialMessages]);
+
+  useEffect(() => {
+    setDlqRecords(initialDlq);
+  }, [initialDlq]);
 
   const TOPIC_COLORS: Record<string, { bg: string; text: string; border: string }> = {
     'articles.raw': { bg: 'bg-slate-800', text: 'text-slate-200', border: 'border-slate-700' },
@@ -58,9 +72,9 @@ export const KafkaPipelineSimulator: React.FC<KafkaPipelineSimulatorProps> = ({
     'claims.replay': { bg: 'bg-amber-950', text: 'text-amber-300', border: 'border-amber-800' }
   };
 
-  // Simulate periodic incoming messages when stream is active
+  // Only run synthetic stream simulator when NOT in live feed mode
   useEffect(() => {
-    if (!isStreaming) return;
+    if (isLiveMode || !isStreaming) return;
 
     const interval = setInterval(() => {
       const topics: KafkaTopicMessage['topic'][] = [
@@ -174,21 +188,32 @@ export const KafkaPipelineSimulator: React.FC<KafkaPipelineSimulatorProps> = ({
           {/* Stream Controls */}
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800 text-xs">
-              <span className="text-slate-400 font-mono">LLM Batch Size:</span>
-              <span className="font-mono font-bold text-cyan-400">{batchSize} msgs/call</span>
+              <span className="text-slate-400">Events loaded:</span>
+              <span className="font-semibold text-cyan-400 vl-mono">{messages.length}</span>
             </div>
 
-            <button
-              onClick={() => setIsStreaming(!isStreaming)}
-              className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                isStreaming 
-                  ? 'bg-amber-600/20 border border-amber-500/40 text-amber-300 hover:bg-amber-600/30' 
-                  : 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30'
-              }`}
-            >
-              {isStreaming ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              <span>{isStreaming ? 'Pause Event Stream' : 'Resume Live Stream'}</span>
-            </button>
+            {isLiveMode && onSyncLiveData ? (
+              <button
+                onClick={onSyncLiveData}
+                disabled={isSyncing}
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold vl-btn-primary border transition cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span>{isSyncing ? 'Syncing feeds...' : 'Sync live feeds'}</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => setIsStreaming(!isStreaming)}
+                className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  isStreaming 
+                    ? 'bg-amber-600/20 border border-amber-500/40 text-amber-300 hover:bg-amber-600/30' 
+                    : 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30'
+                }`}
+              >
+                {isStreaming ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                <span>{isStreaming ? 'Pause Event Stream' : 'Resume Live Stream'}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -224,7 +249,7 @@ export const KafkaPipelineSimulator: React.FC<KafkaPipelineSimulatorProps> = ({
               BATCH PROCESSING RULE
             </span>
             <span className="text-slate-300">
-              Avoid: <code className="text-rose-400 font-mono">1 msg = 1 LLM call</code> (high cost & latency) $\to$ Use: <code className="text-emerald-400 font-mono">100 msgs = 1 LLM batch poll</code>
+              Avoid: <code className="text-rose-400 font-mono">1 msg = 1 LLM call</code> (high cost &amp; latency) → Use: <code className="text-emerald-400 font-mono">100 msgs = 1 batch poll</code>
             </span>
           </div>
           <span className="text-slate-500 font-mono text-[11px]">
