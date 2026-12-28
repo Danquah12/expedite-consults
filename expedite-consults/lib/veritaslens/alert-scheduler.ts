@@ -33,6 +33,7 @@ interface SelectedAlertItem {
   leftPct?: number;
   centerPct?: number;
   rightPct?: number;
+  subjectFocus?: string;
 }
 
 export interface DispatchRecipientResult {
@@ -64,20 +65,37 @@ function selectAlertItemForScope(
   syncData: VeritasSyncPayload,
   recentSentIds: string[],
   onlyWhenNew: boolean,
-  force: boolean
+  force: boolean,
+  lastSentHeadline?: string
 ): SelectedAlertItem | null {
   const recentSet = new Set(recentSentIds);
+
+  const countWings = (c: VeritasSyncPayload['clusters'][number]): number => {
+    const wings = new Set(
+      c.articles.map((a) =>
+        a.biasAlignment === 'Left' || a.biasAlignment === 'Lean_Left'
+          ? 'left'
+          : a.biasAlignment === 'Right' || a.biasAlignment === 'Lean_Right'
+            ? 'right'
+            : 'center'
+      )
+    );
+    return wings.size;
+  };
+
+  const clusterKeyFor = (c: VeritasSyncPayload['clusters'][number]) =>
+    `cluster:${c.id}:${c.representativeTitle.toLowerCase().slice(0, 60)}`;
 
   const pickCluster = (items: VeritasSyncPayload['clusters']): SelectedAlertItem | null => {
     if (items.length === 0) return null;
     const chosen =
       !force && onlyWhenNew
-        ? items.find((c) => !recentSet.has(c.id)) || items[0]
+        ? items.find((c) => !recentSet.has(clusterKeyFor(c))) || items[0]
         : items[0];
     if (!chosen) return null;
     const primaryArt = chosen.articles[0];
     return {
-      id: `cluster:${chosen.id}:${chosen.representativeTitle.toLowerCase().slice(0, 60)}`,
+      id: clusterKeyFor(chosen),
       headline: chosen.representativeTitle,
       summary: chosen.rawWireFactSummary || chosen.rawWireFact || chosen.asymmetryReason,
       sourceName: primaryArt?.outletName || chosen.rawWireSource || 'VeritasLens',
@@ -90,11 +108,19 @@ function selectAlertItemForScope(
 
   const pickFactCheck = (items: VeritasSyncPayload['factChecks']): SelectedAlertItem | null => {
     if (items.length === 0) return null;
-    const chosen =
-      !force && onlyWhenNew
-        ? items.find((fc) => !recentSet.has(`fc:${fc.id}:${fc.title.toLowerCase().slice(0, 60)}`)) ||
-          items[0]
-        : items[0];
+    const lastMatch = lastSentHeadline
+      ? syncData.factChecks.find((fc) => fc.title === lastSentHeadline)
+      : undefined;
+    const lastFocus = lastMatch?.subjectFocus;
+
+    const unsent = items.filter(
+      (fc) => !recentSet.has(`fc:${fc.id}:${fc.title.toLowerCase().slice(0, 60)}`)
+    );
+    const pool = !force && onlyWhenNew && unsent.length > 0 ? unsent : items;
+    // Rotate subject focus so consecutive fact-check alerts don't repeat the same party/group
+    const rotatedChoice =
+      lastFocus ? pool.find((fc) => fc.subjectFocus && fc.subjectFocus !== lastFocus) : undefined;
+    const chosen = rotatedChoice || pool[0];
     if (!chosen) return null;
     return {
       id: `fc:${chosen.id}:${chosen.title.toLowerCase().slice(0, 60)}`,
@@ -102,17 +128,11 @@ function selectAlertItemForScope(
       summary: `${chosen.ratingLabel}: ${chosen.summary}`,
       sourceName: chosen.sourceName,
       sourceUrl: chosen.url,
+      subjectFocus: chosen.subjectFocus,
     };
   };
 
-  const clusterKeyFor = (c: VeritasSyncPayload['clusters'][number]) =>
-    `cluster:${c.id}:${c.representativeTitle.toLowerCase().slice(0, 60)}`;
-
   if (scope === 'fact_checks') {
-    const unsentFc = syncData.factChecks.find(
-      (fc) => !recentSet.has(`fc:${fc.id}:${fc.title.toLowerCase().slice(0, 60)}`)
-    );
-    if (unsentFc) return pickFactCheck([unsentFc]);
     return pickFactCheck(syncData.factChecks) || pickCluster(syncData.clusters);
   }
 
@@ -133,11 +153,14 @@ function selectAlertItemForScope(
     return pickCluster(ordered) || pickFactCheck(syncData.factChecks);
   }
 
-  // all_breaking
+  // all_breaking: prefer cross-spectrum stories covered by at least 2 bias wings
+  const crossSpectrum = syncData.clusters.filter((c) => countWings(c) >= 2);
+  const singleWing = syncData.clusters.filter((c) => countWings(c) < 2);
+  const basePool = [...crossSpectrum, ...singleWing];
   const orderedClusters =
     !force && onlyWhenNew
-      ? [...syncData.clusters.filter((c) => !recentSet.has(clusterKeyFor(c))), ...syncData.clusters]
-      : syncData.clusters;
+      ? [...basePool.filter((c) => !recentSet.has(clusterKeyFor(c))), ...basePool]
+      : basePool;
   return pickCluster(orderedClusters) || pickFactCheck(syncData.factChecks);
 }
 
@@ -298,7 +321,8 @@ export async function runScheduledAlertDispatch(options: {
         syncData,
         r.recentSentItemIds || [],
         r.onlyWhenNew,
-        force
+        force,
+        r.lastSentHeadline
       );
 
       if (!item) {

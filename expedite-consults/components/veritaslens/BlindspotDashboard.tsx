@@ -5,7 +5,8 @@ import {
   NewsCluster, 
   MediaOutlet, 
   NewsArticle,
-  CategoryPolarization
+  CategoryPolarization,
+  SourceBalanceSummary
 } from '@/lib/veritaslens/types';
 import { 
   Eye, 
@@ -36,6 +37,7 @@ interface BlindspotDashboardProps {
   outlets: MediaOutlet[];
   polarizationIndex?: number;
   polarizationByCategory?: CategoryPolarization[];
+  sourceBalance?: SourceBalanceSummary | null;
   onSelectClusterForInvestigation?: (cluster: NewsCluster) => void;
   onOpenDietCalculator?: () => void;
   onOpenVideoPolygraph?: () => void;
@@ -51,6 +53,7 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
   outlets,
   polarizationIndex = 0,
   polarizationByCategory = [],
+  sourceBalance = null,
   onSelectClusterForInvestigation,
   onOpenDietCalculator,
   onOpenVideoPolygraph,
@@ -135,6 +138,30 @@ export const BlindspotDashboard: React.FC<BlindspotDashboardProps> = ({
           <div className="flex items-center gap-1.5 text-xs text-[var(--vl-primary)] font-semibold">
             <span>Open Hot Topics</span>
             <span className="group-hover:translate-x-0.5 transition-transform">→</span>
+          </div>
+        </div>
+      )}
+
+      {/* Transparent Source Balance Strip */}
+      {sourceBalance && (
+        <div className="vl-surface-2 rounded-xl px-4 py-3 border border-[var(--vl-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 font-semibold text-[var(--vl-fg)]">
+            <Scale className="w-4 h-4 text-[var(--vl-primary)]" />
+            <span>Balanced source intake</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--vl-muted)]">
+            <span>
+              Left-leaning: <strong className="text-[var(--vl-fg)]">{sourceBalance.leftFeeds}</strong> feeds ({sourceBalance.leftArticles} articles)
+            </span>
+            <span>
+              Center: <strong className="text-[var(--vl-fg)]">{sourceBalance.centerFeeds}</strong> feeds ({sourceBalance.centerArticles} articles)
+            </span>
+            <span>
+              Right-leaning: <strong className="text-[var(--vl-fg)]">{sourceBalance.rightFeeds}</strong> feeds ({sourceBalance.rightArticles} articles)
+            </span>
+            <span>
+              Fact-checkers: <strong className="text-[var(--vl-fg)]">{sourceBalance.factCheckFeeds}</strong>
+            </span>
           </div>
         </div>
       )}

@@ -61,6 +61,28 @@ export interface NewsCluster {
   articles: NewsArticle[];
 }
 
+export type FactCheckSubjectFocus =
+  | 'Democratic / Left'
+  | 'Republican / Right'
+  | 'Bipartisan / Policy'
+  | 'Global & Public';
+
+export interface SourceBalanceSummary {
+  leftFeeds: number;
+  centerFeeds: number;
+  rightFeeds: number;
+  factCheckFeeds: number;
+  leftArticles: number;
+  centerArticles: number;
+  rightArticles: number;
+  factCheckByFocus: {
+    democratic: number;
+    republican: number;
+    bipartisanPolicy: number;
+    globalPublic: number;
+  };
+}
+
 export interface LiveFactCheckItem {
   id: string;
   title: string;
@@ -72,6 +94,7 @@ export interface LiveFactCheckItem {
   category: string;
   ratingLabel: string;
   verdictTone: 'verified' | 'mixed' | 'false' | 'review';
+  subjectFocus?: FactCheckSubjectFocus;
   lexicalLoad: number;
   sentimentScore: number;
   loadedTerms: string[];

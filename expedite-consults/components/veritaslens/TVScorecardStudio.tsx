@@ -105,7 +105,7 @@ export const TVScorecardStudio: React.FC<TVScorecardStudioProps> = ({
               </h2>
             </div>
             <p className="text-xs text-slate-400">
-              Audit television and radio news broadcasts (JoyNews, Citi TV, Metro TV, TV3, Peace FM) using a quantitative deduction model starting at Base 100.
+              Evaluate live newsroom coverage across Left, Center, and Right outlets using a transparent cross-spectrum deduction model starting at Base 100.
             </p>
           </div>
 

@@ -1,3 +1,5 @@
+import { calculateLexicalLoad } from './pipeline-engine';
+
 export interface DeceptionAnalysisResult {
   id: string;
   era: 'CURRENT_2026' | 'HISTORIC_ARCHIVE' | 'BENCHMARK';
@@ -385,11 +387,12 @@ export function analyzeDeceptionInText(input: string, speaker: string = 'Unknown
   const hedgingMatches = (text.match(/\b(to the best of my recollection|as far as I know|essentially|strictly speaking|allegedly|it is my understanding|arguably)\b/gi) || []).length;
   const pivotMatches = (text.match(/\b(what the american people really care about|look,|let me be clear|the real question is|that's not what matters)\b/gi) || []).length;
   const superlatives = (text.match(/\b(absolute|never before|unquestionably|100%|nobody ever|worst in history|greatest ever|total disaster|zero)\b/gi) || []).length;
-  const loadedWords = (text.match(/\b(threats|escalating|blasts|chaos|radical|corrupt|destroy|scheme|cover-up|marxist|illegal)\b/gi) || []).length;
+  const lexResult = calculateLexicalLoad(text);
+  const loadedCount = lexResult.loadedWordsFound.length;
 
   const hedgingScore = Math.min(100, hedgingMatches * 30);
   const evasionIndex = Math.min(100, pivotMatches * 45 + (hedgingMatches * 15));
-  const emotionalManipulation = Math.min(100, loadedWords * 25 + superlatives * 20);
+  const emotionalManipulation = Math.min(100, loadedCount * 25 + superlatives * 20);
   const statisticalDistortion = superlatives > 1 ? 65 : 20;
 
   // Compute veracity

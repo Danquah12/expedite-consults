@@ -1,7 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import type { LiveFactCheckItem, NewsCluster } from '@/lib/veritaslens/types';
+import type {
+  FactCheckSubjectFocus,
+  LiveFactCheckItem,
+  NewsCluster,
+  SourceBalanceSummary,
+} from '@/lib/veritaslens/types';
 import {
   Play,
   Pause,
@@ -21,6 +26,7 @@ import { MobileAlertModal } from './MobileAlertModal';
 interface VideoPolygraphStudioProps {
   liveFactChecks?: LiveFactCheckItem[];
   liveClusters?: NewsCluster[];
+  sourceBalance?: SourceBalanceSummary | null;
   onSyncLiveData?: () => Promise<void>;
   isSyncing?: boolean;
   lastSyncedAt?: Date | null;
@@ -85,11 +91,13 @@ function pickNaturalBrowserVoice(gender: 'male' | 'female'): SpeechSynthesisVoic
 export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
   liveFactChecks = [],
   liveClusters = [],
+  sourceBalance = null,
   onSyncLiveData,
   isSyncing = false,
   lastSyncedAt = null,
 }) => {
   const [selectedId, setSelectedId] = useState<string>('');
+  const [focusFilter, setFocusFilter] = useState<'ALL' | FactCheckSubjectFocus>('ALL');
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState<boolean>(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
@@ -136,10 +144,16 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
     });
   }, [liveFactChecks, liveClusters]);
 
+  const filteredBriefingItems: LiveFactCheckItem[] = useMemo(() => {
+    if (focusFilter === 'ALL') return briefingItems;
+    return briefingItems.filter((i) => i.subjectFocus === focusFilter);
+  }, [briefingItems, focusFilter]);
+
   const activeItem = useMemo(() => {
-    if (briefingItems.length === 0) return null;
-    return briefingItems.find((i) => i.id === selectedId) || briefingItems[0];
-  }, [briefingItems, selectedId]);
+    const pool = filteredBriefingItems.length > 0 ? filteredBriefingItems : briefingItems;
+    if (pool.length === 0) return null;
+    return pool.find((i) => i.id === selectedId) || pool[0];
+  }, [filteredBriefingItems, briefingItems, selectedId]);
 
   const stopAllAudio = () => {
     abortRef.current?.abort();
@@ -345,8 +359,13 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
           <div className="flex items-center gap-2.5 flex-wrap">
             <Radio className="w-4 h-4 text-[var(--vl-primary)]" />
             <span className="text-xs font-semibold text-[var(--vl-fg)]">
-              Current published fact-checks ({briefingItems.length})
+              Balanced fact-checks ({filteredBriefingItems.length})
             </span>
+            {sourceBalance && (
+              <span className="px-2 py-0.5 rounded-full vl-badge-neutral text-[10.5px] font-medium">
+                {sourceBalance.factCheckFeeds} independent fact-checkers
+              </span>
+            )}
             <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full vl-badge-neutral text-[11px] font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--vl-ok)] inline-block" />
               <span>Synced:</span>
@@ -375,8 +394,58 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
           </div>
         </div>
 
+        {/* Cross-party & public-interest subject filter pills */}
+        {liveFactChecks.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {(
+              [
+                { id: 'ALL', label: 'All (Balanced)', count: briefingItems.length },
+                {
+                  id: 'Bipartisan / Policy',
+                  label: 'Bipartisan / Policy',
+                  count: briefingItems.filter((i) => i.subjectFocus === 'Bipartisan / Policy').length,
+                },
+                {
+                  id: 'Democratic / Left',
+                  label: 'Democratic / Left',
+                  count: briefingItems.filter((i) => i.subjectFocus === 'Democratic / Left').length,
+                },
+                {
+                  id: 'Republican / Right',
+                  label: 'Republican / Right',
+                  count: briefingItems.filter((i) => i.subjectFocus === 'Republican / Right').length,
+                },
+                {
+                  id: 'Global & Public',
+                  label: 'Global & Public',
+                  count: briefingItems.filter((i) => i.subjectFocus === 'Global & Public').length,
+                },
+              ] as const
+            ).map((opt) => {
+              const active = focusFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => {
+                    stopAllAudio();
+                    setFocusFilter(opt.id);
+                    setSelectedId('');
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition cursor-pointer ${
+                    active
+                      ? 'vl-btn-primary font-semibold'
+                      : 'vl-btn-secondary text-[var(--vl-muted)] hover:text-[var(--vl-fg)]'
+                  }`}
+                >
+                  {opt.label} ({opt.count})
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-          {briefingItems.slice(0, 5).map((item) => {
+          {filteredBriefingItems.slice(0, 5).map((item) => {
             const isSelected = activeItem.id === item.id;
             return (
               <button
@@ -399,10 +468,15 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
                 <div className="text-xs font-medium text-[var(--vl-fg)] line-clamp-2 leading-snug">
                   {item.title}
                 </div>
-                <div>
+                <div className="flex flex-wrap items-center gap-1">
                   <span className={`text-[9.5px] font-semibold px-1.5 py-0.5 rounded ${getToneBadgeClass(item.verdictTone)}`}>
                     {item.ratingLabel}
                   </span>
+                  {item.subjectFocus && (
+                    <span className="text-[9.5px] px-1.5 py-0.5 rounded vl-badge-neutral">
+                      {item.subjectFocus}
+                    </span>
+                  )}
                 </div>
               </button>
             );

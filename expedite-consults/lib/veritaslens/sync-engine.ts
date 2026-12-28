@@ -8,12 +8,14 @@ import type {
   CategoryPolarization,
   ClaimRecord,
   DLQRecord,
+  FactCheckSubjectFocus,
   KafkaTopicMessage,
   KnowledgeGraphEdge,
   KnowledgeGraphNode,
   LiveFactCheckItem,
   NewsArticle,
   NewsCluster,
+  SourceBalanceSummary,
   SpinComparisonCase,
   TVStationScorecard,
 } from '@/lib/veritaslens/types';
@@ -39,6 +41,7 @@ export interface VeritasSyncPayload {
   multiOutletClustersIdentified: number;
   polarizationIndex: number;
   polarizationByCategory: CategoryPolarization[];
+  sourceBalance: SourceBalanceSummary;
   clusters: NewsCluster[];
   factChecks: LiveFactCheckItem[];
   claims: ClaimRecord[];
@@ -154,10 +157,147 @@ function decodeEntities(str: string): string {
 function stripSourceSuffix(title: string): string {
   return title
     .replace(
-      /\s+[-–|]\s+(Reuters|AP News|Associated Press|CNN|WSJ|The Wall Street Journal|Fox News|Newsmax|MS NOW|MSNBC|Vox|BBC News|PBS NewsHour|NPR|Politico|The New York Times|NYT|The Daily Wire|Daily Wire|FactCheck\.org|PolitiFact)\s*$/i,
+      /\s+[-–|]\s+(Reuters Fact Check|Reuters|AP News|Associated Press|CNN|WSJ|The Wall Street Journal|Fox News|Newsmax|MS NOW|MSNBC|Vox|BBC News|PBS NewsHour|NPR|Politico|The New York Times|NYT|The Daily Wire|Daily Wire|The Dispatch|Washington Examiner|National Review|The Hill|FactCheck\.org|PolitiFact|Lead Stories|Snopes)\s*$/i,
       ''
     )
     .trim();
+}
+
+const DEMOCRATIC_FOCUS_PATTERN =
+  /\b(democrats?|democratic|biden|harris|jeffries|schumer|newsom|pelosi|ocasio|aoc|sanders|walz|clinton|obama|mamdani|ilhan omar|angie nixon|blue state|california bill)\b/i;
+
+const REPUBLICAN_FOCUS_PATTERN =
+  /\b(republicans?|gop|trump|vance|rubio|lutnick|desantis|mcconnell|hegseth|bondi|blanche|rollins|boebert|ernst|mcentee|red state|mike johnson|speaker johnson)\b/i;
+
+const US_POLICY_PATTERN =
+  /\b(medicaid|medicare|snap|fed|federal reserve|congress|senate|house bill|supreme court|scotus|tariff|tariffs|social security|fda|cdc|usda|epa|inflation|farm bill|ultraprocessed|voter|election)\b/i;
+
+const NAMED_INDIVIDUALS: Array<[string, RegExp]> = [
+  ['trump', /\btrump\b/i],
+  ['biden', /\bbiden\b/i],
+  ['harris', /\bharris\b/i],
+  ['lutnick', /\blutnick\b/i],
+  ['vance', /\bvance\b/i],
+  ['rubio', /\brubio\b/i],
+  ['jeffries', /\bjeffries\b/i],
+  ['schumer', /\bschumer\b/i],
+  ['newsom', /\bnewsom\b/i],
+  ['desantis', /\bdesantis\b/i],
+  ['clinton', /\bclinton\b/i],
+  ['obama', /\bobama\b/i],
+  ['musk', /\bmusk\b/i],
+  ['macron', /\bmacron\b/i],
+  ['sanders', /\bsanders\b/i],
+  ['pelosi', /\bpelosi\b/i],
+  ['mcconnell', /\bmcconnell\b/i],
+  ['blanche', /\bblanche\b/i],
+  ['rollins', /\brollins\b/i],
+  ['mamdani', /\bmamdani\b/i],
+];
+
+function classifyFactCheckSubject(title: string, summary: string): FactCheckSubjectFocus {
+  const text = `${title} ${summary}`;
+  const mentionsDem = DEMOCRATIC_FOCUS_PATTERN.test(text);
+  const mentionsRep = REPUBLICAN_FOCUS_PATTERN.test(text);
+  if (mentionsDem && mentionsRep) return 'Bipartisan / Policy';
+  if (mentionsDem) return 'Democratic / Left';
+  if (mentionsRep) return 'Republican / Right';
+  if (US_POLICY_PATTERN.test(text)) return 'Bipartisan / Policy';
+  return 'Global & Public';
+}
+
+function extractNamedIndividual(title: string): string | null {
+  for (const [key, pattern] of NAMED_INDIVIDUALS) {
+    if (pattern.test(title)) return key;
+  }
+  return null;
+}
+
+function getBiasWing(bias: RSSSourceConfig['biasCategory']): 'left' | 'center' | 'right' {
+  if (bias === 'Left' || bias === 'Lean_Left') return 'left';
+  if (bias === 'Right' || bias === 'Lean_Right') return 'right';
+  return 'center';
+}
+
+function rotateBySource(items: LiveFactCheckItem[]): LiveFactCheckItem[] {
+  const bySource = new Map<string, LiveFactCheckItem[]>();
+  for (const item of items) {
+    const bucket = bySource.get(item.sourceName) || [];
+    bucket.push(item);
+    bySource.set(item.sourceName, bucket);
+  }
+  const queues = Array.from(bySource.values());
+  const out: LiveFactCheckItem[] = [];
+  let added = true;
+  while (added) {
+    added = false;
+    for (const q of queues) {
+      if (q.length > 0) {
+        out.push(q.shift()!);
+        added = true;
+      }
+    }
+  }
+  return out;
+}
+
+function balanceFactChecks(items: LiveFactCheckItem[]): LiveFactCheckItem[] {
+  const order: FactCheckSubjectFocus[] = [
+    'Bipartisan / Policy',
+    'Democratic / Left',
+    'Republican / Right',
+    'Global & Public',
+  ];
+
+  const buckets = new Map<FactCheckSubjectFocus, LiveFactCheckItem[]>();
+  for (const focus of order) {
+    buckets.set(
+      focus,
+      rotateBySource(items.filter((i) => (i.subjectFocus || 'Global & Public') === focus))
+    );
+  }
+
+  const featured: LiveFactCheckItem[] = [];
+  const deferred: LiveFactCheckItem[] = [];
+  const personCounts = new Map<string, number>();
+
+  // First pass: round-robin across all 4 focus groups, capping any single person at 2 slots in top 12
+  let madeProgress = true;
+  while (featured.length < 12 && madeProgress) {
+    madeProgress = false;
+    for (const focus of order) {
+      if (featured.length >= 12) break;
+      const q = buckets.get(focus)!;
+      while (q.length > 0) {
+        const candidate = q.shift()!;
+        const person = extractNamedIndividual(candidate.title);
+        if (person && (personCounts.get(person) || 0) >= 2) {
+          deferred.push(candidate);
+          continue;
+        }
+        featured.push(candidate);
+        if (person) personCounts.set(person, (personCounts.get(person) || 0) + 1);
+        madeProgress = true;
+        break;
+      }
+    }
+  }
+
+  // Remaining items round-robined across focus groups, then deferred items (nothing is deleted)
+  const remainder: LiveFactCheckItem[] = [];
+  let remProgress = true;
+  while (remProgress) {
+    remProgress = false;
+    for (const focus of order) {
+      const q = buckets.get(focus)!;
+      if (q.length > 0) {
+        remainder.push(q.shift()!);
+        remProgress = true;
+      }
+    }
+  }
+
+  return [...featured, ...remainder, ...deferred];
 }
 
 function cleanRawRssText(raw: string, fallbackTitle: string): string {
@@ -471,7 +611,7 @@ async function fetchAndBuildSyncPayload(): Promise<VeritasSyncPayload> {
     .sort((a, b) => b.pubMs - a.pubMs);
 
   const seenFc = new Set<string>();
-  const factChecks: LiveFactCheckItem[] = [];
+  const rawFactChecks: LiveFactCheckItem[] = [];
   for (const fc of factCheckRaw) {
     if (
       fc.outletId === 'rss-ap-factcheck' &&
@@ -483,8 +623,9 @@ async function fetchAndBuildSyncPayload(): Promise<VeritasSyncPayload> {
     if (seenFc.has(key)) continue;
     seenFc.add(key);
     const { ratingLabel, verdictTone } = inferFactCheckRating(fc.title);
-    factChecks.push({
-      id: `fc-${fc.outletId}-${factChecks.length + 1}`,
+    const subjectFocus = classifyFactCheckSubject(fc.title, fc.contentSnippet);
+    rawFactChecks.push({
+      id: `fc-${fc.outletId}-${rawFactChecks.length + 1}`,
       title: fc.title,
       summary: fc.contentSnippet,
       sourceName: fc.outletName,
@@ -494,11 +635,32 @@ async function fetchAndBuildSyncPayload(): Promise<VeritasSyncPayload> {
       category: inferCategory(`${fc.title} ${fc.contentSnippet}`),
       ratingLabel,
       verdictTone,
+      subjectFocus,
       lexicalLoad: fc.lexicalLoad,
       sentimentScore: fc.sentiment,
       loadedTerms: fc.loadedTerms,
     });
   }
+
+  const factChecks = balanceFactChecks(rawFactChecks);
+
+  const newsFeeds = LIVE_NEWS_RSS_FEEDS.filter((f) => f.category !== 'FactCheck');
+  const factCheckFeeds = LIVE_NEWS_RSS_FEEDS.filter((f) => f.category === 'FactCheck');
+  const sourceBalance: SourceBalanceSummary = {
+    leftFeeds: newsFeeds.filter((f) => getBiasWing(f.biasCategory) === 'left').length,
+    centerFeeds: newsFeeds.filter((f) => getBiasWing(f.biasCategory) === 'center').length,
+    rightFeeds: newsFeeds.filter((f) => getBiasWing(f.biasCategory) === 'right').length,
+    factCheckFeeds: factCheckFeeds.length,
+    leftArticles: newsItems.filter((a) => getBiasWing(a.biasCategory) === 'left').length,
+    centerArticles: newsItems.filter((a) => getBiasWing(a.biasCategory) === 'center').length,
+    rightArticles: newsItems.filter((a) => getBiasWing(a.biasCategory) === 'right').length,
+    factCheckByFocus: {
+      democratic: factChecks.filter((f) => f.subjectFocus === 'Democratic / Left').length,
+      republican: factChecks.filter((f) => f.subjectFocus === 'Republican / Right').length,
+      bipartisanPolicy: factChecks.filter((f) => f.subjectFocus === 'Bipartisan / Policy').length,
+      globalPublic: factChecks.filter((f) => f.subjectFocus === 'Global & Public').length,
+    },
+  };
 
   const rawClusters = buildClusters(newsItems);
 
@@ -608,6 +770,26 @@ async function fetchAndBuildSyncPayload(): Promise<VeritasSyncPayload> {
     }))
     .sort((a, b) => b.score - a.score || b.clusterCount - a.clusterCount);
 
+  const leftNewsPool = newsItems
+    .filter((a) => getBiasWing(a.biasCategory) === 'left')
+    .sort((a, b) => b.pubMs - a.pubMs)
+    .slice(0, 4);
+  const centerNewsPool = newsItems
+    .filter((a) => getBiasWing(a.biasCategory) === 'center')
+    .sort((a, b) => b.pubMs - a.pubMs)
+    .slice(0, 4);
+  const rightNewsPool = newsItems
+    .filter((a) => getBiasWing(a.biasCategory) === 'right')
+    .sort((a, b) => b.pubMs - a.pubMs)
+    .slice(0, 4);
+
+  const balancedNewsClaims: ScrapedItem[] = [];
+  for (let i = 0; i < 4; i++) {
+    if (centerNewsPool[i]) balancedNewsClaims.push(centerNewsPool[i]);
+    if (leftNewsPool[i]) balancedNewsClaims.push(leftNewsPool[i]);
+    if (rightNewsPool[i]) balancedNewsClaims.push(rightNewsPool[i]);
+  }
+
   const claimSources = [
     ...factChecks.slice(0, 8).map((fc) => ({
       id: fc.id,
@@ -629,21 +811,18 @@ async function fetchAndBuildSyncPayload(): Promise<VeritasSyncPayload> {
         fc.verdictTone === 'verified' ? 92 : fc.verdictTone === 'false' ? 18 : fc.verdictTone === 'mixed' ? 50 : 65,
       isFactCheck: true,
     })),
-    ...newsItems
-      .sort((a, b) => b.pubMs - a.pubMs)
-      .slice(0, 14)
-      .map((art, idx) => ({
-        id: `clm-news-${idx + 1}`,
-        articleId: `news-${idx + 1}`,
-        outletName: art.outletName,
-        sentence: art.title,
-        url: art.url,
-        publishedAt: art.pubDate,
-        snippet: art.contentSnippet,
-        evidenceStatus: 'Unverified' as const,
-        evidenceScore: Math.round((1 - art.lexicalLoad) * 80),
-        isFactCheck: false,
-      })),
+    ...balancedNewsClaims.map((art, idx) => ({
+      id: `clm-news-${idx + 1}`,
+      articleId: `news-${idx + 1}`,
+      outletName: art.outletName,
+      sentence: art.title,
+      url: art.url,
+      publishedAt: art.pubDate,
+      snippet: art.contentSnippet,
+      evidenceStatus: 'Unverified' as const,
+      evidenceScore: Math.round((1 - art.lexicalLoad) * 80),
+      isFactCheck: false,
+    })),
   ];
 
   const claims: ClaimRecord[] = claimSources.map((src) => {
@@ -694,8 +873,12 @@ async function fetchAndBuildSyncPayload(): Promise<VeritasSyncPayload> {
     };
   });
 
-  const newsFeeds = LIVE_NEWS_RSS_FEEDS.filter((f) => f.category !== 'FactCheck');
   const todayWindow = `Live RSS Window · ${formatClusterDateLabel(nowIso)}`;
+  // Cross-spectrum major clusters: covered by at least 2 distinct bias wings (Left, Center, Right)
+  const majorClusters = clusters.filter((c) => {
+    const wings = new Set(c.articles.map((a) => getBiasWing(a.biasAlignment)));
+    return c.totalArticlesCount >= 3 && wings.size >= 2;
+  });
   const scorecards: TVStationScorecard[] = newsFeeds
     .map((feed) => {
       const feedArts = newsItems.filter((a) => a.outletId === feed.id);
@@ -706,7 +889,6 @@ async function fetchAndBuildSyncPayload(): Promise<VeritasSyncPayload> {
       );
       const allLoaded = Array.from(new Set(feedArts.flatMap((a) => a.loadedTerms))).slice(0, 6);
 
-      const majorClusters = clusters.filter((c) => c.totalArticlesCount >= 3);
       const omittedClusters = majorClusters.filter(
         (c) => !c.articles.some((a) => a.outletId === feed.id)
       );
@@ -950,6 +1132,7 @@ async function fetchAndBuildSyncPayload(): Promise<VeritasSyncPayload> {
     multiOutletClustersIdentified: clusters.length,
     polarizationIndex,
     polarizationByCategory,
+    sourceBalance,
     clusters,
     factChecks,
     claims,

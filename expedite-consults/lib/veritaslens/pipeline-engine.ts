@@ -1,12 +1,14 @@
 import { ClaimLabel, TVStationScorecard, ModelMetrics } from './types';
 
-// Loaded / emotive lexicon dictionary for linguistic load analysis
+// Symmetric loaded / emotive lexicon dictionary spanning Left, Right, and sensationalist framing
 export const LOADED_WORDS_DICT = new Set([
-  'radical', 'extremist', 'dodge', 'corrupt', 'weaponized', 'disenfranchisement',
-  'assault', 'scathing', 'bombshell', 'threats', 'escalating', 'lawless', 'chaos',
-  'injected', 'smear', 'distort', 'pants on fire', 'destructive', 'shredded',
-  'puppet', 'crisis', 'conspiracy', 'blistering', 'cover-up', 'scheme', 'demolished',
-  'tyranny', 'asphyxiate', 'marxist', 'subversive', 'collusion', 'bloodbath'
+  'radical', 'extremist', 'fascist', 'authoritarian', 'marxist', 'socialist', 'woke',
+  'unhinged', 'lawless', 'weaponized', 'corrupt', 'rigged', 'hoax', 'sham', 'smear',
+  'propaganda', 'chaos', 'bloodbath', 'meltdown', 'outrage', 'bombshell', 'scathing',
+  'blistering', 'slams', 'blasts', 'rips', 'destroys', 'demolished', 'shredded',
+  'disastrous', 'catastrophic', 'tyranny', 'conspiracy', 'cover-up', 'collusion',
+  'puppet', 'scheme', 'distort', 'destructive', 'escalating', 'threats', 'assault',
+  'dodge', 'disenfranchisement', 'crisis', 'subversive', 'asphyxiate'
 ]);
 
 /**
@@ -18,7 +20,7 @@ export function calculateLexicalLoad(text: string): { score: number; loadedWords
   }
   const cleanTokens = text
     .toLowerCase()
-    .replace(/[^\w\s]/g, '')
+    .replace(/[^\w\s-]/g, ' ')
     .split(/\s+/)
     .filter(Boolean);
 
@@ -36,22 +38,30 @@ export function calculateLexicalLoad(text: string): { score: number; loadedWords
 }
 
 /**
- * Basic sentiment polarity analyzer (-1.0 to +1.0)
+ * Basic sentiment polarity analyzer (-1.0 to +1.0) using whole-word token matching
  */
 export function calculateSentimentPolarity(text: string): number {
-  const positiveWords = ['pass', 'passed', 'support', 'bipartisan', 'growth', 'secure', 'verified', 'truth', 'protect', 'rebuild', 'funding'];
-  const negativeWords = ['fail', 'chaos', 'threat', 'dodge', 'corrupt', 'destructive', 'crisis', 'smear', 'panic', 'illegal', 'dispute'];
+  const positiveWords = new Set([
+    'pass', 'passed', 'support', 'bipartisan', 'growth', 'secure',
+    'verified', 'truth', 'protect', 'rebuild', 'funding', 'agreement', 'progress'
+  ]);
+  const negativeWords = new Set([
+    'fail', 'failed', 'chaos', 'threat', 'threats', 'dodge', 'corrupt',
+    'destructive', 'crisis', 'smear', 'panic', 'illegal', 'dispute', 'rigged', 'hoax'
+  ]);
 
-  const lower = text.toLowerCase();
+  const tokens = text
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
   let pos = 0;
   let neg = 0;
-
-  positiveWords.forEach(w => {
-    if (lower.includes(w)) pos++;
-  });
-  negativeWords.forEach(w => {
-    if (lower.includes(w)) neg++;
-  });
+  for (const tok of tokens) {
+    if (positiveWords.has(tok)) pos++;
+    if (negativeWords.has(tok)) neg++;
+  }
 
   const total = pos + neg;
   if (total === 0) return 0.0;

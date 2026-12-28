@@ -30,6 +30,7 @@ import type {
   KnowledgeGraphNode,
   LiveFactCheckItem,
   NewsCluster,
+  SourceBalanceSummary,
   SpinComparisonCase,
   TVStationScorecard,
 } from '@/lib/veritaslens/types';
@@ -55,6 +56,7 @@ export default function VeritasLensPage() {
   const [graphEdges, setGraphEdges] = useState<KnowledgeGraphEdge[]>([]);
   const [polarizationIndex, setPolarizationIndex] = useState<number>(0);
   const [polarizationByCategory, setPolarizationByCategory] = useState<CategoryPolarization[]>([]);
+  const [sourceBalance, setSourceBalance] = useState<SourceBalanceSummary | null>(null);
   const [liveStats, setLiveStats] = useState<{
     totalArticles: number;
     totalFactChecks: number;
@@ -119,6 +121,7 @@ export default function VeritasLensPage() {
       setPolarizationByCategory(
         Array.isArray(data.polarizationByCategory) ? data.polarizationByCategory : []
       );
+      setSourceBalance(data.sourceBalance || null);
       setLiveStats({
         totalArticles: data.totalArticlesIngested || 0,
         totalFactChecks: data.totalFactChecksIngested || 0,
@@ -179,7 +182,9 @@ export default function VeritasLensPage() {
 
   const liveFeedSummary =
     liveStats.totalFeeds > 0
-      ? `${liveStats.successfulFeeds}/${liveStats.totalFeeds} live feeds · ${liveStats.totalArticles} articles`
+      ? sourceBalance
+        ? `${liveStats.successfulFeeds}/${liveStats.totalFeeds} feeds · ${sourceBalance.leftFeeds}L / ${sourceBalance.centerFeeds}C / ${sourceBalance.rightFeeds}R · ${sourceBalance.factCheckFeeds} fact-checkers`
+        : `${liveStats.successfulFeeds}/${liveStats.totalFeeds} live feeds · ${liveStats.totalArticles} articles`
       : 'Syncing live feeds…';
 
   return (
@@ -225,7 +230,7 @@ export default function VeritasLensPage() {
               Loading current newsroom &amp; fact-check feeds
             </h2>
             <p className="text-xs text-[var(--vl-muted)] max-w-md mx-auto">
-              Fetching fresh articles from Reuters, AP, BBC, PBS, Politico, WSJ, NYT, NPR, CNN, MS NOW, Vox, Fox News, Daily Wire, Newsmax, PolitiFact, and FactCheck.org.
+              Fetching balanced coverage across Left, Center, and Right outlets (Reuters, AP, BBC, PBS, Politico, NPR, NYT, CNN, MS NOW, Vox, WSJ, The Dispatch, Washington Examiner, Fox News, National Review) plus 6 independent fact-checkers.
             </p>
           </div>
         ) : (
@@ -248,6 +253,7 @@ export default function VeritasLensPage() {
                 outlets={outlets}
                 polarizationIndex={polarizationIndex}
                 polarizationByCategory={polarizationByCategory}
+                sourceBalance={sourceBalance}
                 onSelectClusterForInvestigation={handleSelectClusterForInvestigation}
                 onOpenDietCalculator={() => setActiveTab('public-report')}
                 onOpenVideoPolygraph={() => setActiveTab('lie-detector')}
@@ -281,6 +287,7 @@ export default function VeritasLensPage() {
               <LieDetectorStudio
                 liveFactChecks={factChecks}
                 liveClusters={clusters}
+                sourceBalance={sourceBalance}
                 onSyncLiveData={handleSyncLiveData}
                 isSyncing={isSyncing}
                 lastSyncedAt={lastSyncedAt}

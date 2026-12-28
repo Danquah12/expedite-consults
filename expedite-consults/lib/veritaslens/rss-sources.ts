@@ -8,7 +8,7 @@ export interface RSSSourceConfig {
 }
 
 export const LIVE_NEWS_RSS_FEEDS: RSSSourceConfig[] = [
-  // ── Neutral Wires & Global Standards ──
+  // ── Center / Nonpartisan Wires & Standards (5 feeds) ──
   {
     id: 'rss-reuters',
     name: 'Reuters',
@@ -16,6 +16,14 @@ export const LIVE_NEWS_RSS_FEEDS: RSSSourceConfig[] = [
     biasCategory: 'Center',
     rssUrl: 'https://news.google.com/rss/search?q=site:reuters.com+when:24h&hl=en-US&gl=US&ceid=US:en',
     category: 'General',
+  },
+  {
+    id: 'rss-ap',
+    name: 'Associated Press',
+    domain: 'apnews.com',
+    biasCategory: 'Center',
+    rssUrl: 'https://news.google.com/rss/search?q=site:apnews.com+when:24h&hl=en-US&gl=US&ceid=US:en',
+    category: 'Politics',
   },
   {
     id: 'rss-bbc',
@@ -41,24 +49,8 @@ export const LIVE_NEWS_RSS_FEEDS: RSSSourceConfig[] = [
     rssUrl: 'https://rss.politico.com/politics-news.xml',
     category: 'Politics',
   },
-  {
-    id: 'rss-wsj',
-    name: 'The Wall Street Journal',
-    domain: 'wsj.com',
-    biasCategory: 'Center',
-    rssUrl: 'https://news.google.com/rss/search?q=site:wsj.com+US+politics+when:72h&hl=en-US&gl=US&ceid=US:en',
-    category: 'Politics',
-  },
-  {
-    id: 'rss-ap',
-    name: 'Associated Press',
-    domain: 'apnews.com',
-    biasCategory: 'Lean_Left',
-    rssUrl: 'https://news.google.com/rss/search?q=site:apnews.com+when:24h&hl=en-US&gl=US&ceid=US:en',
-    category: 'Politics',
-  },
 
-  // ── Center-Left & Left Outlets ──
+  // ── Left & Lean-Left Outlets (5 feeds: 2 Lean-Left, 3 Left) ──
   {
     id: 'rss-npr',
     name: 'NPR Politics',
@@ -100,7 +92,31 @@ export const LIVE_NEWS_RSS_FEEDS: RSSSourceConfig[] = [
     category: 'Politics',
   },
 
-  // ── Right Outlets ──
+  // ── Right & Lean-Right Outlets (5 feeds: 3 Lean-Right, 2 Right) ──
+  {
+    id: 'rss-wsj',
+    name: 'The Wall Street Journal',
+    domain: 'wsj.com',
+    biasCategory: 'Lean_Right',
+    rssUrl: 'https://news.google.com/rss/search?q=site:wsj.com+US+politics+when:72h&hl=en-US&gl=US&ceid=US:en',
+    category: 'Politics',
+  },
+  {
+    id: 'rss-dispatch',
+    name: 'The Dispatch',
+    domain: 'thedispatch.com',
+    biasCategory: 'Lean_Right',
+    rssUrl: 'https://news.google.com/rss/search?q=site:thedispatch.com+when:7d&hl=en-US&gl=US&ceid=US:en',
+    category: 'Politics',
+  },
+  {
+    id: 'rss-washexaminer',
+    name: 'Washington Examiner',
+    domain: 'washingtonexaminer.com',
+    biasCategory: 'Lean_Right',
+    rssUrl: 'https://news.google.com/rss/search?q=site:washingtonexaminer.com+when:48h&hl=en-US&gl=US&ceid=US:en',
+    category: 'Politics',
+  },
   {
     id: 'rss-fox',
     name: 'Fox News Politics',
@@ -110,23 +126,15 @@ export const LIVE_NEWS_RSS_FEEDS: RSSSourceConfig[] = [
     category: 'Politics',
   },
   {
-    id: 'rss-dailywire',
-    name: 'The Daily Wire',
-    domain: 'dailywire.com',
+    id: 'rss-natreview',
+    name: 'National Review',
+    domain: 'nationalreview.com',
     biasCategory: 'Right',
-    rssUrl: 'https://www.dailywire.com/feeds/rss.xml',
-    category: 'Politics',
-  },
-  {
-    id: 'rss-newsmax',
-    name: 'Newsmax Politics',
-    domain: 'newsmax.com',
-    biasCategory: 'Right',
-    rssUrl: 'https://news.google.com/rss/search?q=site:newsmax.com+when:48h&hl=en-US&gl=US&ceid=US:en',
+    rssUrl: 'https://www.nationalreview.com/feed/',
     category: 'Politics',
   },
 
-  // ── Published Independent Fact-Checkers ──
+  // ── Independent Fact-Checkers (6 feeds: cross-party & public-interest) ──
   {
     id: 'rss-politifact',
     name: 'PolitiFact',
@@ -149,6 +157,30 @@ export const LIVE_NEWS_RSS_FEEDS: RSSSourceConfig[] = [
     domain: 'apnews.com',
     biasCategory: 'Center',
     rssUrl: 'https://news.google.com/rss/search?q=site:apnews.com+intitle:%22FACT+FOCUS%22+when:45d&hl=en-US&gl=US&ceid=US:en',
+    category: 'FactCheck',
+  },
+  {
+    id: 'rss-leadstories',
+    name: 'Lead Stories',
+    domain: 'leadstories.com',
+    biasCategory: 'Center',
+    rssUrl: 'https://leadstories.com/atom.xml',
+    category: 'FactCheck',
+  },
+  {
+    id: 'rss-snopes',
+    name: 'Snopes',
+    domain: 'snopes.com',
+    biasCategory: 'Center',
+    rssUrl: 'https://news.google.com/rss/search?q=site:snopes.com/fact-check+when:45d&hl=en-US&gl=US&ceid=US:en',
+    category: 'FactCheck',
+  },
+  {
+    id: 'rss-reuters-fc',
+    name: 'Reuters Fact Check',
+    domain: 'reuters.com',
+    biasCategory: 'Center',
+    rssUrl: 'https://news.google.com/rss/search?q=site:reuters.com/fact-check+when:45d&hl=en-US&gl=US&ceid=US:en',
     category: 'FactCheck',
   },
 ];

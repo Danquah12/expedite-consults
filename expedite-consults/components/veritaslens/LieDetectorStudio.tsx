@@ -6,7 +6,12 @@ import {
   DeceptionAnalysisResult,
   analyzeDeceptionInText,
 } from '@/lib/veritaslens/lie-detector-engine';
-import type { LiveFactCheckItem, NewsCluster } from '@/lib/veritaslens/types';
+import type {
+  FactCheckSubjectFocus,
+  LiveFactCheckItem,
+  NewsCluster,
+  SourceBalanceSummary,
+} from '@/lib/veritaslens/types';
 import { VideoPolygraphStudio } from './VideoPolygraphStudio';
 import {
   Activity,
@@ -25,6 +30,7 @@ import {
 interface LieDetectorStudioProps {
   liveFactChecks?: LiveFactCheckItem[];
   liveClusters?: NewsCluster[];
+  sourceBalance?: SourceBalanceSummary | null;
   onSyncLiveData?: () => Promise<void>;
   isSyncing?: boolean;
   lastSyncedAt?: Date | null;
@@ -43,12 +49,14 @@ function formatDate(iso: string): string {
 export const LieDetectorStudio: React.FC<LieDetectorStudioProps> = ({
   liveFactChecks = [],
   liveClusters = [],
+  sourceBalance = null,
   onSyncLiveData,
   isSyncing = false,
   lastSyncedAt = null,
 }) => {
   const [studioMode, setStudioMode] = useState<'video' | 'text'>('video');
   const [sourceMode, setSourceMode] = useState<'LIVE' | 'HISTORIC'>('LIVE');
+  const [focusFilter, setFocusFilter] = useState<'ALL' | FactCheckSubjectFocus>('ALL');
   const [selectedLiveId, setSelectedLiveId] = useState<string>('');
   const [selectedHistId, setSelectedHistId] = useState<string>(HISTORIC_ARCHIVE_CASES[0]?.id || '');
 
@@ -57,10 +65,16 @@ export const LieDetectorStudio: React.FC<LieDetectorStudioProps> = ({
   const [customResult, setCustomResult] = useState<DeceptionAnalysisResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
 
+  const filteredLiveFactChecks: LiveFactCheckItem[] = useMemo(() => {
+    if (focusFilter === 'ALL') return liveFactChecks;
+    return liveFactChecks.filter((f) => f.subjectFocus === focusFilter);
+  }, [liveFactChecks, focusFilter]);
+
   const activeLiveItem: LiveFactCheckItem | null = useMemo(() => {
-    if (liveFactChecks.length === 0) return null;
-    return liveFactChecks.find((f) => f.id === selectedLiveId) || liveFactChecks[0];
-  }, [liveFactChecks, selectedLiveId]);
+    const pool = filteredLiveFactChecks.length > 0 ? filteredLiveFactChecks : liveFactChecks;
+    if (pool.length === 0) return null;
+    return pool.find((f) => f.id === selectedLiveId) || pool[0];
+  }, [filteredLiveFactChecks, liveFactChecks, selectedLiveId]);
 
   const activeHistItem: DeceptionAnalysisResult | null = useMemo(() => {
     if (HISTORIC_ARCHIVE_CASES.length === 0) return null;
@@ -131,7 +145,7 @@ export const LieDetectorStudio: React.FC<LieDetectorStudioProps> = ({
               </div>
             </div>
             <p className="text-sm text-[var(--vl-muted)] mt-1">
-              Current published fact-checks from PolitiFact, FactCheck.org, and AP Fact Check alongside verified historical public records.
+              Balanced, cross-party published fact-checks from PolitiFact, FactCheck.org, AP Fact Check, Reuters Fact Check, Lead Stories, and Snopes alongside verified historical public records.
             </p>
           </div>
 
@@ -181,6 +195,7 @@ export const LieDetectorStudio: React.FC<LieDetectorStudioProps> = ({
         <VideoPolygraphStudio
           liveFactChecks={liveFactChecks}
           liveClusters={liveClusters}
+          sourceBalance={sourceBalance}
           onSyncLiveData={onSyncLiveData}
           isSyncing={isSyncing}
           lastSyncedAt={lastSyncedAt}
@@ -230,49 +245,105 @@ export const LieDetectorStudio: React.FC<LieDetectorStudioProps> = ({
             {sourceMode === 'LIVE' ? (
               liveFactChecks.length === 0 ? (
                 <div className="vl-surface-2 rounded-lg p-6 text-center text-xs text-[var(--vl-muted)]">
-                  No current fact-checks loaded yet. Click <strong>Refresh feeds</strong> to fetch the latest from PolitiFact, FactCheck.org, and AP Fact Check.
+                  No current fact-checks loaded yet. Click <strong>Refresh feeds</strong> to fetch the latest from all 6 independent fact-checkers.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {liveFactChecks.slice(0, 9).map((fc) => {
-                    const isSelected = activeLiveItem?.id === fc.id;
-                    return (
-                      <button
-                        key={fc.id}
-                        onClick={() => {
-                          setSelectedLiveId(fc.id);
-                          setCustomResult(null);
-                        }}
-                        className={`p-3.5 rounded-lg border text-left transition cursor-pointer flex flex-col justify-between space-y-2 ${
-                          isSelected
-                            ? 'bg-[var(--vl-primary-soft)] border-[var(--vl-primary)]'
-                            : 'bg-[var(--vl-surface-2)] border-[var(--vl-border)] hover:border-[var(--vl-primary)]'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-[var(--vl-primary)]">
-                            {fc.sourceName} · {formatDate(fc.publishedAt)}
-                          </span>
-                          <span
-                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
-                              fc.verdictTone === 'false'
-                                ? 'vl-badge-bad'
-                                : fc.verdictTone === 'mixed'
-                                  ? 'vl-badge-warn'
-                                  : fc.verdictTone === 'verified'
-                                    ? 'vl-badge-ok'
-                                    : 'vl-badge-neutral'
-                            }`}
-                          >
-                            {fc.ratingLabel}
-                          </span>
-                        </div>
-                        <p className="text-xs font-medium text-[var(--vl-fg)] leading-snug line-clamp-3">
-                          {fc.title}
-                        </p>
-                      </button>
-                    );
-                  })}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: 'ALL', label: 'All (Balanced)', count: liveFactChecks.length },
+                        {
+                          id: 'Bipartisan / Policy',
+                          label: 'Bipartisan / Policy',
+                          count: liveFactChecks.filter((f) => f.subjectFocus === 'Bipartisan / Policy').length,
+                        },
+                        {
+                          id: 'Democratic / Left',
+                          label: 'Democratic / Left',
+                          count: liveFactChecks.filter((f) => f.subjectFocus === 'Democratic / Left').length,
+                        },
+                        {
+                          id: 'Republican / Right',
+                          label: 'Republican / Right',
+                          count: liveFactChecks.filter((f) => f.subjectFocus === 'Republican / Right').length,
+                        },
+                        {
+                          id: 'Global & Public',
+                          label: 'Global & Public',
+                          count: liveFactChecks.filter((f) => f.subjectFocus === 'Global & Public').length,
+                        },
+                      ] as const
+                    ).map((opt) => {
+                      const active = focusFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          onClick={() => {
+                            setFocusFilter(opt.id);
+                            setSelectedLiveId('');
+                            setCustomResult(null);
+                          }}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition cursor-pointer ${
+                            active
+                              ? 'vl-btn-primary font-semibold'
+                              : 'vl-btn-secondary text-[var(--vl-muted)] hover:text-[var(--vl-fg)]'
+                          }`}
+                        >
+                          {opt.label} ({opt.count})
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {filteredLiveFactChecks.slice(0, 9).map((fc) => {
+                      const isSelected = activeLiveItem?.id === fc.id;
+                      return (
+                        <button
+                          key={fc.id}
+                          onClick={() => {
+                            setSelectedLiveId(fc.id);
+                            setCustomResult(null);
+                          }}
+                          className={`p-3.5 rounded-lg border text-left transition cursor-pointer flex flex-col justify-between space-y-2 ${
+                            isSelected
+                              ? 'bg-[var(--vl-primary-soft)] border-[var(--vl-primary)]'
+                              : 'bg-[var(--vl-surface-2)] border-[var(--vl-border)] hover:border-[var(--vl-primary)]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-[var(--vl-primary)]">
+                              {fc.sourceName} · {formatDate(fc.publishedAt)}
+                            </span>
+                            <span
+                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                                fc.verdictTone === 'false'
+                                  ? 'vl-badge-bad'
+                                  : fc.verdictTone === 'mixed'
+                                    ? 'vl-badge-warn'
+                                    : fc.verdictTone === 'verified'
+                                      ? 'vl-badge-ok'
+                                      : 'vl-badge-neutral'
+                              }`}
+                            >
+                              {fc.ratingLabel}
+                            </span>
+                          </div>
+                          <p className="text-xs font-medium text-[var(--vl-fg)] leading-snug line-clamp-3">
+                            {fc.title}
+                          </p>
+                          {fc.subjectFocus && (
+                            <div>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded vl-badge-neutral">
+                                {fc.subjectFocus}
+                              </span>
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )
             ) : (

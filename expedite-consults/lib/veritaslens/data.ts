@@ -30,14 +30,14 @@ export const INITIAL_MEDIA_OUTLETS: MediaOutlet[] = [
     id: 'out-ap',
     name: 'Associated Press (AP)',
     domain: 'apnews.com',
-    biasScore: -2.93,
-    biasCategory: 'Lean_Left',
+    biasScore: -0.9,
+    biasCategory: 'Center',
     reliabilityScore: 52.8,
     factualityCategory: 'Very_High',
     ownerType: 'Independent',
     ownerName: 'The Associated Press (Not-for-profit Cooperative)',
     country: 'USA',
-    description: 'Global news cooperative providing primary fact reports to thousands of news organizations worldwide with stellar factual accuracy.',
+    description: 'Global news cooperative providing primary fact-based wire reporting to newsrooms across the political spectrum.',
     brandSafetyRisk: 'Low'
   },
   {
@@ -72,14 +72,56 @@ export const INITIAL_MEDIA_OUTLETS: MediaOutlet[] = [
     id: 'out-wsj-news',
     name: 'The Wall Street Journal (News Desk)',
     domain: 'wsj.com',
-    biasScore: +1.89,
-    biasCategory: 'Center',
+    biasScore: +3.8,
+    biasCategory: 'Lean_Right',
     reliabilityScore: 48.33,
     factualityCategory: 'High',
     ownerType: 'Conglomerate',
     ownerName: 'News Corp / Dow Jones',
     country: 'USA',
-    description: 'Global benchmark for financial, economic, and political straight-fact journalism, strictly separated from its opinion board.',
+    description: 'Financial, economic, and political straight-news reporting with a slight center-right editorial tilt, separated from its opinion pages.',
+    brandSafetyRisk: 'Low'
+  },
+  {
+    id: 'out-dispatch',
+    name: 'The Dispatch',
+    domain: 'thedispatch.com',
+    biasScore: +4.5,
+    biasCategory: 'Lean_Right',
+    reliabilityScore: 48.2,
+    factualityCategory: 'High',
+    ownerType: 'Independent',
+    ownerName: 'The Dispatch (Subscriber-funded)',
+    country: 'USA',
+    description: 'Center-right, fact-focused political journalism and policy analysis offering measured conservative reporting and critiques of both parties.',
+    brandSafetyRisk: 'Low'
+  },
+  {
+    id: 'out-washexaminer',
+    name: 'Washington Examiner',
+    domain: 'washingtonexaminer.com',
+    biasScore: +7.8,
+    biasCategory: 'Lean_Right',
+    reliabilityScore: 39.5,
+    factualityCategory: 'Mixed',
+    ownerType: 'Private',
+    ownerName: 'Clarity Media Group',
+    country: 'USA',
+    description: 'Washington-based political news and commentary publication covering Congress, federal policy, and elections from a lean-right perspective.',
+    brandSafetyRisk: 'Medium'
+  },
+  {
+    id: 'out-natreview',
+    name: 'National Review',
+    domain: 'nationalreview.com',
+    biasScore: +9.6,
+    biasCategory: 'Right',
+    reliabilityScore: 42.1,
+    factualityCategory: 'High',
+    ownerType: 'Independent',
+    ownerName: 'National Review, Inc.',
+    country: 'USA',
+    description: 'Long-standing conservative magazine and digital newsroom combining policy reporting with right-of-center editorial commentary.',
     brandSafetyRisk: 'Low'
   },
   {
@@ -163,7 +205,7 @@ export const INITIAL_MEDIA_OUTLETS: MediaOutlet[] = [
     ownerType: 'Conglomerate',
     ownerName: 'Versant Media Group',
     country: 'USA',
-    description: 'Cable network (rebranded from MSNBC to MS NOW) with heavy opinion commentary alongside breaking political news; strongly progressive editorial lens.',
+    description: 'Cable network (rebranded from MSNBC to MS NOW) pairing breaking political news with strongly progressive opinion commentary in primetime.',
     brandSafetyRisk: 'Medium'
   },
   {
@@ -177,7 +219,7 @@ export const INITIAL_MEDIA_OUTLETS: MediaOutlet[] = [
     ownerType: 'Conglomerate',
     ownerName: 'Fox Corporation (Murdoch Family)',
     country: 'USA',
-    description: 'Cable network with dominant primetime conservative commentary and opinion panels, with high emotional linguistic load.',
+    description: 'Conservative cable and digital news network pairing daytime breaking news coverage with right-leaning opinion programming in primetime.',
     brandSafetyRisk: 'Medium'
   },
   {
@@ -191,7 +233,7 @@ export const INITIAL_MEDIA_OUTLETS: MediaOutlet[] = [
     ownerType: 'Private',
     ownerName: 'Newsmax Media (Christopher Ruddy)',
     country: 'USA',
-    description: 'Partisan conservative cable and digital outlet with lower verification rigor during polarized election and cultural events.',
+    description: 'Conservative cable and digital outlet offering right-leaning news and commentary with more variable fact-checking standards.',
     brandSafetyRisk: 'High'
   },
   {
@@ -205,7 +247,7 @@ export const INITIAL_MEDIA_OUTLETS: MediaOutlet[] = [
     ownerType: 'Private',
     ownerName: 'Bentkey Ventures (Shapiro / Boreing)',
     country: 'USA',
-    description: 'Conservative digital commentary outlet with culture-war emphasis, emotionally charged headlines, and omission of opposing arguments.',
+    description: 'Conservative digital news and commentary outlet emphasizing cultural and political debates from a strongly right-leaning perspective.',
     brandSafetyRisk: 'High'
   },
   {
