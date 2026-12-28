@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { LiveFactCheckItem, NewsCluster } from '@/lib/veritaslens/types';
 import {
   Play,
@@ -14,6 +14,7 @@ import {
   Mic,
   Smartphone,
   RefreshCw,
+  Loader2,
 } from 'lucide-react';
 import { MobileAlertModal } from './MobileAlertModal';
 
@@ -31,6 +32,56 @@ function formatDate(iso: string): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+function formatSpokenDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'recently';
+  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+}
+
+function buildHumanScript(item: LiveFactCheckItem): string {
+  const cleanTitle = item.title.replace(/\s*[—–·•|]\s*/g, ', ').trim();
+  const cleanSummary = item.summary.replace(/\s*[—–·•|]\s*/g, ', ').trim();
+  const includeSummary =
+    cleanSummary &&
+    cleanSummary.toLowerCase() !== cleanTitle.toLowerCase() &&
+    cleanSummary.length > 20;
+
+  const ratingPhrase =
+    item.verdictTone === 'false'
+      ? 'disputed or false'
+      : item.verdictTone === 'mixed'
+        ? 'misleading or needing added context'
+        : item.verdictTone === 'verified'
+          ? 'supported by the record'
+          : 'a published fact-check worth reading in full';
+
+  const parts = [
+    `From ${item.sourceName}, published ${formatSpokenDate(item.publishedAt)}.`,
+    `${cleanTitle}.`,
+    includeSummary ? `${cleanSummary}.` : '',
+    `Based on the headline, this report is tagged as ${ratingPhrase}.`,
+  ].filter(Boolean);
+
+  return parts.join(' ');
+}
+
+function pickNaturalBrowserVoice(gender: 'male' | 'female'): SpeechSynthesisVoice | undefined {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
+  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'));
+  if (gender === 'female') {
+    return (
+      voices.find((v) => /natural|neural/i.test(v.name) && /(ava|aria|jenny|sonia|emma|samantha)/i.test(v.name)) ||
+      voices.find((v) => /(samantha|ava|aria|jenny|google us english|victoria|karen)/i.test(v.name)) ||
+      voices[0]
+    );
+  }
+  return (
+    voices.find((v) => /natural|neural/i.test(v.name) && /(andrew|guy|christopher|ryan|brian|daniel)/i.test(v.name)) ||
+    voices.find((v) => /(daniel|alex|andrew|david|mark|google uk english male)/i.test(v.name)) ||
+    voices[0]
+  );
+}
+
 export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
   liveFactChecks = [],
   liveClusters = [],
@@ -40,35 +91,49 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
 }) => {
   const [selectedId, setSelectedId] = useState<string>('');
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [isLoadingAudio, setIsLoadingAudio] = useState<boolean>(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
-  const [voiceGender, setVoiceGender] = useState<'male' | 'female'>('male');
-  const [voicesLoaded, setVoicesLoaded] = useState<boolean>(false);
+  const [voiceGender, setVoiceGender] = useState<'female' | 'male'>('female');
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
+  const [activeEngineLabel, setActiveEngineLabel] = useState<string>('Studio Human Voice');
   const [isMobileAlertOpen, setIsMobileAlertOpen] = useState<boolean>(false);
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCacheRef = useRef<Map<string, string>>(new Map());
+  const abortRef = useRef<AbortController | null>(null);
 
   // Build briefing list strictly from live published fact-checks (or top live news clusters if empty)
   const briefingItems: LiveFactCheckItem[] = useMemo(() => {
     if (liveFactChecks.length > 0) return liveFactChecks;
-    return liveClusters.slice(0, 8).map((c) => ({
-      id: c.id,
-      title: c.representativeTitle,
-      summary: c.rawWireFactSummary,
-      sourceName: c.rawWireSource,
-      sourceDomain: c.groundTruthUrl ? new URL(c.groundTruthUrl).hostname.replace(/^www\./, '') : '',
-      url: c.groundTruthUrl || '#',
-      publishedAt: c.firstReportedAt,
-      category: c.category,
-      ratingLabel:
-        c.blindspotType === 'Left_Blindspot'
-          ? 'Left Blindspot'
-          : c.blindspotType === 'Right_Blindspot'
-            ? 'Right Blindspot'
-            : 'Balanced Coverage',
-      verdictTone: 'review',
-      lexicalLoad: c.articles[0]?.lexicalLoad || 0,
-      sentimentScore: c.articles[0]?.sentimentScore || 0,
-      loadedTerms: [],
-    }));
+    return liveClusters.slice(0, 8).map((c) => {
+      let host = '';
+      try {
+        host = c.groundTruthUrl ? new URL(c.groundTruthUrl).hostname.replace(/^www\./, '') : '';
+      } catch {
+        host = '';
+      }
+      return {
+        id: c.id,
+        title: c.representativeTitle,
+        summary: c.rawWireFactSummary,
+        sourceName: c.rawWireSource,
+        sourceDomain: host,
+        url: c.groundTruthUrl || '#',
+        publishedAt: c.firstReportedAt,
+        category: c.category,
+        ratingLabel:
+          c.blindspotType === 'Left_Blindspot'
+            ? 'Left Blindspot'
+            : c.blindspotType === 'Right_Blindspot'
+              ? 'Right Blindspot'
+              : 'Balanced Coverage',
+        verdictTone: 'review',
+        lexicalLoad: c.articles[0]?.lexicalLoad || 0,
+        sentimentScore: c.articles[0]?.sentimentScore || 0,
+        loadedTerms: [],
+      };
+    });
   }, [liveFactChecks, liveClusters]);
 
   const activeItem = useMemo(() => {
@@ -76,60 +141,159 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
     return briefingItems.find((i) => i.id === selectedId) || briefingItems[0];
   }, [briefingItems, selectedId]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const updateVoices = () => {
-      const v = window.speechSynthesis.getVoices();
-      if (v && v.length > 0) setVoicesLoaded(true);
-    };
-    updateVoices();
-    window.speechSynthesis.onvoiceschanged = updateVoices;
-  }, []);
-
-  // Read the real live fact-check aloud using Web Speech API
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    if (!isPlaying || isMuted || !activeItem) {
-      window.speechSynthesis.cancel();
-      return;
+  const stopAllAudio = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
     }
-
-    window.speechSynthesis.cancel();
-    const script = [
-      `Published fact-check from ${activeItem.sourceName}, dated ${formatDate(activeItem.publishedAt)}.`,
-      `Headline: ${activeItem.title}.`,
-      activeItem.summary !== activeItem.title ? `Summary: ${activeItem.summary}.` : '',
-      `Assessment label: ${activeItem.ratingLabel}.`,
-    ]
-      .filter(Boolean)
-      .join(' ');
-
-    const utterance = new SpeechSynthesisUtterance(script);
-    utterance.rate = playbackRate * 0.94;
-    utterance.pitch = voiceGender === 'male' ? 0.96 : 1.04;
-
-    const voices = window.speechSynthesis.getVoices();
-    const match =
-      voiceGender === 'male'
-        ? voices.find((v) => v.lang.startsWith('en') && /(Guy|Christopher|David|Mark|Daniel|Alex)/i.test(v.name))
-        : voices.find((v) => v.lang.startsWith('en') && /(Jenny|Aria|Samantha|Ava|Emma|Sonia)/i.test(v.name));
-    if (match) utterance.voice = match;
-
-    utterance.onend = () => setIsPlaying(false);
-    utterance.onerror = () => setIsPlaying(false);
-    window.speechSynthesis.speak(utterance);
-
-    return () => {
-      window.speechSynthesis.cancel();
-    };
-  }, [isPlaying, isMuted, activeItem, playbackRate, voiceGender, voicesLoaded]);
-
-  const handleSelectItem = (id: string) => {
-    setSelectedId(id);
-    setIsPlaying(false);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    setIsPlaying(false);
+    setIsLoadingAudio(false);
+  };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    const cache = audioCacheRef.current;
+    return () => {
+      abortRef.current?.abort();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      cache.forEach((url) => URL.revokeObjectURL(url));
+      cache.clear();
+    };
+  }, []);
+
+  // Keep HTML5 audio speed and mute synced live
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate;
+      audioRef.current.muted = isMuted;
+    }
+  }, [playbackRate, isMuted]);
+
+  const playWithBrowserFallback = (item: LiveFactCheckItem, notice: string) => {
+    setVoiceStatus(notice);
+    setActiveEngineLabel('Browser voice fallback');
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setIsPlaying(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(buildHumanScript(item));
+    utterance.rate = playbackRate * 0.94;
+    utterance.pitch = voiceGender === 'male' ? 0.96 : 1.03;
+    utterance.volume = isMuted ? 0 : 1;
+    const chosen = pickNaturalBrowserVoice(voiceGender);
+    if (chosen) utterance.voice = chosen;
+    utterance.onend = () => setIsPlaying(false);
+    utterance.onerror = () => setIsPlaying(false);
+    setIsPlaying(true);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const handleTogglePlay = async () => {
+    if (!activeItem) return;
+
+    if (isPlaying || isLoadingAudio) {
+      stopAllAudio();
+      return;
+    }
+
+    setVoiceStatus(null);
+    const cacheKey = `${activeItem.id}:${voiceGender}`;
+    const cachedUrl = audioCacheRef.current.get(cacheKey);
+
+    if (cachedUrl && audioRef.current) {
+      audioRef.current.src = cachedUrl;
+      audioRef.current.playbackRate = playbackRate;
+      audioRef.current.muted = isMuted;
+      try {
+        await audioRef.current.play();
+        setIsPlaying(true);
+        return;
+      } catch {
+        // fall through to refetch
+      }
+    }
+
+    setIsLoadingAudio(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const voice = voiceGender === 'female' ? 'coral' : 'ash';
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: buildHumanScript(activeItem),
+          voice,
+          gender: voiceGender,
+          model: 'gpt-4o-mini-tts',
+          speed: playbackRate,
+        }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const reason =
+          errData?.code === 'tts_auth_required'
+            ? 'Studio voice key needs updating in server env — using natural browser voice for now.'
+            : 'Studio voice temporarily unavailable — using browser voice fallback.';
+        setIsLoadingAudio(false);
+        playWithBrowserFallback(activeItem, reason);
+        return;
+      }
+
+      const provider = res.headers.get('X-TTS-Provider') || 'studio';
+      const chosenVoice = res.headers.get('X-TTS-Voice') || voice;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      audioCacheRef.current.set(cacheKey, url);
+
+      if (controller.signal.aborted) return;
+
+      setActiveEngineLabel(
+        provider.includes('gemini')
+          ? `Studio Voice (${chosenVoice})`
+          : `Studio Human Voice (${chosenVoice === 'coral' ? 'Coral' : chosenVoice === 'ash' ? 'Ash' : chosenVoice})`
+      );
+      setVoiceStatus(null);
+      setIsLoadingAudio(false);
+
+      if (audioRef.current) {
+        audioRef.current.src = url;
+        audioRef.current.playbackRate = playbackRate;
+        audioRef.current.muted = isMuted;
+        await audioRef.current.play();
+        setIsPlaying(true);
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+      setIsLoadingAudio(false);
+      playWithBrowserFallback(
+        activeItem,
+        'Unable to reach studio voice server — using browser voice fallback.'
+      );
+    }
+  };
+
+  const handleSelectItem = (id: string) => {
+    stopAllAudio();
+    setVoiceStatus(null);
+    setSelectedId(id);
+  };
+
+  const handleToggleVoiceGender = () => {
+    stopAllAudio();
+    setVoiceStatus(null);
+    setVoiceGender((prev) => (prev === 'female' ? 'male' : 'female'));
   };
 
   const formattedSyncTime = lastSyncedAt
@@ -165,6 +329,16 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
 
   return (
     <div className="space-y-4">
+      <audio
+        ref={audioRef}
+        onEnded={() => setIsPlaying(false)}
+        onError={() => {
+          setIsPlaying(false);
+          setIsLoadingAudio(false);
+        }}
+        className="hidden"
+      />
+
       {/* Selector Bar of Real Current Fact-Checks */}
       <div className="vl-surface rounded-xl p-4 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -238,7 +412,7 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
 
       {/* Main 3-Column Briefing Desk */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Column 1: Audio Briefing Player */}
+        {/* Column 1: Studio Human Voice Briefing Player */}
         <div className="lg:col-span-4 flex flex-col">
           <div className="vl-surface rounded-xl overflow-hidden shadow-sm flex-1 flex flex-col">
             <div className="relative w-full aspect-[4/3] bg-[var(--vl-surface-2)] p-4 flex flex-col justify-between border-b border-[var(--vl-border)]">
@@ -246,10 +420,12 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
                 <div className="flex items-center gap-1.5 bg-[var(--vl-surface)] px-2 py-1 rounded border border-[var(--vl-border)]">
                   <span
                     className="w-1.5 h-1.5 rounded-full inline-block"
-                    style={{ backgroundColor: isPlaying ? 'var(--vl-ok)' : 'var(--vl-muted)' }}
+                    style={{
+                      backgroundColor: isPlaying ? 'var(--vl-ok)' : isLoadingAudio ? 'var(--vl-warn)' : 'var(--vl-muted)',
+                    }}
                   />
-                  <span className="text-[10px] font-semibold text-[var(--vl-fg)] uppercase tracking-wider">
-                    {isPlaying ? 'Reading aloud' : 'Audio briefing'}
+                  <span className="text-[10px] font-semibold text-[var(--vl-fg)]">
+                    {isLoadingAudio ? 'Preparing studio voice' : isPlaying ? 'Playing' : activeEngineLabel}
                   </span>
                 </div>
                 <span className="text-[11px] text-[var(--vl-muted)] vl-mono">
@@ -259,44 +435,62 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
 
               <div className="my-auto flex flex-col items-center justify-center text-center space-y-2.5 px-2">
                 <div className="w-14 h-14 rounded-xl bg-[var(--vl-surface)] border border-[var(--vl-border)] flex items-center justify-center">
-                  <Mic className="w-6 h-6 text-[var(--vl-primary)]" />
+                  {isLoadingAudio ? (
+                    <Loader2 className="w-6 h-6 text-[var(--vl-primary)] animate-spin" />
+                  ) : (
+                    <Mic className="w-6 h-6 text-[var(--vl-primary)]" />
+                  )}
                 </div>
                 <div>
                   <h4 className="text-sm font-semibold text-[var(--vl-fg)]">{activeItem.sourceName}</h4>
                   <p className="text-[11px] text-[var(--vl-muted)]">{activeItem.category}</p>
                 </div>
                 <button
-                  onClick={() => setIsPlaying(!isPlaying)}
+                  onClick={handleTogglePlay}
                   className="px-4 py-2 rounded-full vl-btn-primary border text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
                 >
-                  {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                  <span>{isPlaying ? 'Pause briefing' : 'Listen to summary'}</span>
+                  {isLoadingAudio ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : isPlaying ? (
+                    <Pause className="w-3.5 h-3.5" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {isLoadingAudio
+                      ? 'Loading studio voice...'
+                      : isPlaying
+                        ? 'Pause briefing'
+                        : 'Listen to summary'}
+                  </span>
                 </button>
               </div>
 
-              <div className="bg-[var(--vl-surface)] p-2.5 rounded-lg border border-[var(--vl-border)]">
-                <p className="text-[11px] text-[var(--vl-fg)] line-clamp-2 leading-snug">
-                  {activeItem.title}
-                </p>
+              <div className="space-y-1.5">
+                {voiceStatus && (
+                  <div className="text-[10.5px] px-2.5 py-1.5 rounded-md vl-badge-warn leading-snug">
+                    {voiceStatus}
+                  </div>
+                )}
+                <div className="bg-[var(--vl-surface)] p-2.5 rounded-lg border border-[var(--vl-border)]">
+                  <p className="text-[11px] text-[var(--vl-fg)] line-clamp-2 leading-snug">
+                    {activeItem.title}
+                  </p>
+                </div>
               </div>
             </div>
 
             <div className="p-3 bg-[var(--vl-surface-2)] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <button
-                  onClick={() => setIsPlaying(!isPlaying)}
+                  onClick={handleTogglePlay}
                   className="p-2 rounded-lg vl-btn-primary border cursor-pointer"
                   aria-label={isPlaying ? 'Pause' : 'Play'}
                 >
                   {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                 </button>
                 <button
-                  onClick={() => {
-                    setIsPlaying(false);
-                    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                      window.speechSynthesis.cancel();
-                    }
-                  }}
+                  onClick={stopAllAudio}
                   className="p-1.5 rounded-lg vl-btn-secondary border cursor-pointer"
                   title="Stop"
                 >
@@ -326,14 +520,13 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
                 <span>{!isMuted ? 'Audio on' : 'Muted'}</span>
               </button>
 
-              {!isMuted && (
-                <button
-                  onClick={() => setVoiceGender(voiceGender === 'male' ? 'female' : 'male')}
-                  className="px-2 py-1 rounded text-[11px] font-medium vl-btn-secondary border cursor-pointer"
-                >
-                  {voiceGender === 'male' ? 'Male voice' : 'Female voice'}
-                </button>
-              )}
+              <button
+                onClick={handleToggleVoiceGender}
+                className="px-2 py-1 rounded text-[11px] font-medium vl-btn-secondary border cursor-pointer"
+                title="Switch studio human anchor voice"
+              >
+                {voiceGender === 'female' ? 'Coral (Female)' : 'Ash (Male)'}
+              </button>
             </div>
           </div>
         </div>
@@ -441,7 +634,9 @@ export const VideoPolygraphStudio: React.FC<VideoPolygraphStudioProps> = ({
         isOpen={isMobileAlertOpen}
         onClose={() => setIsMobileAlertOpen(false)}
         customTitle={`${activeItem.sourceName}: ${activeItem.title}`}
-        customBody={`${activeItem.summary} (${activeItem.url})`}
+        customBody={activeItem.summary}
+        sourceUrl={activeItem.url}
+        sourceName={activeItem.sourceName}
       />
     </div>
   );

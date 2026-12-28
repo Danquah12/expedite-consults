@@ -359,11 +359,11 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
           <div className="flex items-center gap-2">
             <Search className="w-5 h-5 text-blue-400" />
             <h2 className="text-base font-bold text-white">
-              GraphRAG Copilot & Analyst Investigation Workspace
+              Editorial Research &amp; Source Lookup
             </h2>
           </div>
           <p className="text-xs text-slate-400">
-            A "Bloomberg Terminal for Information" — Multi-agent reasoning with verifiable citations, dossiers, and multimodal checks.
+            Search across live newsroom coverage and published fact-checks with direct source links.
           </p>
         </div>
 
@@ -374,7 +374,7 @@ export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
               activeTab === 'copilot' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
-            GraphRAG Copilot
+            Source Research
           </button>
           <button
             onClick={() => setActiveTab('dossier')}

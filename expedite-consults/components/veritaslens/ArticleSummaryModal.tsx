@@ -164,7 +164,7 @@ VeritasLens Intelligence: https://portal.expediteconsults.com/veritaslens`;
                 <FileText className="w-4 h-4 text-cyan-400" />
                 Executive Summary & Key Takeaways:
               </span>
-              <span className="text-[10px] font-mono text-slate-500">AI DeBERTa Verified</span>
+              <span className="text-[10px] font-mono text-slate-500">Lexical Check</span>
             </div>
             <p className="text-xs text-slate-200 leading-relaxed font-sans">
               {cleanSnippet}

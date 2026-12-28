@@ -144,7 +144,7 @@ export const BERTClassifierStudio: React.FC<BERTClassifierStudioProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-3 rounded-xl shadow-lg">
         <div className="flex items-center gap-2">
           <Cpu className="w-5 h-5 text-purple-400" />
-          <h2 className="text-base font-bold text-white">DeBERTa-v3 Claim Classification & MLOps Studio</h2>
+          <h2 className="text-base font-bold text-white">Claim Classification &amp; Framing Studio</h2>
           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-950 border border-purple-800 text-purple-300 font-bold">
             {modelMetrics.version}
           </span>
@@ -234,7 +234,7 @@ export const BERTClassifierStudio: React.FC<BERTClassifierStudioProps> = ({
                 className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-lg text-xs font-bold uppercase tracking-wider font-mono transition cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-purple-600/20"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Run BERT / DeBERTa Classification</span>
+                <span>Classify statement</span>
               </button>
             </div>
 
@@ -603,7 +603,7 @@ export const BERTClassifierStudio: React.FC<BERTClassifierStudioProps> = ({
           {retrainingState === 'completed' && (
             <div className="p-3 bg-emerald-950/80 border border-emerald-600 rounded-lg text-xs text-emerald-200 flex items-center gap-2 font-mono">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>Retraining pipeline finished! Model artifact registered as DeBERTa-v3-claim-v1.5 and staged for canary rollout.</span>
+              <span>Training sample queue updated for review.</span>
             </div>
           )}
 

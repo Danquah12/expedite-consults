@@ -287,7 +287,7 @@ export const KnowledgeGraphViewer: React.FC<KnowledgeGraphViewerProps> = ({
             {associatedClaim && (
               <div className="space-y-2">
                 <div className="text-xs uppercase font-mono text-slate-400 font-bold flex items-center justify-between">
-                  <span>Explainable AI (XAI) Weighting:</span>
+                  <span>Confidence Factors:</span>
                   <span className="text-emerald-400">Audit Ready</span>
                 </div>
                 <div className="space-y-1.5">

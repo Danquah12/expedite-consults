@@ -1,22 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NewsCluster } from '@/lib/veritaslens/types';
-import { 
-  Smartphone, 
-  Send, 
-  MessageSquare, 
-  Bell, 
-  BellRing, 
-  Check, 
-  Copy, 
-  X, 
-  Radio, 
-  ExternalLink, 
-  ShieldCheck, 
+import {
+  Smartphone,
+  Send,
+  Bell,
+  Mail,
+  Check,
+  Copy,
+  X,
+  ExternalLink,
+  Loader2,
   AlertCircle,
-  Share2,
-  Sparkles
 } from 'lucide-react';
 
 interface MobileAlertModalProps {
@@ -25,322 +21,433 @@ interface MobileAlertModalProps {
   onClose: () => void;
   customTitle?: string;
   customBody?: string;
+  sourceUrl?: string;
+  sourceName?: string;
 }
+
+const PORTAL_URL = 'https://expedite-consults-production.up.railway.app/veritaslens';
 
 export const MobileAlertModal: React.FC<MobileAlertModalProps> = ({
   cluster,
   isOpen,
   onClose,
   customTitle,
-  customBody
+  customBody,
+  sourceUrl,
+  sourceName,
 }) => {
+  const [selectedChannel, setSelectedChannel] = useState<
+    'sms' | 'email' | 'whatsapp' | 'telegram' | 'push'
+  >('sms');
   const [phoneNumber, setPhoneNumber] = useState<string>('');
-  const [selectedChannel, setSelectedChannel] = useState<'sms' | 'whatsapp' | 'telegram' | 'push' | 'email'>('sms');
+  const [emailAddress, setEmailAddress] = useState<string>('');
+  const [emailSubject, setEmailSubject] = useState<string>('');
+  const [editableMessage, setEditableMessage] = useState<string>('');
   const [copiedSuccess, setCopiedSuccess] = useState<boolean>(false);
+  const [isSending, setIsSending] = useState<boolean>(false);
+  const [sendSuccess, setSendSuccess] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
   const [pushStatus, setPushStatus] = useState<string | null>(null);
-  const [sentSuccess, setSentSuccess] = useState<string | null>(null);
+
+  const headline = customTitle || cluster?.representativeTitle || 'VeritasLens Live News Brief';
+  const summary =
+    customBody ||
+    cluster?.rawWireFact ||
+    cluster?.rawWireFactSummary ||
+    'Read the latest verified reporting and coverage comparison on VeritasLens.';
+  const leftPct = cluster?.leftCoveragePct;
+  const centerPct = cluster?.centerCoveragePct;
+  const rightPct = cluster?.rightCoveragePct;
+  const hasSplit =
+    typeof leftPct === 'number' && typeof centerPct === 'number' && typeof rightPct === 'number';
+  const primaryArticle = cluster?.articles?.[0];
+  const resolvedSourceName = sourceName || primaryArticle?.outletName || cluster?.rawWireSource || '';
+  const resolvedSourceUrl =
+    sourceUrl || primaryArticle?.url || cluster?.groundTruthUrl || PORTAL_URL;
+
+  const buildDefaultMessage = (ch: typeof selectedChannel) => {
+    const splitLine = hasSplit ? `Coverage: Left ${leftPct}% · Center ${centerPct}% · Right ${rightPct}%` : '';
+    if (ch === 'sms') {
+      return [
+        `VeritasLens Brief: ${headline.slice(0, 110)}`,
+        splitLine,
+        summary.slice(0, 150),
+        resolvedSourceName ? `Source (${resolvedSourceName}): ${resolvedSourceUrl}` : resolvedSourceUrl,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+    return [
+      headline,
+      splitLine,
+      '',
+      summary,
+      '',
+      resolvedSourceName ? `Source (${resolvedSourceName}): ${resolvedSourceUrl}` : `Source: ${resolvedSourceUrl}`,
+      `Open VeritasLens: ${PORTAL_URL}`,
+    ]
+      .filter((l, i, arr) => l !== '' || arr[i - 1] !== '')
+      .join('\n');
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setEditableMessage(buildDefaultMessage(selectedChannel));
+    setEmailSubject(`VeritasLens Brief: ${headline.slice(0, 90)}`);
+    setSendSuccess(null);
+    setSendError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, selectedChannel, headline, summary, resolvedSourceUrl]);
 
   if (!isOpen) return null;
 
-  const portalUrl = 'https://portal.expediteconsults.com/veritaslens';
-  const headline = customTitle || cluster?.representativeTitle || 'Breaking Media Blindspot & Claim Audit';
-  const leftPct = cluster?.leftCoveragePct ?? 85;
-  const centerPct = cluster?.centerCoveragePct ?? 15;
-  const rightPct = cluster?.rightCoveragePct ?? 0;
-  const unspunFact = cluster?.rawWireFact || cluster?.rawWireFactSummary || 'Empirical wire facts verified by independent Reuters/AP neutral bureaus.';
-  const docketSource = cluster?.groundTruthSource || 'Congress.gov / SCOTUS Docket';
-  const primaryArticle = cluster?.articles?.[0];
-  const originalSourceOutlet = primaryArticle?.outletName || cluster?.rawWireSource || 'Associated Press';
-  const originalSourceUrl = primaryArticle?.url || cluster?.groundTruthUrl || portalUrl;
-
-  // 1. Format SMS / Text Message Copy (Concise for phone screens with actual source)
-  const smsCopy = `VERITASLENS BREAKING ALERT
-
-"${headline.slice(0, 100)}"
-
-Coverage: Left ${leftPct}% | Right ${rightPct}%
-
-Unspun Fact (${cluster?.rawWireSource || 'Wire'}):
-${unspunFact.slice(0, 110)}...
-
-Original Source: ${originalSourceOutlet}
-Read Original: ${originalSourceUrl}
-Docket: ${docketSource}`;
-
-  // 2. Format WhatsApp Rich Mobile Message (with bold and actual source links)
-  const whatsappCopy = `*VERITASLENS MOBILE NEWS ALERT*
-*Story:* "${headline}"
-
-*Partisan Coverage Asymmetry:*
-• Left Media: ${leftPct}%
-• Center Neutral: ${centerPct}%
-• Right Media: ${rightPct}%
-
-*Unspun Wire Facts (${cluster?.rawWireSource || 'Reuters/AP'}):*
-_${unspunFact}_
-
-*Original News Source:* ${originalSourceOutlet}
-*Read Original Article:* ${originalSourceUrl}
-
-*Official Ground Truth Docket:*
-${docketSource}
-${cluster?.groundTruthUrl || originalSourceUrl}`;
-
-  // 3. Format Telegram Message
-  const telegramCopy = `*VERITASLENS INTEL ALERT*
-*${headline}*
-
-*Coverage:* Left ${leftPct}% | Center ${centerPct}% | Right ${rightPct}%
-*Unspun Fact:* ${unspunFact}
-*Original Source:* ${originalSourceOutlet}
-*Read Source:* ${originalSourceUrl}
-*Docket:* ${docketSource}`;
-
-  const currentMessage = 
-    selectedChannel === 'whatsapp' ? whatsappCopy :
-    selectedChannel === 'telegram' ? telegramCopy :
-    smsCopy;
-
   const handleCopy = () => {
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(currentMessage).catch(() => {});
-      }
-    } catch (e) {
-      console.warn(e);
-    }
+    navigator.clipboard?.writeText(editableMessage).catch(() => {});
     setCopiedSuccess(true);
-    setTimeout(() => setCopiedSuccess(false), 3000);
+    setTimeout(() => setCopiedSuccess(false), 2500);
   };
 
-  const handleSendToPhone = () => {
-    // 1. Copy formatted text to clipboard
-    handleCopy();
+  const handleSendTwilioSms = async () => {
+    setSendError(null);
+    setSendSuccess(null);
+    if (!phoneNumber.trim()) {
+      setSendError('Enter a recipient phone number (e.g. +1 555 123 4567).');
+      return;
+    }
 
-    // 2. Clean phone number
-    const cleanPhone = phoneNumber.replace(/[^0-9+]/g, '');
-
+    setIsSending(true);
     try {
-      if (selectedChannel === 'sms') {
-        // Native mobile SMS intent
-        const smsUrl = cleanPhone 
-          ? `sms:${cleanPhone}?&body=${encodeURIComponent(smsCopy)}`
-          : `sms:?&body=${encodeURIComponent(smsCopy)}`;
-        window.open(smsUrl, '_blank');
-        setSentSuccess('Launched your phone Messages app with pre-filled alert!');
-      } else if (selectedChannel === 'whatsapp') {
-        const waUrl = cleanPhone
-          ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(whatsappCopy)}`
-          : `https://api.whatsapp.com/send?text=${encodeURIComponent(whatsappCopy)}`;
-        window.open(waUrl, '_blank', 'noopener,noreferrer');
-        setSentSuccess('Launched WhatsApp mobile chat with pre-filled alert!');
-      } else if (selectedChannel === 'telegram') {
-        const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(portalUrl)}&text=${encodeURIComponent(telegramCopy)}`;
-        window.open(tgUrl, '_blank', 'noopener,noreferrer');
-        setSentSuccess('Launched Telegram with alert payload!');
-      } else if (selectedChannel === 'email') {
-        const mailtoUrl = `mailto:${cleanPhone}?subject=${encodeURIComponent(`[VeritasLens Mobile Alert] ${headline}`)}&body=${encodeURIComponent(smsCopy)}`;
-        window.location.href = mailtoUrl;
+      const res = await fetch('/api/veritaslens/alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channel: 'sms',
+          to: phoneNumber.trim(),
+          headline,
+          summary,
+          sourceName: resolvedSourceName,
+          sourceUrl: resolvedSourceUrl,
+          leftPct,
+          centerPct,
+          rightPct,
+          message: editableMessage,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setSendError(data.error || `Could not send SMS (HTTP ${res.status}).`);
+        return;
       }
-      setTimeout(() => setSentSuccess(null), 6000);
-    } catch (err) {
-      console.error(err);
+      setSendSuccess(`Sent via Twilio to ${data.to}${data.sid ? ` (SID: ${data.sid})` : ''}.`);
+    } catch (err: any) {
+      setSendError(err?.message || 'Network error while sending SMS.');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleSendResendEmail = async () => {
+    setSendError(null);
+    setSendSuccess(null);
+    if (!emailAddress.trim()) {
+      setSendError('Enter a recipient email address (e.g. name@example.com).');
+      return;
+    }
+
+    setIsSending(true);
+    try {
+      const res = await fetch('/api/veritaslens/alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channel: 'email',
+          to: emailAddress.trim(),
+          subject: emailSubject.trim() || `VeritasLens Brief: ${headline}`,
+          headline,
+          summary,
+          sourceName: resolvedSourceName,
+          sourceUrl: resolvedSourceUrl,
+          leftPct,
+          centerPct,
+          rightPct,
+          message: editableMessage,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setSendError(data.error || `Could not send email (HTTP ${res.status}).`);
+        return;
+      }
+      setSendSuccess(`Sent via Resend to ${data.to}${data.id ? ` (ID: ${data.id})` : ''}.`);
+    } catch (err: any) {
+      setSendError(err?.message || 'Network error while sending email.');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleOpenExternalApp = () => {
+    const cleanPhone = phoneNumber.replace(/[^0-9+]/g, '');
+    if (selectedChannel === 'sms') {
+      const smsUrl = cleanPhone
+        ? `sms:${cleanPhone}?&body=${encodeURIComponent(editableMessage)}`
+        : `sms:?&body=${encodeURIComponent(editableMessage)}`;
+      window.open(smsUrl, '_blank');
+    } else if (selectedChannel === 'whatsapp') {
+      const waUrl = cleanPhone
+        ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(editableMessage)}`
+        : `https://api.whatsapp.com/send?text=${encodeURIComponent(editableMessage)}`;
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+      setSendSuccess('Opened WhatsApp with the message ready to send.');
+    } else if (selectedChannel === 'telegram') {
+      const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(PORTAL_URL)}&text=${encodeURIComponent(editableMessage)}`;
+      window.open(tgUrl, '_blank', 'noopener,noreferrer');
+      setSendSuccess('Opened Telegram with the message ready to share.');
     }
   };
 
   const handleEnableWebPush = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
-      setPushStatus('Web Push Notifications are not supported in this browser.');
+      setPushStatus('Browser notifications are not supported in this browser.');
       return;
     }
-
     try {
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
-        new Notification('VeritasLens Breaking Mobile Alert', {
-          body: `"${headline.slice(0, 80)}..." - Bias Asymmetry: ${leftPct}% Left vs ${rightPct}% Right.`,
-          icon: '/hero.png'
+        new Notification('VeritasLens News Brief', {
+          body: headline.slice(0, 120),
         });
-        setPushStatus('Mobile push notifications enabled. Test notification sent to your screen.');
+        setPushStatus('Browser notifications enabled. Test alert sent.');
       } else {
-        setPushStatus('Push notification permission was denied in browser settings.');
+        setPushStatus('Notification permission was declined in your browser settings.');
       }
     } catch (e: any) {
-      setPushStatus(`Push activation error: ${e.message}`);
+      setPushStatus(`Notification error: ${e.message}`);
     }
-    setTimeout(() => setPushStatus(null), 8000);
   };
 
-  return (
-    <div 
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="fixed inset-0 z-[99999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
-    >
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-5 relative overflow-hidden animate-fade-in max-h-[92vh] flex flex-col">
-        {/* Ambient Glow */}
-        <div className="absolute -right-10 -top-10 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+  const tabs: Array<{ id: typeof selectedChannel; label: string }> = [
+    { id: 'sms', label: 'SMS (Twilio)' },
+    { id: 'email', label: 'Email (Resend)' },
+    { id: 'whatsapp', label: 'WhatsApp' },
+    { id: 'telegram', label: 'Telegram' },
+    { id: 'push', label: 'Browser Push' },
+  ];
 
-        {/* Modal Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800 shrink-0">
+  return (
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[99999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div className="vl-surface rounded-2xl max-w-xl w-full p-6 shadow-xl space-y-4 max-h-[92vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--vl-border)] shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-emerald-950 border border-emerald-700/80 text-emerald-400">
-              <Smartphone className="w-5 h-5 animate-pulse" />
+            <div className="p-2 rounded-lg vl-badge-neutral text-[var(--vl-primary)]">
+              <Smartphone className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                Send Breaking Alert to Phone
+              <h3 className="vl-display text-lg font-semibold text-[var(--vl-fg)] leading-tight">
+                Send News Alert
               </h3>
-              <p className="text-xs text-slate-400">
-                1-Click instant SMS, WhatsApp, Telegram & Mobile Push notifications.
+              <p className="text-xs text-[var(--vl-muted)]">
+                Deliver directly via Twilio SMS, Resend email, or messaging apps.
               </p>
             </div>
           </div>
-
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-lg vl-btn-secondary border cursor-pointer"
+            aria-label="Close"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Channel Selector */}
-        <div className="flex items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800 shrink-0 overflow-x-auto">
-          <button
-            onClick={() => setSelectedChannel('sms')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              selectedChannel === 'sms'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <span>SMS / Text</span>
-          </button>
-
-          <button
-            onClick={() => setSelectedChannel('whatsapp')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              selectedChannel === 'whatsapp'
-                ? 'bg-green-600 text-white shadow-md shadow-green-600/30'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <span>WhatsApp</span>
-          </button>
-
-          <button
-            onClick={() => setSelectedChannel('telegram')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              selectedChannel === 'telegram'
-                ? 'bg-sky-500 text-white shadow-md shadow-sky-500/30'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <span>Telegram</span>
-          </button>
-
-          <button
-            onClick={() => setSelectedChannel('push')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              selectedChannel === 'push'
-                ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <span>Mobile Push</span>
-          </button>
+        {/* Channel Switcher */}
+        <div className="flex flex-wrap items-center gap-1 vl-surface-2 p-1 rounded-xl shrink-0">
+          {tabs.map((tab) => {
+            const active = selectedChannel === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setSelectedChannel(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs transition cursor-pointer border whitespace-nowrap ${
+                  active
+                    ? 'vl-btn-primary font-semibold'
+                    : 'border-transparent text-[var(--vl-muted)] hover:text-[var(--vl-fg)] font-medium'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Input & Preview */}
+        {/* Body */}
         <div className="space-y-3 flex-1 overflow-y-auto pr-1">
-          {selectedChannel !== 'push' ? (
+          {selectedChannel === 'sms' && (
             <div>
-              <label className="text-xs font-mono font-semibold text-slate-300 block mb-1.5">
-                Recipient Phone Number (Optional):
+              <label className="text-xs font-semibold text-[var(--vl-fg)] block mb-1.5">
+                Recipient phone number
               </label>
-              <div className="relative">
+              <input
+                type="tel"
+                placeholder="+1 (555) 123-4567"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                className="w-full vl-surface rounded-lg px-3 py-2 text-sm focus:outline-none"
+              />
+            </div>
+          )}
+
+          {selectedChannel === 'email' && (
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-[var(--vl-fg)] block mb-1.5">
+                  Recipient email address
+                </label>
+                <input
+                  type="email"
+                  placeholder="reader@example.com"
+                  value={emailAddress}
+                  onChange={(e) => setEmailAddress(e.target.value)}
+                  className="w-full vl-surface rounded-lg px-3 py-2 text-sm focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-[var(--vl-fg)] block mb-1.5">
+                  Subject
+                </label>
                 <input
                   type="text"
-                  placeholder="e.g. +1 (555) 019-2834 (or leave blank to pick contact on phone)"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  className="w-full vl-surface rounded-lg px-3 py-2 text-xs focus:outline-none"
                 />
               </div>
             </div>
-          ) : (
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-              <div className="flex items-center gap-2 text-rose-400">
-                <BellRing className="w-5 h-5 animate-bounce" />
-                <span className="text-xs font-mono font-bold uppercase">Lock-Screen Breaking News Push Alerts</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Receive instant high-priority notifications on your phone whenever VeritasLens detects significant partisan media blindspots, fabricated claims, or breaking SCOTUS dockets.
-              </p>
-              <button
-                onClick={handleEnableWebPush}
-                className="w-full py-2.5 px-4 bg-rose-600 hover:bg-rose-500 text-white font-mono font-bold text-xs rounded-xl transition shadow-lg shadow-rose-600/30 flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Bell className="w-4 h-4" />
-                <span>Enable Mobile Push Notifications on This Device</span>
-              </button>
-              {pushStatus && (
-                <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-cyan-300">
-                  {pushStatus}
-                </div>
-              )}
+          )}
+
+          {(selectedChannel === 'whatsapp' || selectedChannel === 'telegram') && (
+            <div>
+              <label className="text-xs font-semibold text-[var(--vl-fg)] block mb-1.5">
+                Phone number (optional)
+              </label>
+              <input
+                type="tel"
+                placeholder="+1 (555) 123-4567 (leave blank to pick a contact)"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                className="w-full vl-surface rounded-lg px-3 py-2 text-sm focus:outline-none"
+              />
             </div>
           )}
 
-          {/* Live Mobile Message Preview */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-              <span>Formatted mobile alert message:</span>
-              <span className="text-[10px] text-emerald-400">Ready for Instant Dispatch</span>
+          {selectedChannel === 'push' ? (
+            <div className="vl-surface-2 rounded-xl p-4 space-y-3">
+              <div className="flex items-center gap-2 text-[var(--vl-fg)]">
+                <Bell className="w-4 h-4 text-[var(--vl-primary)]" />
+                <span className="text-xs font-semibold">Desktop &amp; mobile browser alerts</span>
+              </div>
+              <p className="text-xs text-[var(--vl-muted)] leading-relaxed">
+                Receive a browser notification when you trigger a test or follow a live brief.
+              </p>
+              <button
+                onClick={handleEnableWebPush}
+                className="w-full py-2 px-4 vl-btn-primary border font-semibold text-xs rounded-lg flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>Enable browser notifications</span>
+              </button>
+              {pushStatus && (
+                <div className="p-2.5 rounded-lg vl-badge-neutral text-xs">{pushStatus}</div>
+              )}
             </div>
-            <textarea
-              readOnly
-              value={currentMessage}
-              rows={7}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 font-mono leading-relaxed resize-none focus:outline-none scrollbar-thin"
-            />
-          </div>
+          ) : (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-[var(--vl-muted)]">
+                <span className="font-medium text-[var(--vl-fg)]">Message (editable)</span>
+                <span>{editableMessage.length} chars</span>
+              </div>
+              <textarea
+                value={editableMessage}
+                onChange={(e) => setEditableMessage(e.target.value)}
+                rows={6}
+                className="w-full vl-surface rounded-lg p-3 text-xs leading-relaxed resize-y focus:outline-none"
+              />
+            </div>
+          )}
 
-          {sentSuccess && (
-            <div className="p-2.5 bg-emerald-950/80 border border-emerald-700 rounded-lg text-xs font-mono text-emerald-300 flex items-center gap-2">
-              <Check className="w-4 h-4 text-emerald-400" />
-              <span>{sentSuccess}</span>
+          {sendSuccess && (
+            <div className="p-2.5 rounded-lg vl-badge-ok text-xs flex items-start gap-2">
+              <Check className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{sendSuccess}</span>
+            </div>
+          )}
+
+          {sendError && (
+            <div className="p-2.5 rounded-lg vl-badge-bad text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{sendError}</span>
             </div>
           )}
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800 shrink-0">
-          <button
-            onClick={handleCopy}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono font-bold transition flex items-center gap-2 cursor-pointer border border-slate-700"
-          >
-            {copiedSuccess ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-slate-400" />}
-            <span>{copiedSuccess ? 'Copied to clipboard' : 'Copy alert text'}</span>
-          </button>
-
-          {selectedChannel !== 'push' && (
+        {/* Footer Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--vl-border)] shrink-0">
+          <div className="flex items-center gap-2">
             <button
-              onClick={handleSendToPhone}
-              className={`px-5 py-2.5 rounded-xl text-xs font-mono font-bold transition flex items-center gap-2 cursor-pointer shadow-lg ${
-                selectedChannel === 'sms'
-                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30'
-                  : selectedChannel === 'whatsapp'
-                  ? 'bg-green-600 hover:bg-green-500 text-white shadow-green-600/30'
-                  : 'bg-sky-500 hover:bg-sky-400 text-white shadow-sky-500/30'
-              }`}
+              onClick={handleCopy}
+              className="px-3.5 py-2 vl-btn-secondary border rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer"
             >
-              <Send className="w-4 h-4" />
-              <span>
-                {selectedChannel === 'sms' ? 'Send SMS to phone' :
-                 selectedChannel === 'whatsapp' ? 'Send via WhatsApp' :
-                 'Send to Telegram'}
-              </span>
+              {copiedSuccess ? <Check className="w-3.5 h-3.5 text-[var(--vl-ok)]" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedSuccess ? 'Copied' : 'Copy text'}</span>
+            </button>
+
+            {selectedChannel === 'sms' && (
+              <button
+                onClick={handleOpenExternalApp}
+                className="px-3 py-2 vl-btn-secondary border rounded-lg text-xs font-medium flex items-center gap-1 cursor-pointer"
+                title="Open your device Messages app instead"
+              >
+                <span>Messages app</span>
+                <ExternalLink className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          {selectedChannel === 'sms' && (
+            <button
+              onClick={handleSendTwilioSms}
+              disabled={isSending}
+              className="px-4 py-2 vl-btn-primary border rounded-lg text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              {isSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              <span>{isSending ? 'Sending via Twilio...' : 'Send SMS via Twilio'}</span>
+            </button>
+          )}
+
+          {selectedChannel === 'email' && (
+            <button
+              onClick={handleSendResendEmail}
+              disabled={isSending}
+              className="px-4 py-2 vl-btn-primary border rounded-lg text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              {isSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
+              <span>{isSending ? 'Sending via Resend...' : 'Send email via Resend'}</span>
+            </button>
+          )}
+
+          {(selectedChannel === 'whatsapp' || selectedChannel === 'telegram') && (
+            <button
+              onClick={handleOpenExternalApp}
+              className="px-4 py-2 vl-btn-primary border rounded-lg text-xs font-semibold flex items-center gap-2 cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>{selectedChannel === 'whatsapp' ? 'Open WhatsApp' : 'Open Telegram'}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </button>
           )}
